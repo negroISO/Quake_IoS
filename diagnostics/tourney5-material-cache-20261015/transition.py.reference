@@ -1,0 +1,10 @@
+from pathlib import Path
+import os,sys,json
+R=Path(__file__).resolve().parents[2];B=Path(__file__).resolve().parent
+os.environ.update(Q3_CATALYST_APP=str(R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app'),Q3_TEST_SOURCE_ID='cache-transitions',Q3_WINDOW_HELPER='/Users/targus/Movies/Quake3-Overnight-20261013/catalyst-motion-20261014/windows_all')
+sys.path.insert(0,str(R/'build/saved-map-materials-20261014'))
+from capture_catalyst import run
+v=json.loads((B/'views.json').read_text())[1]
+v['prefix']+=';devmap q3dm1;wait 50;devmap q3tourney5;wait 50;set r_pbrMaterials 0;wait 20;set r_pbrMaterials 1;wait 20'
+v['environment'].update(Q3_RT_ANIM_MATERIAL_CACHE='1',Q3_RT_ANIM_MATERIAL_CACHE_DIAG='1',Q3_CAPTURE_START_FRAME='350')
+run(v,'rt',suffix='_materialcache_transitions')

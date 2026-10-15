@@ -1,0 +1,199 @@
+{
+  "native_fog": {
+    "accepted": true,
+    "ready": true,
+    "bad_marker_count": 0,
+    "log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-material-cache-20261015/native_fog/run.log",
+    "measured_frames": 5,
+    "nominal_duration_seconds": 1,
+    "fps": 5.0,
+    "material_refreshes_over5ms": 0,
+    "material_refresh_cpu_ms": 0,
+    "rt_ms_median": null,
+    "direct_denoiser_ms_median": null,
+    "thermal_states": [],
+    "peak_cached_buffer_bytes": 97102080,
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "api": true,
+    "shader": true,
+    "frame119_status": [
+      "4"
+    ],
+    "copy_exit": 0,
+    "tga_count": 1,
+    "performance_sample": false
+  },
+  "native_height": {
+    "accepted": true,
+    "ready": true,
+    "bad_marker_count": 0,
+    "log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-material-cache-20261015/native_height/run.log",
+    "measured_frames": 12,
+    "nominal_duration_seconds": 1,
+    "fps": 12.0,
+    "material_refreshes_over5ms": 0,
+    "material_refresh_cpu_ms": 0,
+    "rt_ms_median": null,
+    "direct_denoiser_ms_median": null,
+    "thermal_states": [],
+    "peak_cached_buffer_bytes": 97102080,
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "api": true,
+    "shader": true,
+    "frame119_status": [
+      "4"
+    ],
+    "copy_exit": 0,
+    "tga_count": 1,
+    "performance_sample": false
+  },
+  "off_fog": {
+    "accepted": false,
+    "ready": true,
+    "bad_marker_count": 132,
+    "log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-material-cache-20261015/off_fog/run.log",
+    "measured_frames": 0,
+    "nominal_duration_seconds": 20,
+    "fps": 0.0,
+    "material_refreshes_over5ms": 0,
+    "material_refresh_cpu_ms": 0,
+    "rt_ms_median": null,
+    "direct_denoiser_ms_median": null,
+    "thermal_states": [],
+    "peak_cached_buffer_bytes": 0,
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "performance_sample": false
+  },
+  "off_fog_retry": {
+    "accepted": true,
+    "ready": true,
+    "bad_marker_count": 0,
+    "log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-material-cache-20261015/off_fog_retry/run.log",
+    "measured_frames": 343,
+    "nominal_duration_seconds": 20,
+    "fps": 17.15,
+    "material_refreshes_over5ms": 172,
+    "material_refresh_cpu_ms": 4192.61,
+    "rt_ms_median": 15.79,
+    "direct_denoiser_ms_median": 10.282,
+    "thermal_states": [
+      1.0
+    ],
+    "peak_cached_buffer_bytes": 0,
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "performance_sample": true
+  },
+  "off_height": {
+    "accepted": true,
+    "ready": true,
+    "bad_marker_count": 0,
+    "log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-material-cache-20261015/off_height/run.log",
+    "measured_frames": 326,
+    "nominal_duration_seconds": 20,
+    "fps": 16.3,
+    "material_refreshes_over5ms": 163,
+    "material_refresh_cpu_ms": 4111.15,
+    "rt_ms_median": 19.219,
+    "direct_denoiser_ms_median": 10.246,
+    "thermal_states": [
+      1.0
+    ],
+    "peak_cached_buffer_bytes": 0,
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "performance_sample": true
+  },
+  "off_height_repeat": {
+    "accepted": true,
+    "ready": true,
+    "bad_marker_count": 0,
+    "log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-material-cache-20261015/off_height_repeat/run.log",
+    "measured_frames": 301,
+    "nominal_duration_seconds": 20,
+    "fps": 15.05,
+    "material_refreshes_over5ms": 150,
+    "material_refresh_cpu_ms": 4240.68,
+    "rt_ms_median": 15.021,
+    "direct_denoiser_ms_median": 12.500499999999999,
+    "thermal_states": [
+      1.0
+    ],
+    "peak_cached_buffer_bytes": 0,
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "performance_sample": true
+  },
+  "on_fog": {
+    "accepted": true,
+    "ready": true,
+    "bad_marker_count": 0,
+    "log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-material-cache-20261015/on_fog/run.log",
+    "measured_frames": 441,
+    "nominal_duration_seconds": 20,
+    "fps": 22.05,
+    "material_refreshes_over5ms": 0,
+    "material_refresh_cpu_ms": 0,
+    "rt_ms_median": 19.560000000000002,
+    "direct_denoiser_ms_median": 14.561,
+    "thermal_states": [
+      1.0
+    ],
+    "peak_cached_buffer_bytes": 97102080,
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "performance_sample": true
+  },
+  "on_height": {
+    "accepted": true,
+    "ready": true,
+    "bad_marker_count": 0,
+    "log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-material-cache-20261015/on_height/run.log",
+    "measured_frames": 434,
+    "nominal_duration_seconds": 20,
+    "fps": 21.7,
+    "material_refreshes_over5ms": 0,
+    "material_refresh_cpu_ms": 0,
+    "rt_ms_median": 16.723,
+    "direct_denoiser_ms_median": 11.3305,
+    "thermal_states": [
+      1.0
+    ],
+    "peak_cached_buffer_bytes": 97102080,
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "performance_sample": true
+  },
+  "on_height_repeat": {
+    "accepted": true,
+    "ready": true,
+    "bad_marker_count": 0,
+    "log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-material-cache-20261015/on_height_repeat/run.log",
+    "measured_frames": 431,
+    "nominal_duration_seconds": 20,
+    "fps": 21.55,
+    "material_refreshes_over5ms": 0,
+    "material_refresh_cpu_ms": 0,
+    "rt_ms_median": 16.702,
+    "direct_denoiser_ms_median": 11.9665,
+    "thermal_states": [
+      1.0
+    ],
+    "peak_cached_buffer_bytes": 97102080,
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "performance_sample": true
+  }
+}

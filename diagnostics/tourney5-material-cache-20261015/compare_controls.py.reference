@@ -1,0 +1,14 @@
+from pathlib import Path
+from PIL import Image,ImageDraw
+import numpy as np,json
+R=Path.cwd();B=R/'build/tourney5-material-cache-20261015';F=R/'build/saved-map-materials-20261014/frames';out={};canvas=Image.new('RGB',(1280,1000));d=ImageDraw.Draw(canvas)
+for i,name in enumerate(['q3tourney3','q3dm7']):
+ dirs=[F/(name+'_saved_rt_materialcache_'+s) for s in ['off','on']];rows=[];seq=[[],[]]
+ for frame in [100,110,120,130,140,150]:
+  ims=[Image.open(next(p.glob(f'*{frame:06d}.png'))).convert('RGB') for p in dirs];arr=[np.array(im,dtype=float) for im in ims];diff=np.abs(arr[0][240:]-arr[1][240:]);rows.append({'frame':frame,'lower75_mae_rgb255':float(diff.mean()),'p95':float(np.percentile(diff,95))})
+  for j in [0,1]:seq[j].append(arr[j])
+  if frame==100:
+   for j,im in enumerate(ims):
+    canvas.paste(im.resize((640,480)),(640*j,500*i+20));d.text((640*j+8,500*i+4),name+': '+['uncached','cached'][j],fill='white')
+ out[name]={'comparisons':rows,'temporal_mean_abs_delta':[[float(np.abs(s[k]-s[k-1]).mean()) for k in range(1,6)] for s in seq]}
+(B/'control-visuals.json').write_text(json.dumps(out,indent=2));canvas.save(B/'control-comparison.jpg',quality=94);print(json.dumps(out,indent=2))

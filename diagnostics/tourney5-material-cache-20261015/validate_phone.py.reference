@@ -1,0 +1,5 @@
+from pathlib import Path
+import os,sys,subprocess
+B=Path(__file__).resolve().parent
+for n,i in [('native_height',0),('native_fog',1)]:
+ subprocess.run([sys.executable,str(B/'phone.py'),n,'1'],env=dict(os.environ,T5_VIEW=str(i),T5_CAPTURE='frames',T5_VALIDATION='1',T5_DURATION='1',T5_DOCUMENTS='/var/mobile/Containers/Data/Application/2026BA9D-32BD-4CC7-829F-48382240FA9F/Documents'),check=True)

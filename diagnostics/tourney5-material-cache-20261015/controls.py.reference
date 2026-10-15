@@ -1,0 +1,12 @@
+from pathlib import Path
+import os,sys,json,copy
+R=Path(__file__).resolve().parents[2];B=Path(__file__).resolve().parent
+os.environ.update(Q3_CATALYST_APP=str(R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app'),Q3_TEST_SOURCE_ID='cache-control-'+sys.argv[1],Q3_WINDOW_HELPER='/Users/targus/Movies/Quake3-Overnight-20261013/catalyst-motion-20261014/windows_all')
+sys.path.insert(0,str(R/'build/saved-map-materials-20261014'))
+from capture_catalyst import run
+saved=json.loads((R/'diagnostics/heightmap-checkpoint-20261014/saved-defect-views.json').read_text())['views']
+for name in ['q3tourney3','q3dm7']:
+ ref=next(v for v in saved if v['map']==name);pitch,yaw,_=ref['view_angles_pitch_yaw_roll'];look='lookup' if pitch<0 else 'lookdown'
+ v=copy.deepcopy(json.loads((B/'views.json').read_text())[0]);v.update(name=name+'_saved',map=name,pos=ref['player_origin']+[yaw],extra=f'cl_pitchspeed {abs(pitch)*2};+{look};wait 10;-{look}')
+ v['environment'].update(Q3_RT_ANIM_MATERIAL_CACHE=sys.argv[2],Q3_RT_ANIM_MATERIAL_CACHE_DIAG='1',Q3_CAPTURE_FRAMES='6')
+ run(v,'rt',suffix='_materialcache_'+sys.argv[1])

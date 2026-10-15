@@ -1,0 +1,44 @@
+from pathlib import Path
+import os,sys,json,time,re,subprocess,signal,hashlib
+R=Path(__file__).resolve().parents[2];B=Path(__file__).resolve().parent
+DEVICE='00008160-000155241A80000A';ENV=dict(os.environ,DEVELOPER_DIR='/Applications/Xcode.app/Contents/Developer')
+name=sys.argv[1];tile=sys.argv[2];view=json.loads((B/'views.json').read_text())[int(os.environ.get('T5_VIEW','0'))];out=B/name;out.mkdir(exist_ok=False)
+cmd=view['prefix'].replace('set r_rt_trace_scale 1','set r_rt_trace_scale .34')+';set r_rt_perf_hud '+os.environ.get('T5_HUD','1')+';set r_metal_frame_diag 2;developer 0;sensitivity 0;in_joystick 0;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;set bot_minplayers 0;fixedtime 50;timescale 1;devmap q3tourney5;wait 20;noclip;wait 2;setviewpos '+' '.join(map(str,view['pos']))+';'+view.get('extra','')+';viewpos;echo T5_GPU_READY'
+if os.environ.get('T5_DENOISE')=='0':cmd=cmd.replace('set r_rt_denoise 1','set r_rt_denoise 0')
+assert len(cmd.encode())<1022,len(cmd)
+s=dict(Q3_LAUNCH_COMMAND=cmd,Q3_RT_MIX='1',Q3_UPSCALE_QUALITY='native',Q3_FRAME_INTERPOLATION='off',Q3_DISABLE_PSO_ARCHIVE='1',Q3_RT_ANIM_MATERIAL_CACHE=tile,Q3_RT_ANIM_MATERIAL_CACHE_DIAG='1',Q3_METAL4_TIMING='1',Q3_PERF_RAW_TIMESTAMPS='1',Q3_DIAG_SHADER_TIME='0.35',MTL_DEBUG_LAYER='0',MTL_SHADER_VALIDATION='0',MTL_CAPTURE_ENABLED='0',Q3_TELEMETRY_HOST='127.0.0.1')
+capture=os.environ.get('T5_CAPTURE') in ('1','frames')
+trace=os.environ.get('T5_CAPTURE')=='1'
+if capture:
+ doc=os.environ.get('T5_DOCUMENTS','/var/mobile/Containers/Data/Application/1A4BB3B0-7B79-4C54-A238-7023A419DEB2/Documents')
+ dest=doc+'/diag/t5cache/'+name
+ s.update(Q3_CAPTURE_FRAME_DIR=dest,Q3_CAPTURE_FRAMES='1',Q3_CAPTURE_START_FRAME='119',Q3_CAPTURE_STRIDE='1')
+ if trace:s.update(MTL_CAPTURE_ENABLED='1',Q3_GPU_TRACE_ALL_QUEUES='1',Q3_GPU_TRACE_FRAME='120',Q3_GPU_TRACE_PATH=dest+'/frame120.gputrace')
+if os.environ.get('T5_VALIDATION')=='1':s.update(MTL_DEBUG_LAYER='1',MTL_SHADER_VALIDATION='1')
+m=dict(start=time.time(),view=view,environment=s,source_sha256=hashlib.sha256((R/'Quake3-iOS/MetalView.swift').read_bytes()).hexdigest());(out/'manifest.json').write_text(json.dumps(m,indent=2));print('START',name,flush=True)
+with (out/'run.log').open('w') as log:
+ p=subprocess.Popen(['xcrun','devicectl','device','process','launch','--device',DEVICE,'--console','--terminate-existing','--environment-variables',json.dumps(s),'com.quake3ios.rt'],env=ENV,stdout=log,stderr=subprocess.STDOUT)
+ try:
+  deadline=time.monotonic()+150
+  while p.poll() is None and time.monotonic()<deadline:
+   txt=(out/'run.log').read_text(errors='replace')
+   if '\nT5_GPU_READY\n' in txt and (not capture or (trace and '[Q3-GPU-CAPTURE-END]' in txt) or (not trace and '[Q3-CAPTURE] wrote' in txt)):break
+   time.sleep(1)
+  m['ready']='\nT5_GPU_READY\n' in (out/'run.log').read_text(errors='replace')
+  m['capture_ready']=(not capture or '[Q3-CAPTURE] wrote' in (out/'run.log').read_text(errors='replace'))
+  if m['ready']:
+   time.sleep(10);m['begin_line']=len((out/'run.log').read_text(errors='replace').splitlines());time.sleep(float(os.environ.get('T5_DURATION','20')));m['end_line']=len((out/'run.log').read_text(errors='replace').splitlines())
+   subprocess.run(['xcrun','devicectl','device','capture','screenshot','--device',DEVICE,'--destination',str(out/'screen.png'),'--timeout','20'],env=ENV,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
+ finally:
+  if p.poll() is None:
+   p.send_signal(signal.SIGINT)
+   try:p.wait(timeout=10)
+   except subprocess.TimeoutExpired:p.kill();p.wait()
+  m['exit']=p.returncode
+if capture and m['ready']:
+ with (out/'copy.log').open('w') as f:
+  c=subprocess.run(['xcrun','devicectl','device','copy','from','--device',DEVICE,'--domain-type','appDataContainer','--domain-identifier','com.quake3ios.rt','--source','Documents/diag/t5cache/'+name,'--destination',str(out/'readback'),'--timeout','600'],env=ENV,stdout=f,stderr=subprocess.STDOUT)
+ m['copy_exit']=c.returncode
+ m['capture_completed']='[Q3-GPU-CAPTURE-STATUS] frame=120 status=4' in (out/'run.log').read_text(errors='replace')
+ls=(out/'run.log').read_text(errors='replace').splitlines()[m.get('begin_line',0):m.get('end_line',0)];m['samples']=[l for l in ls if l.startswith(('[MTL4-PERF]','[RT-PERF','[MTL-FRAME]'))];m['end']=time.time();(out/'manifest.json').write_text(json.dumps(m,indent=2));print('DONE',name,m['ready'],len(m['samples']),flush=True)
+if not m['ready'] or not m.get('capture_ready',True):raise SystemExit(2)

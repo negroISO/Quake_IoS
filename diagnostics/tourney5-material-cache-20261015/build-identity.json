@@ -1,0 +1,21 @@
+{
+  "start_commit": "7849d202",
+  "final_source_commit": "c9af3d13b148cea5dc8043c5174751245a6ff122",
+  "files": [
+    {
+      "path": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/Quake3-iOS/MetalView.swift",
+      "mtime": 1792081933.4955776,
+      "sha256": "dbe1a3e9cacfb2cd5bf30eda1f1e124832158c7a22ad54e33f870b162e12e9ac"
+    },
+    {
+      "path": "/Users/targus/Library/Developer/Xcode/DerivedData/Quake3GraphicsDiagnostics-20261013/Build/Products/Release-iphoneos/Q3_RT.app/Q3_RT",
+      "mtime": 1792081971.9123528,
+      "sha256": "57d7bb38386d4173339e1977a26fa8c359084c20bb3c61682f06daf23dd64758"
+    },
+    {
+      "path": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "mtime": 1792081999.3688014,
+      "sha256": "7d0a24aec3e3adc55d4128f33b535729a8ca33be01b644c904320fdb8700adbd"
+    }
+  ]
+}

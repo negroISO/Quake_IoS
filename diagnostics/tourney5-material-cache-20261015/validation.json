@@ -1,0 +1,198 @@
+{
+  "q3dm7_saved_rt_materialcache_off": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "frame_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4
+    },
+    "bad_marker_count": 0,
+    "stale_log": 0,
+    "cache_hits": [],
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=477 patchTriangles=244224 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=477 patchTriangles=244224 curveError=1.000"
+    ],
+    "peak_cache_bytes": 0
+  },
+  "q3dm7_saved_rt_materialcache_on": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "frame_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4
+    },
+    "bad_marker_count": 0,
+    "stale_log": 0,
+    "cache_hits": [],
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=477 patchTriangles=244224 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=477 patchTriangles=244224 curveError=1.000"
+    ],
+    "peak_cache_bytes": 76231584
+  },
+  "q3tourney3_saved_rt_materialcache_off": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "frame_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4
+    },
+    "bad_marker_count": 0,
+    "stale_log": 0,
+    "cache_hits": [],
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=224 patchTriangles=114688 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=224 patchTriangles=114688 curveError=1.000"
+    ],
+    "peak_cache_bytes": 0
+  },
+  "q3tourney3_saved_rt_materialcache_on": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "frame_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4
+    },
+    "bad_marker_count": 0,
+    "stale_log": 0,
+    "cache_hits": [],
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=224 patchTriangles=114688 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=224 patchTriangles=114688 curveError=1.000"
+    ],
+    "peak_cache_bytes": 104557824
+  },
+  "t5_fog_rt_materialcache_transitions": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "frame_statuses": {
+      "350": 4,
+      "360": 4
+    },
+    "bad_marker_count": 0,
+    "stale_log": 0,
+    "cache_hits": [
+      "1",
+      "1"
+    ],
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=267 patchTriangles=136704 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=267 patchTriangles=136704 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "peak_cache_bytes": 125174592
+  },
+  "high_authored_rt_t5cache_off": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "frame_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4
+    },
+    "bad_marker_count": 0,
+    "stale_log": 0,
+    "cache_hits": [],
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "peak_cache_bytes": 0
+  },
+  "high_authored_rt_t5cache_on": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "frame_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4
+    },
+    "bad_marker_count": 0,
+    "stale_log": 0,
+    "cache_hits": [
+      "1"
+    ],
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "peak_cache_bytes": 97102080
+  },
+  "t5_fog_rt_t5cache_off": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "frame_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4
+    },
+    "bad_marker_count": 0,
+    "stale_log": 0,
+    "cache_hits": [],
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "peak_cache_bytes": 0
+  },
+  "t5_fog_rt_t5cache_on": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "frame_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4
+    },
+    "bad_marker_count": 0,
+    "stale_log": 0,
+    "cache_hits": [
+      "1"
+    ],
+    "geometry": [
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000",
+      "BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ],
+    "peak_cache_bytes": 97102080
+  }
+}

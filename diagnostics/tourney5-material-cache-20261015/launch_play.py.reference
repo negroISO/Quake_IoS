@@ -1,0 +1,9 @@
+from pathlib import Path
+import os,json,subprocess
+B=Path(__file__).resolve().parent;v=json.loads((B/'views.json').read_text())[0]
+cmd=v['prefix'].replace('set r_rt_trace_scale 1','set r_rt_trace_scale .34')+';set r_rt_perf_hud 0;set r_metal_frame_diag 0;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3tourney5;wait 20;noclip;wait 2;setviewpos '+' '.join(map(str,v['pos']))+';'+v['extra']+';fixedtime 0;cl_pitchspeed 120;sensitivity 5;in_joystick 1;viewpos;echo T5_CACHE_PLAY_READY'
+assert len(cmd)<1022
+s=dict(Q3_LAUNCH_COMMAND=cmd,Q3_RT_MIX='1',Q3_UPSCALE_QUALITY='native',Q3_FRAME_INTERPOLATION='off',MTL_DEBUG_LAYER='0',MTL_SHADER_VALIDATION='0',MTL_CAPTURE_ENABLED='0')
+with (B/'play.log').open('w') as f:
+ p=subprocess.Popen(['xcrun','devicectl','device','process','launch','--device','00008160-000155241A80000A','--console','--terminate-existing','--environment-variables',json.dumps(s),'com.quake3ios.rt'],env=dict(os.environ,DEVELOPER_DIR='/Applications/Xcode.app/Contents/Developer'),stdout=f,stderr=subprocess.STDOUT,start_new_session=True)
+(B/'play.json').write_text(json.dumps({'pid':p.pid,'environment':s},indent=2));print(p.pid)

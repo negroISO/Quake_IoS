@@ -1,0 +1,5 @@
+from pathlib import Path
+import os,sys,subprocess
+B=Path(__file__).resolve().parent
+for name,mode,view in [('off_height',0,0),('on_height',1,0),('on_height_repeat',1,0),('off_height_repeat',0,0),('off_fog',0,1),('on_fog',1,1)]:
+ subprocess.run([sys.executable,str(B/'phone.py'),name,str(mode)],env=dict(os.environ,T5_VIEW=str(view)),check=True)

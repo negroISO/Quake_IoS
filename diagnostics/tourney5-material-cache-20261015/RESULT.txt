@@ -1,0 +1,134 @@
+Metal animated-material cache: q3tourney5 (2026-10-15)
+
+Start 7849d202 (clean tree); final source c9af3d13.
+Branch perf/tourney5-rt-20261015. Full hash and binary identities: build-identity.json.
+User explicitly settled arch rendering; geometry settings were left untouched.
+
+Result
+Kept a bounded CPU-side cache of complete animated RT material states. q3tourney5
+was rebuilding the same eight states repeatedly, including a 12,137,760-byte
+primitive-material buffer each time. The old cache intentionally skipped animMap
+materials because restoring only the buffer would leave the wrong texture slots.
+The new cache stores/restores the buffer, albedo/lightmap handles, four material
+routing sets, and emissive-light state together. Entity slots and GPU argument
+bindings are populated after restoration. Existing material signature retains
+live animation frame handles; animation is not frozen or made stale.
+
+Only Quake3-iOS/MetalView.swift changed (85 additions, 3 removals). No Metal shader,
+height search, heightmap scale, resolution, denoiser, GPU struct, geometry, light
+math, or motion-vector change. Source comparison confirmed the complete RT
+library/pipeline section identical to start. Motion remains current-minus-previous,
+UV space, unjittered, with existing first-frame/map/cut reset rules unchanged.
+
+Cache defaults on. Q3_RT_ANIM_MATERIAL_CACHE=0 provides the original path for A/B;
+Q3_RT_ANIM_MATERIAL_CACHE_DIAG=1 logs stores and occasional hits. Normal gameplay
+has neither diagnostics nor timing enabled. LRU limits: 8 states and 128 MiB of
+material buffers (small Swift routing metadata is additional). Oversized buffers
+are not cached; eviction preserves in-flight immutable-buffer lifetime through
+Metal command-buffer references. Cleared on world AS rebuild and PBR routing
+changes. q3tourney5 uses 97,102,080 cached buffer bytes (92.6 MiB, including the
+active state). Other maps may get fewer useful cache hits under the byte bound.
+
+Native iPhone measurements
+Same Release binary, cache toggled through launch environment. Device
+00008160-000155241A80000A; 2868x1320 drawable, RT .34 (975x449), GI/TAA/denoise on,
+height factor1/parallax.02/normals1, high geometry16. Bots off, fixedtime50,
+shader-time .35, HUD off, frame diagnostics2, RT perf HUD1. 10-second warmup,
+20-second samples. Metal validation/capture disabled during performance runs.
+All accepted timing runs report thermal state1, low-power0. Every-frame completed
+GPU log count /20 gives the following observed throughput:
+
+view/run             cache off                 cache on
+height first         326 frames, 16.30 fps      434 frames, 21.70 fps
+height repeat        301 frames, 15.05 fps      431 frames, 21.55 fps
+fog                  343 frames, 17.15 fps      441 frames, 22.05 fps
+
+Height paired aggregate: 15.675 ->21.625 fps (~38% improvement).
+Fog: ~29% improvement. These are controlled short samples, not a general FPS
+promise across maps or device thermal states. Heights ran OFF,ON,ON,OFF; fog's
+initial OFF failed and was repeated after ON. Raw logs/manifests retained.
+
+Logged material rebuild CPU time (events over5ms) was 4.11/4.24 seconds in the
+two uncached height windows and 4.19 seconds in the uncached fog window. Cached
+windows had zero rebuild logs after warmup and continuing cache-hit counters.
+This removes main-thread preparation work; it is NOT a proven RT-kernel speedup.
+RT median times: height OFF 19.219/15.021ms, ON16.723/16.702ms;
+fog OFF15.790ms, ON19.560ms. Direct Metal4 denoiser interval ON height11.33/11.97ms,
+fog14.56ms. GPU durations still vary with operating conditions and overlap;
+do not add cross-queue marker intervals or infer isolated gains from one sample.
+
+One cache-disabled fog run failed in Apple MetalFX/MPSGraph ANERegion.mm:633,
+Code=-19, SIGABRT, after GPU status5. It yielded no valid measured frames and is
+explicitly REJECTED in summary.json (off_fog). Cache was OFF, so this does not
+establish a cache failure or a fix for that backend issue. Retry, cached timing
+runs, and both final native validation runs passed. ANE stability remains open.
+
+Earlier experiment, rejected
+A noinline shared rtParallaxOcclusionUV function preserved the search math but
+showed no reliable whole-frame gain: height pairs 655 inline versus658 shared
+frames/40sec, fog341 vs342/20sec. Phone shader timings varied substantially.
+Reverted the entire shader experiment, including its environment knob. Artifacts
+at build/tourney5-pom-20261015; rejected-shared-pom-metrics.json retained here.
+
+Visual and lifecycle validation
+Release iphoneos and Mac Catalyst builds SUCCEEDED, final phone app installed.
+Build logs: build/tourney5-pom-20261015/iphone-cache-build.log and
+catalyst-cache-build.log. Install log: build/tourney5-material-cache-20261015/install.log.
+Build commands used Xcode27 at /Applications/Xcode.app/Contents/Developer,
+Quake3-iOS.xcodeproj / Quake3-iOS scheme / Release. Phone destinationUDID above,
+derived data /Users/targus/Library/Developer/Xcode/DerivedData/Quake3GraphicsDiagnostics-20261013,
+Q3_STAGE_SKIP_PBR_ASSETS=1; Catalyst destination platform=macOS,variant=Mac Catalyst,
+arch=arm64, derived data build/local-catalyst/DerivedData, asset skip0, ARCHS=arm64,
+ONLY_ACTIVE_ARCH=YES. Existing full phone DDS assets preserved.
+
+B=build/tourney5-material-cache-20261015. Reproduction scripts archived as .reference:
+python3 B/pairs.py (phone.py launches cache OFF/ON), summarize.py.
+Python/Pillow executable: /Users/targus/.cache/uv/archive-v0/5AczrXkCpvFsJKZL/bin/python
+B/validate.py off 0 and on 1: q3tourney5 height/fog, 6 drawable frames each.
+B/controls.py off 0 and on 1: saved q3dm7 / q3tourney3 defect views, 6 frames each.
+B/transition.py: q3dm1 -> q3tourney5, PBR off/on, map reload, final saved fog view.
+All use direct Catalyst launch -ApplePersistenceIgnoreState YES, native upscale,
+API+shader validation, own Q3_RT window-ID captures and final drawable TGAs.
+All 9 Catalyst runs CAPTURED, GPU status4, STALE_LOG=0, bad_marker_count=0.
+Cached own-window captures for all four viewpoints and transition were visually
+inspected. Logs/captures live at build/saved-map-materials-20261014/frames/*t5cache_*
+and *materialcache_*. Native B/native_height and B/native_fog: API+shader validation,
+frame119 status4, copy exit0, readbacks visually inspected, bad_marker_count=0.
+Their one-second instrumented timing samples are NOT performance results.
+
+Six-frame lower75% RGB MAE against uncached captures (0..255 scale):
+height1.029..1.050; fog0.502..0.514; q3tourney3 0.704..0.728; q3dm7 0.649..0.667.
+p95<=4. Temporal image deltas for the saved animation views remain closely
+matched (control-visuals.json); normal material-frame changes continue in logs.
+Sky excluded from these regression metrics. No exact PC truth claim: external
+/Volumes/iOS/Projects/RTX_Truth remains unavailable. No new debug-view modes.
+git diff --check passed. No synthetic unit tests that duplicate cache internals;
+validated actual rendered animation frames, cvar changes, map lifecycle and
+native device behavior instead.
+
+RAG / next work
+Session brains_list plus semantic search confirmed ddemby live. Verdict queries:
+- rtKernel parallax occlusion 256 samples duplicate normal UV height view texture
+  register pressure optimization preserve first crossing: old parallax advice,
+  not current authored first-crossing implementation. Reformulated noinline
+  rtTraceWorld Metal shader compiler register spill instruction cache performance
+  function extraction: generic results; used source and actual A/B measurements.
+- rtHasClassicAnimMapMaterials animated material signature texture slot table
+  cache immutable buffer restore animMap frame: useful Stage21 portal/cache
+  thrash and Stage43 signature history. Preserved current animated frame hashing
+  instead of restoring the obsolete stable-handle-only solution.
+- iPhone devicectl no samples failure: first retrieval was harness stale-log
+  history. Reformulated ANE inference operation failed Code=-19 Metal4 denoiser
+  MPSGraph ANERegion iPhone MetalFX temporal: Stage54 documents the ANE crash
+  family on Catalyst, but does not establish this phone failure's root cause.
+Route projects/quake3-metal-port/work/verdicts; source inspection for current code.
+
+Would another engineer notice before/after? YES in repeated frame throughput;
+NO intended static image change. Worth doing because repeated CPU table creation
+is removed while heightmaps and animation remain intact. Remaining ranked work:
+(1) investigate native MetalFX/ANE intermittency, (2) height search / RT texture and
+register pressure without changing accepted relief, (3) maps whose animation
+cycles exceed cache capacity. No code or visual blocker for this bounded cache
+change. No native .gputrace claimed for this CPU optimization; evidence is native
+frame/RT/Metal4 timing plus validation readbacks. Phone returned to the saved
+heightmap view with normal HUD/controls and no profiling or shader-time override.

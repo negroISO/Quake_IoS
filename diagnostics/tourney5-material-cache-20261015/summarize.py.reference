@@ -1,0 +1,10 @@
+from pathlib import Path
+import json,re,statistics,hashlib,subprocess
+R=Path.cwd();B=R/'build/tourney5-material-cache-20261015';out={}
+for p in sorted(B.glob('*/manifest.json')):
+ m=json.loads(p.read_text());t=(p.parent/'run.log').read_text();ls=t.splitlines()[m.get('begin_line',0):m.get('end_line',0)];bad=[l for l in t.splitlines() if any(x in l for x in ['failed assertion','status=5','[MTL4-ERROR]','[RT] disabling RT','Shader Validation Error'])];fs=[l for l in ls if l.startswith('[MTL-FRAME]')];cpu=[float(x) for l in ls for x in re.findall('material refresh ([0-9.]+) ms',l)];sample=lambda tag,key:[float(x) for l in ls if l.startswith(tag) for x in re.findall(r'\b'+key+r'=([0-9.]+)',l)];rt=sample('[RT-PERF-RAW]','trace');den=sample('[MTL4-PERF]','gpu');therm=sample('[MTL4-PERF]','thermal');native=p.parent.name.startswith('native_')
+ d={'accepted':bool(m['ready'] and fs and not bad),'ready':m['ready'],'bad_marker_count':len(bad),'log':str(p.parent/'run.log'),'measured_frames':len(fs),'nominal_duration_seconds':1 if native else 20,'fps':len(fs)/(1 if native else 20),'material_refreshes_over5ms':len(cpu),'material_refresh_cpu_ms':round(sum(cpu),3),'rt_ms_median':statistics.median(rt) if rt else None,'direct_denoiser_ms_median':statistics.median(den) if den else None,'thermal_states':sorted(set(therm)),'peak_cached_buffer_bytes':max([int(x) for x in re.findall(r'RT-MATERIAL-CACHE\].*?bytes=(\d+)',t)] or [0]),'geometry':re.findall(r'BSP-GEOMETRY\].*',t)[:1]}
+ if native:
+  st=re.findall(r'\[MTL-FRAME\].*?dbg=119 .*?status=(\d+)',t);d.update(api='Metal API Validation Enabled' in t,shader='Metal GPU Validation Enabled' in t,frame119_status=st,copy_exit=m.get('copy_exit'),tga_count=len(list((p.parent/'readback').glob('*.tga'))));d['accepted']=d['accepted'] and st==['4'] and d['api'] and d['shader'] and d['copy_exit']==0 and d['tga_count']==1
+ out[p.parent.name]=d
+(B/'summary.json').write_text(json.dumps(out,indent=2));print(json.dumps({k:{s:v.get(s) for s in ['accepted','fps','material_refresh_cpu_ms','rt_ms_median','direct_denoiser_ms_median','bad_marker_count']} for k,v in out.items()},indent=2))

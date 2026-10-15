@@ -1,0 +1,308 @@
+{
+  "before_height": {
+    "[MTL4-PERF]": {
+      "n": 11,
+      "median": {
+        "gpu": 18.064,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[RT-PERF-RAW]": {
+      "n": 5,
+      "median": {
+        "trace": 43.109,
+        "raster": 20.39,
+        "denoise": 59.95,
+        "gpuCommand": 102.48,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[MTL-FRAME]": {
+      "n": 310,
+      "median": {
+        "gpu": 78.93,
+        "cpuCommit": 50.980000000000004,
+        "drawable": 30.450000000000003
+      },
+      "thermal_states": []
+    }
+  },
+  "inline_arch": {
+    "[MTL4-PERF]": {
+      "n": 10,
+      "median": {
+        "gpu": 12.11,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[RT-PERF-RAW]": {
+      "n": 5,
+      "median": {
+        "trace": 22.624,
+        "raster": 33.237,
+        "denoise": 21.921,
+        "gpuCommand": 47.722,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[MTL-FRAME]": {
+      "n": 301,
+      "median": {
+        "gpu": 55.28,
+        "cpuCommit": 19.3,
+        "drawable": 8.66
+      },
+      "thermal_states": []
+    }
+  },
+  "inline_fog": {
+    "[MTL4-PERF]": {
+      "n": 12,
+      "median": {
+        "gpu": 12.3755,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[RT-PERF-RAW]": {
+      "n": 6,
+      "median": {
+        "trace": 15.5845,
+        "raster": 22.867,
+        "denoise": 17.199,
+        "gpuCommand": 35.298,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[MTL-FRAME]": {
+      "n": 341,
+      "median": {
+        "gpu": 41.0,
+        "cpuCommit": 40.78,
+        "drawable": 18.09
+      },
+      "thermal_states": []
+    }
+  },
+  "inline_height": {
+    "[MTL4-PERF]": {
+      "n": 11,
+      "median": {
+        "gpu": 12.854,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[RT-PERF-RAW]": {
+      "n": 5,
+      "median": {
+        "trace": 27.862,
+        "raster": 12.781,
+        "denoise": 40.6,
+        "gpuCommand": 69.094,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[MTL-FRAME]": {
+      "n": 319,
+      "median": {
+        "gpu": 59.84,
+        "cpuCommit": 38.3,
+        "drawable": 17.94
+      },
+      "thermal_states": []
+    }
+  },
+  "inline_height_repeat": {
+    "[MTL4-PERF]": {
+      "n": 12,
+      "median": {
+        "gpu": 10.3385,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[RT-PERF-RAW]": {
+      "n": 6,
+      "median": {
+        "trace": 15.249500000000001,
+        "raster": 22.046,
+        "denoise": 16.688,
+        "gpuCommand": 34.228500000000004,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[MTL-FRAME]": {
+      "n": 336,
+      "median": {
+        "gpu": 41.81,
+        "cpuCommit": 44.765,
+        "drawable": 22.15
+      },
+      "thermal_states": []
+    }
+  },
+  "shared_arch": {
+    "[MTL4-PERF]": {
+      "n": 12,
+      "median": {
+        "gpu": 10.1365,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[RT-PERF-RAW]": {
+      "n": 6,
+      "median": {
+        "trace": 16.636,
+        "raster": 24.469,
+        "denoise": 17.6675,
+        "gpuCommand": 36.769999999999996,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[MTL-FRAME]": {
+      "n": 338,
+      "median": {
+        "gpu": 44.945,
+        "cpuCommit": 51.235,
+        "drawable": 30.515
+      },
+      "thermal_states": []
+    }
+  },
+  "shared_fog": {
+    "[MTL4-PERF]": {
+      "n": 12,
+      "median": {
+        "gpu": 12.3615,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[RT-PERF-RAW]": {
+      "n": 6,
+      "median": {
+        "trace": 15.1465,
+        "raster": 21.958,
+        "denoise": 16.2785,
+        "gpuCommand": 33.796,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[MTL-FRAME]": {
+      "n": 342,
+      "median": {
+        "gpu": 41.0,
+        "cpuCommit": 38.19,
+        "drawable": 20.18
+      },
+      "thermal_states": []
+    }
+  },
+  "shared_height": {
+    "[MTL4-PERF]": {
+      "n": 11,
+      "median": {
+        "gpu": 15.462,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[RT-PERF-RAW]": {
+      "n": 5,
+      "median": {
+        "trace": 26.544,
+        "raster": 12.345,
+        "denoise": 43.247,
+        "gpuCommand": 69.013,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[MTL-FRAME]": {
+      "n": 336,
+      "median": {
+        "gpu": 41.855000000000004,
+        "cpuCommit": 43.235,
+        "drawable": 20.064999999999998
+      },
+      "thermal_states": []
+    }
+  },
+  "shared_height_repeat": {
+    "[MTL4-PERF]": {
+      "n": 11,
+      "median": {
+        "gpu": 12.334,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[RT-PERF-RAW]": {
+      "n": 5,
+      "median": {
+        "trace": 24.5,
+        "raster": 9.764,
+        "denoise": 39.713,
+        "gpuCommand": 66.53,
+        "thermal": 1.0
+      },
+      "thermal_states": [
+        1.0
+      ]
+    },
+    "[MTL-FRAME]": {
+      "n": 322,
+      "median": {
+        "gpu": 55.635000000000005,
+        "cpuCommit": 38.019999999999996,
+        "drawable": 17.93
+      },
+      "thermal_states": []
+    }
+  }
+}

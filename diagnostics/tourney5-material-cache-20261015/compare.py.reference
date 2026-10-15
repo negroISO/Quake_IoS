@@ -1,0 +1,13 @@
+from pathlib import Path
+from PIL import Image,ImageDraw
+import numpy as np,json
+R=Path.cwd();B=R/'build/tourney5-material-cache-20261015';F=R/'build/saved-map-materials-20261014/frames';out={};names=['high_authored','t5_fog'];canvas=Image.new('RGB',(1280,len(names)*500));d=ImageDraw.Draw(canvas)
+for i,name in enumerate(names):
+ dirs=[F/(name+'_rt_t5cache_'+s) for s in ['off','on']];rows=[]
+ for frame in [100,110,120,130,140,150]:
+  ims=[Image.open(next(p.glob(f'*{frame:06d}.png'))).convert('RGB') for p in dirs];diff=np.abs(np.array(ims[0],dtype=float)[240:]-np.array(ims[1],dtype=float)[240:]);rows.append({'frame':frame,'lower75_mae_rgb255':float(diff.mean()),'p95':float(np.percentile(diff,95))})
+  if frame==100:
+   for j,im in enumerate(ims):
+    canvas.paste(im.resize((640,480)),(640*j,500*i+20));d.text((640*j+8,500*i+4),name+': '+['uncached','cached'][j],fill='white')
+ out[name]=rows
+(B/'visuals.json').write_text(json.dumps(out,indent=2));canvas.save(B/'comparison.jpg',quality=94);print(json.dumps(out,indent=2))
