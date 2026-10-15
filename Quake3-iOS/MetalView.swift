@@ -15788,11 +15788,11 @@ struct MetalView: UIViewRepresentable {
                             encoder.setRenderPipelineState(pipeline)
                         }
                         if let texture = texture(for: draw.textureHandle, device: device) {
-                            // PBR Phase 1 — final fallback / overlay path. Keep classic
-                            // fallback for UI overlays; PBR-only diagnostics are for
-                            // 3D world/main entity surfaces.
-                            let pbrTex = pbrAlbedoTexture(for: draw.textureHandle)
-                            encoder.setFragmentTexture(pbrTex ?? texture, index: 0)
+                            // StretchPic UVs and alpha describe the original UI
+                            // artwork. A world-material replacement can be an
+                            // atlas (e.g. menu/tab/score), which corrupts labels
+                            // and icons when sampled as a single UI image.
+                            encoder.setFragmentTexture(texture, index: 0)
                             encoder.drawPrimitives(type: .triangle, vertexStart: Int(draw.firstVertex), vertexCount: Int(draw.vertexCount))
                         }
                     }
