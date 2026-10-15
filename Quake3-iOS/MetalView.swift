@@ -5022,6 +5022,24 @@ struct MetalView: UIViewRepresentable {
         private var rtEntityPrimitiveMaterialBuffer: MTLBuffer?
         private var rtEntityReflectionMaterialLogCounter: UInt64 = 0
         private var rtPrimitiveMaterialBufferCache: [UInt64: MTLBuffer] = [:]
+        // Animated frames change slot assignments as well as material records.
+        // Cache the complete immutable world state, before entity slots are added.
+        private struct RTAnimatedMaterialState {
+            let buffer: MTLBuffer
+            let albedoHandles: [UInt32]
+            let lightmapHandles: [UInt32]
+            let classicLayers: Set<UInt32>
+            let classicRelief: Set<UInt32>
+            let postLightmapLayers: Set<UInt32>
+            let animMapHandles: Set<UInt32>
+            let emissive: RTEmissiveLightCache
+        }
+        private var rtAnimatedMaterialCache: [UInt64: RTAnimatedMaterialState] = [:]
+        private var rtAnimatedMaterialLRU: [UInt64] = []
+        private var rtAnimatedMaterialCacheBytes = 0
+        private var rtAnimatedMaterialCacheHits = 0
+        private let rtAnimatedMaterialCacheEnabled = ProcessInfo.processInfo.environment["Q3_RT_ANIM_MATERIAL_CACHE"] != "0"
+        private let rtAnimatedMaterialCacheDiagnostics = ProcessInfo.processInfo.environment["Q3_RT_ANIM_MATERIAL_CACHE_DIAG"] == "1"
         private let rtMaxAlbedoSlots = 176
         private let rtMaxLightmapSlots = 64
         /* RT texture argument buffer tables. `rtAlbedoHandles[i]` is the
@@ -8672,6 +8690,64 @@ struct MetalView: UIViewRepresentable {
         }
 
         @MainActor
+        private func clearRTAnimatedMaterialCache() {
+            rtAnimatedMaterialCache.removeAll(keepingCapacity: true)
+            rtAnimatedMaterialLRU.removeAll(keepingCapacity: true)
+            rtAnimatedMaterialCacheBytes = 0
+            rtAnimatedMaterialCacheHits = 0
+        }
+
+        @MainActor
+        private func cacheRTAnimatedMaterialState(signature: UInt64) {
+            let byteLimit = 128 * 1024 * 1024
+            guard rtAnimatedMaterialCacheEnabled, rtHasClassicAnimMapMaterials,
+                  signature != 0, let buffer = rtPrimitiveMaterialBuffer,
+                  buffer.length <= byteLimit,
+                  rtAnimatedMaterialCache[signature] == nil else { return }
+            while rtAnimatedMaterialLRU.count >= 8 || rtAnimatedMaterialCacheBytes + buffer.length > byteLimit {
+                let oldest = rtAnimatedMaterialLRU.removeFirst()
+                if let removed = rtAnimatedMaterialCache.removeValue(forKey: oldest) {
+                    rtAnimatedMaterialCacheBytes -= removed.buffer.length
+                }
+            }
+            rtAnimatedMaterialCache[signature] = RTAnimatedMaterialState(
+                buffer: buffer, albedoHandles: rtAlbedoHandles, lightmapHandles: rtLightmapHandles,
+                classicLayers: rtClassicLayerHandles, classicRelief: rtClassicReliefHandles,
+                postLightmapLayers: rtPostLightmapLayerHandles, animMapHandles: rtClassicAnimMapHandles,
+                emissive: RTEmissiveLightCache(lights: rtEmissiveLightsCPU,
+                    candidateCount: rtEmissiveLightCandidateCount,
+                    droppedCount: rtEmissiveLightDroppedCount, mapName: currentRTMapName()))
+            rtAnimatedMaterialLRU.append(signature)
+            rtAnimatedMaterialCacheBytes += buffer.length
+            if rtAnimatedMaterialCacheDiagnostics {
+                print("[RT-MATERIAL-CACHE] store signature=\(String(signature, radix: 16)) states=\(rtAnimatedMaterialLRU.count) bytes=\(rtAnimatedMaterialCacheBytes)")
+            }
+        }
+
+        @MainActor
+        private func restoreRTAnimatedMaterialState(signature: UInt64, device: MTLDevice) -> Bool {
+            guard rtAnimatedMaterialCacheEnabled, rtHasClassicAnimMapMaterials,
+                  let state = rtAnimatedMaterialCache[signature] else { return false }
+            rtPrimitiveMaterialBuffer = state.buffer
+            rtAlbedoHandles = state.albedoHandles
+            rtLightmapHandles = state.lightmapHandles
+            rtClassicLayerHandles = state.classicLayers
+            rtClassicReliefHandles = state.classicRelief
+            rtPostLightmapLayerHandles = state.postLightmapLayers
+            rtClassicAnimMapHandles = state.animMapHandles
+            applyRTEmissiveLightCache(state.emissive, device: device)
+            rtAnimatedMaterialLRU.removeAll { $0 == signature }
+            rtAnimatedMaterialLRU.append(signature)
+            if rtAnimatedMaterialCacheDiagnostics {
+                rtAnimatedMaterialCacheHits += 1
+                if rtAnimatedMaterialCacheHits == 1 || rtAnimatedMaterialCacheHits % 120 == 0 {
+                    print("[RT-MATERIAL-CACHE] hits=\(rtAnimatedMaterialCacheHits) states=\(rtAnimatedMaterialLRU.count) bytes=\(rtAnimatedMaterialCacheBytes)")
+                }
+            }
+            return true
+        }
+
+        @MainActor
         private func buildRTPrimitiveMaterials(device: MTLDevice,
                                                primitiveCount: Int,
                                                log: Bool = true,
@@ -9271,6 +9347,7 @@ struct MetalView: UIViewRepresentable {
                 rtEmissiveLightCache[sigForEmissiveCache] = emissiveCache
             }
             _ = ensureRTEmissiveLightBuffer(device: device, mapName: emissiveMap)
+            cacheRTAnimatedMaterialState(signature: cacheSignature)
             if !emissiveAuditRows.isEmpty {
                 let auditSig = "\(emissiveMap):\(String(format: "%.3f", Double(Q3_RTEmissive()))):\(String(format: "%.3f", Double(Q3_RTEmissiveMaxEV()))):\(emissiveAuditRows.count):\(emissiveCandidates.count):\(rtEmissiveLightCount)"
                 if auditSig != rtEmissiveAuditLogSignature {
@@ -9898,6 +9975,8 @@ struct MetalView: UIViewRepresentable {
             rtLastMaterialSignature = rtWorldMaterialSignature(worldGeneration: snapshot.worldGeneration)
             rtPrimitiveMaterialBufferCache.removeAll(keepingCapacity: true)
             rtEmissiveLightCache.removeAll(keepingCapacity: true)
+            clearRTAnimatedMaterialCache()
+            cacheRTAnimatedMaterialState(signature: rtLastMaterialSignature)
             rtLastAnimatedMaterialGeneration = Q3MetalRenderer_GetAnimatedMaterialGeneration()
             if !rtHasClassicAnimMapMaterials, rtLastMaterialSignature != 0, let buf = rtPrimitiveMaterialBuffer {
                 rtPrimitiveMaterialBufferCache[rtLastMaterialSignature] = buf
@@ -10562,9 +10641,11 @@ struct MetalView: UIViewRepresentable {
             if animatedFrameChanged || rtNow - rtLastMaterialRefreshTime >= (1.0 / 30.0) {
                 let sig = rtWorldMaterialSignature(worldGeneration: worldGeneration)
                 if sig != 0 && sig != rtLastMaterialSignature {
-                    // Dynamic frame handles also change the texture-slot table.
-                    // A cached material buffer alone cannot restore that table.
-                    if !rtHasClassicAnimMapMaterials, let cached = rtPrimitiveMaterialBufferCache[sig] {
+                    // Restore animated records together with their texture routing.
+                    // Entity slots and the argument buffer are populated afterwards.
+                    if restoreRTAnimatedMaterialState(signature: sig, device: device) {
+                        rtLastMaterialSignature = sig
+                    } else if !rtHasClassicAnimMapMaterials, let cached = rtPrimitiveMaterialBufferCache[sig] {
                         rtPrimitiveMaterialBuffer = cached
                         rtLastMaterialSignature = sig
                         if let lightCache = rtEmissiveLightCache[sig] {
@@ -15723,6 +15804,7 @@ struct MetalView: UIViewRepresentable {
                 // Rebuild them together when material routing changes.
                 rtPrimitiveMaterialBufferCache.removeAll(keepingCapacity: true)
                 rtEmissiveLightCache.removeAll(keepingCapacity: true)
+                clearRTAnimatedMaterialCache()
                 rtLastMaterialSignature = 0
                 rtLastMaterialRefreshTime = -.infinity
                 rtHistoryValid = false
