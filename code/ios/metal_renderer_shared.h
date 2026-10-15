@@ -312,11 +312,17 @@ enum {
     /* Validated authored live animMap programs use original stage handles.
      * The computer replacement bakes a static glyph into every channel. */
     Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS = 1u << 15,
-    /* Exact stock three-stage flame crossfade; transparent to RT rays. */
+    /* Validated stock flame/teleporter additive layers; transparent to RT rays. */
     Q3_METAL_WORLD_DRAWFLAG_RT_ADDITIVE_CARRIER = 1u << 16,
     /* Exact metalfloor_wall_15ow: original floor/wave/mask/lightmap.
      * Raster compensates its additive stage for the later authored mask. */
-    Q3_METAL_WORLD_DRAWFLAG_CLASSIC_MASKED_ADDITIVE = 1u << 17
+    Q3_METAL_WORLD_DRAWFLAG_CLASSIC_MASKED_ADDITIVE = 1u << 17,
+    /* Stock calm_poollight needs destination-color multiplication and vertex
+     * deformation. Keep its raster composite instead of shading a lit sheet. */
+    Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER = 1u << 18,
+    /* Expected stage count for validated two-stage teleporter carriers.
+     * A missing flame stage must never be mistaken for a complete pair. */
+    Q3_METAL_WORLD_DRAWFLAG_RT_TWO_STAGE_CARRIER = 1u << 19
 };
 
 enum {

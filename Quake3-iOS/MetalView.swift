@@ -537,7 +537,7 @@ struct MetalView: UIViewRepresentable {
             var lightmapSlot: UInt32
             var tcModCount: UInt32
             var _pad0: UInt32 = UInt32.max // next classic overlay record; max = end
-            var alphaTcModControl: SIMD4<Float> // x=alphaTestThreshold
+            var alphaTcModControl: SIMD4<Float> // x=alphaTestThreshold, y=tcCount, z=classic rgbGen
             var materialFlags: SIMD4<UInt32>    // x=isSky, y=isEmissive
             var materialParams: SIMD4<Float>    // x=emissiveIntensity
             var tcModTypes: SIMD4<UInt32>       // up to 4 tcMod types, 0=none
@@ -872,7 +872,17 @@ struct MetalView: UIViewRepresentable {
             return name == "textures/gothic_floor/largerblock3b_ow.tga" ||
                    name == "textures/gothic_floor/largerblock3b_ow" ||
                    name == "textures/gothic_block/killblockgeomtrn.tga" ||
-                   name == "textures/gothic_block/killblockgeomtrn"
+                   name == "textures/gothic_block/killblockgeomtrn" ||
+                   name == "textures/base_floor/diamond2c_ow.tga" ||
+                   name == "textures/base_floor/diamond2c_ow" ||
+                   name == "textures/gothic_block/blocks18b_ow.tga" ||
+                   name == "textures/gothic_block/blocks18b_ow" ||
+                   name == "textures/base_wall/atech1_alpha.tga" ||
+                   name == "textures/base_wall/atech1_alpha" ||
+                   name == "textures/base_wall/metaltechgeomtrn.tga" ||
+                   name == "textures/base_wall/metaltechgeomtrn" ||
+                   name == "models/mapobjects/baph/baphomet_gold.tga" ||
+                   name == "models/mapobjects/baph/baphomet_gold"
         }
 
         private static func worldPBRMaterialHandle(for stage: Q3MetalWorldStage) -> UInt32 {
@@ -6265,7 +6275,7 @@ struct MetalView: UIViewRepresentable {
                 uint lightmapSlot;
                 uint tcModCount;
                 uint _pad0;
-                float4 alphaTcModControl;
+                float4 alphaTcModControl; // x=alpha threshold, y=tcCount, z=classic rgbGen
                 uint4 materialFlags;
                 float4 materialParams;
                 uint4 tcModTypes;
@@ -6759,6 +6769,13 @@ struct MetalView: UIViewRepresentable {
                 return rtParallaxOcclusionUV(layer, uv, texTable, textureSampler, heightViewTS);
             }
 
+            float3 rtVertexColor(const device RTWorldVertex* vertices,
+                                 const device uint* indices, uint primitive, float2 bary) {
+                return vertices[indices[primitive * 3]].color.rgb * (1.0 - bary.x - bary.y) +
+                       vertices[indices[primitive * 3 + 1]].color.rgb * bary.x +
+                       vertices[indices[primitive * 3 + 2]].color.rgb * bary.y;
+            }
+
             float4 rtCompositeClassicLayers(
                 float4 base,
                 float2 baseUV,
@@ -6767,7 +6784,7 @@ struct MetalView: UIViewRepresentable {
                 uint nextLayer,
                 const device RTPrimitiveMaterial* materials,
                 const device RTTexTable& texTable,
-                sampler textureSampler, float2 heightViewTS)
+                sampler textureSampler, float2 heightViewTS, float3 vertexColor)
             {
                 float4 result = base;
 
@@ -6782,6 +6799,7 @@ struct MetalView: UIViewRepresentable {
                                                 texTable, textureSampler, heightViewTS);
 
                     float4 src = texTable.albedo[slot].sample(textureSampler, uv);
+                    if (layer.alphaTcModControl.z == 1.0) src.rgb *= vertexColor;
 
                     uint blendClass = uint(layer.materialParams.y + 0.5);
                     if (blendClass == 2) {
@@ -7172,7 +7190,7 @@ struct MetalView: UIViewRepresentable {
                         uv = rtParallaxOcclusionUV(mat, uv, texTable, repeatSampler,
                                                   rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir));
                         float4 albedoSample = texTable.albedo[mat.albedoSlot].sample(repeatSampler, uv);
-                        albedoSample = rtCompositeClassicLayers(albedoSample, uvForLayers, hitPos, uniforms.sceneAnimationTime.x, mat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir));
+                        albedoSample = rtCompositeClassicLayers(albedoSample, uvForLayers, hitPos, uniforms.sceneAnimationTime.x, mat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir), rtVertexColor(vertices, indices, hit.primitive_id, hit.triangle_barycentric_coord));
                         gAlbedoValue = albedoSample.rgb;
                         float rough = rtMaterialRoughness(texTable, mat, repeatSampler, uv);
                         float metal = rtMaterialMetallic(texTable, mat, repeatSampler, uv);
@@ -7238,7 +7256,13 @@ struct MetalView: UIViewRepresentable {
                         float alphaThreshold = mat.alphaTcModControl.x;
                         bool alphaReject = (alphaThreshold > 0.0 && effectiveAlpha < alphaThreshold) ||
                                            (alphaThreshold < 0.0 && effectiveAlpha >= -alphaThreshold);
-                        if (alphaReject) {
+                        if (mat.materialFlags.w == 2u) {
+                            // Validated calm_poollight: retain raster's destination
+                            // filters, additive highlight and deformVertexes wave.
+                            // This is a primary-view fallback, not RT refraction.
+                            color = float3(0.0);
+                            outputAlpha = 0.0;
+                        } else if (alphaReject) {
                             // Let the already-rasterized world show through. A primitive AS
                             // cannot alpha-discard and continue traversal without custom
                             // intersection/multi-hit logic, so alpha holes preserve raster.
@@ -7385,7 +7409,7 @@ struct MetalView: UIViewRepresentable {
                                         buv = rtParallaxOcclusionUV(bounceMat, buv, texTable, repeatSampler,
                                                                    rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir));
                                         float4 bAlbedoSample = texTable.albedo[bounceMat.albedoSlot].sample(repeatSampler, buv);
-                                        bAlbedoSample = rtCompositeClassicLayers(bAlbedoSample, buvForLayers, bHitPos, uniforms.sceneAnimationTime.x, bounceMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir));
+                                        bAlbedoSample = rtCompositeClassicLayers(bAlbedoSample, buvForLayers, bHitPos, uniforms.sceneAnimationTime.x, bounceMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir), rtVertexColor(vertices, indices, bounceHit.primitive_id, bounceHit.triangle_barycentric_coord));
                                         float bBlendMode = bounceMat.materialParams.y;
                                         bool bAdditive = (abs(bBlendMode - 1.0) < 0.5 || abs(bBlendMode - 5.0) < 0.5);
                                         bool bAlphaSensitive = (bounceMat.materialFlags.z != 0 || bounceMat.materialFlags.w != 0 || bAdditive);
@@ -7545,7 +7569,7 @@ struct MetalView: UIViewRepresentable {
                                                             suv = rtParallaxOcclusionUV(secondMat, suv, texTable, repeatSampler,
                                                                                        rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir));
                                                             float4 sAlbedoSample = texTable.albedo[secondMat.albedoSlot].sample(repeatSampler, suv);
-                                                            sAlbedoSample = rtCompositeClassicLayers(sAlbedoSample, suvForLayers, sHitPos, uniforms.sceneAnimationTime.x, secondMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir));
+                                                            sAlbedoSample = rtCompositeClassicLayers(sAlbedoSample, suvForLayers, sHitPos, uniforms.sceneAnimationTime.x, secondMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir), rtVertexColor(vertices, indices, secondHit.primitive_id, secondHit.triangle_barycentric_coord));
                                                             float sBlendMode = secondMat.materialParams.y;
                                                             bool sAdditive = (abs(sBlendMode - 1.0) < 0.5 || abs(sBlendMode - 5.0) < 0.5);
                                                             bool sAlphaSensitive = (secondMat.materialFlags.z != 0 || secondMat.materialFlags.w != 0 || sAdditive);
@@ -8134,7 +8158,7 @@ struct MetalView: UIViewRepresentable {
                                                 ruv = rtParallaxOcclusionUV(rmat, ruv, texTable, repeatSampler,
                                                                            rtHeightViewTS(vertices, indices, rh.primitive_id, -R));
                                                 float4 rSample = texTable.albedo[rmat.albedoSlot].sample(repeatSampler, ruv);
-                                                float3 ralb = rtCompositeClassicLayers(rSample, ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x, rmat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, rh.primitive_id, -R)).rgb;
+                                                float3 ralb = rtCompositeClassicLayers(rSample, ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x, rmat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, rh.primitive_id, -R), rtVertexColor(vertices, indices, rh.primitive_id, rh.triangle_barycentric_coord)).rgb;
                                                 // Stage77: keep the Stage73 reflection-hit shading path
                                                 // on the same map-derived material inputs as primary hits.
                                                 // Current reflected-hit math only consumes albedo/light/emissive;
@@ -8875,17 +8899,20 @@ struct MetalView: UIViewRepresentable {
             let albedoSlots = Dictionary(uniqueKeysWithValues: topAlbedos.enumerated().map { (UInt32($0.offset), $0.element) }.map { ($0.1, $0.0) })
             let lightmapSlots = Dictionary(uniqueKeysWithValues: topLightmaps.enumerated().map { (UInt32($0.offset), $0.element) }.map { ($0.1, $0.0) })
 
-            // A carrier is transparent only when all three stage bindings
+            // A carrier is transparent only when all validated stage bindings
             // are available. Never publish a partial crossfade chain.
             let carrierBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_ADDITIVE_CARRIER)
             var carrierHandlesByFirstIndex: [UInt32: [UInt32]] = [:]
+            var carrierExpectedCountByFirstIndex: [UInt32: Int] = [:]
             for draw in draws where draw.indexCount >= 3 && (draw.flags & carrierBit) != 0 {
                 if let stage = Self.rtRepresentativeStage(for: draw), stage.useLightmap == 0 {
                     carrierHandlesByFirstIndex[draw.firstIndex, default: []].append(stage.textureHandle)
+                    carrierExpectedCountByFirstIndex[draw.firstIndex] =
+                        (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_TWO_STAGE_CARRIER)) != 0 ? 2 : 3
                 }
             }
             let validCarrierFirstIndices: Set<UInt32> = Set(carrierHandlesByFirstIndex.compactMap { firstIndex, handles in
-                handles.count == 3 && handles.allSatisfy({ albedoSlots[$0] != nil }) ? firstIndex : nil
+                handles.count == carrierExpectedCountByFirstIndex[firstIndex] && handles.allSatisfy({ albedoSlots[$0] != nil }) ? firstIndex : nil
             })
             if log && validCarrierFirstIndices.count != carrierHandlesByFirstIndex.count {
                 print("[RT-FLAME] incomplete stage bindings surfaces=\(carrierHandlesByFirstIndex.count - validCarrierFirstIndices.count); raster-preserve fallback remains unverified")
@@ -9129,14 +9156,14 @@ struct MetalView: UIViewRepresentable {
                     lightmapSlot: lSlot,
                     tcModCount: tcCount,
                     _pad0: invalid,
-                    alphaTcModControl: SIMD4<Float>(alphaThreshold, Float(tcCount), 0, 0),
-                    // flags: x=sky, y=emissive, z=alpha-test, w=blended/translucent.
+                    alphaTcModControl: SIMD4<Float>(alphaThreshold, Float(tcCount), isClassicLayer ? Float(stage.rgbGen) : 0, 0),
+                    // flags: x=sky, y=emissive, z=alpha-test, w=1 translucent / 2 raster water.
                     // RT shades blended/translucent world surfaces with partial alpha
                     // so grates/flames/portals preserve raster behind them.
                     materialFlags: SIMD4<UInt32>(isSkyDraw ? 1 : 0,
                                                  rtEmissiveActive ? 1 : 0,
                                                  alphaThreshold != 0 ? 1 : 0,
-                                                 blendMode != 0 ? 1 : 0),
+                                                 (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0 ? 2 : (blendMode != 0 ? 1 : 0)),
                     // .z = roughness, .w = metallic (P3 reflections).
                     materialParams: SIMD4<Float>(rtEmissiveIntensity, Float(blendMode), rtRough, rtMetal),
                     tcModTypes: tcTypes,

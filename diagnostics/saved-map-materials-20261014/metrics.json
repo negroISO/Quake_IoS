@@ -1,0 +1,297 @@
+{
+  "note": "RGB byte MAE, not a PC-truth similarity score. Raster/reference isolates shader shape; lighting differs. Four live frames span 0.75 sec. q3dm6 uses PBR-off texture reference. Regression cameras/settings use accepted prior frozen-shader captures.",
+  "saved_views": [
+    {
+      "map": "nv15",
+      "roi": [
+        400,
+        150,
+        850,
+        470
+      ],
+      "reference": "frames/nv15_raster_raster_b",
+      "before_vs_reference_mae": 136.0126,
+      "after_vs_reference_mae": 129.6338,
+      "before_after_mae": 12.8414,
+      "before_temporal_mae_0p75sec": 10.1229,
+      "after_temporal_mae_0p75sec": 2.4932,
+      "shader_times": [
+        5.493000030517578,
+        5.74500036239624,
+        5.994000434875488,
+        6.243000507354736
+      ],
+      "status": "CAPTURED",
+      "api_validation": true,
+      "shader_validation": true,
+      "gpu_statuses": {
+        "100": 4,
+        "105": 4,
+        "110": 4,
+        "115": 4
+      },
+      "failed_gpu_frames": []
+    },
+    {
+      "map": "q3dm17",
+      "roi": [
+        300,
+        300,
+        1100,
+        900
+      ],
+      "reference": "frames/q3dm17_raster_raster_b",
+      "before_vs_reference_mae": 28.3379,
+      "after_vs_reference_mae": 19.9696,
+      "before_after_mae": 16.9628,
+      "before_temporal_mae_0p75sec": 21.4439,
+      "after_temporal_mae_0p75sec": 0.7534,
+      "shader_times": [
+        5.493000030517578,
+        5.74500036239624,
+        5.994000434875488,
+        6.243000507354736
+      ],
+      "status": "CAPTURED",
+      "api_validation": true,
+      "shader_validation": true,
+      "gpu_statuses": {
+        "100": 4,
+        "105": 4,
+        "110": 4,
+        "115": 4
+      },
+      "failed_gpu_frames": []
+    },
+    {
+      "map": "q3dm2",
+      "roi": [
+        720,
+        480,
+        1200,
+        740
+      ],
+      "reference": "frames/q3dm2_raster_raster_b",
+      "before_vs_reference_mae": 171.2171,
+      "after_vs_reference_mae": 0.0005,
+      "before_after_mae": 171.2176,
+      "before_temporal_mae_0p75sec": 8.2453,
+      "after_temporal_mae_0p75sec": 0.7308,
+      "shader_times": [
+        5.493000030517578,
+        5.74500036239624,
+        5.994000434875488,
+        6.243000507354736
+      ],
+      "status": "CAPTURED",
+      "api_validation": true,
+      "shader_validation": true,
+      "gpu_statuses": {
+        "100": 4,
+        "105": 4,
+        "110": 4,
+        "115": 4
+      },
+      "failed_gpu_frames": []
+    },
+    {
+      "map": "q3dm4",
+      "roi": [
+        385,
+        225,
+        650,
+        670
+      ],
+      "reference": "frames/q3dm4_raster_raster_b",
+      "before_vs_reference_mae": 75.3229,
+      "after_vs_reference_mae": 53.6618,
+      "before_after_mae": 38.7139,
+      "before_temporal_mae_0p75sec": 2.1729,
+      "after_temporal_mae_0p75sec": 10.0635,
+      "shader_times": [
+        5.493000030517578,
+        5.74500036239624,
+        5.994000434875488,
+        6.243000507354736
+      ],
+      "status": "CAPTURED",
+      "api_validation": true,
+      "shader_validation": true,
+      "gpu_statuses": {
+        "100": 4,
+        "105": 4,
+        "110": 4,
+        "115": 4
+      },
+      "failed_gpu_frames": []
+    },
+    {
+      "map": "q3dm6",
+      "roi": [
+        250,
+        450,
+        1050,
+        900
+      ],
+      "reference": "frames/q3dm6_classic_rt_c",
+      "before_vs_reference_mae": 13.3003,
+      "after_vs_reference_mae": 1.8308,
+      "before_after_mae": 11.5581,
+      "before_temporal_mae_0p75sec": 0.1329,
+      "after_temporal_mae_0p75sec": 0.342,
+      "shader_times": [
+        5.493000030517578,
+        5.74500036239624,
+        5.994000434875488,
+        6.243000507354736
+      ],
+      "status": "CAPTURED",
+      "api_validation": true,
+      "shader_validation": true,
+      "gpu_statuses": {
+        "100": 4,
+        "105": 4,
+        "110": 4,
+        "115": 4
+      },
+      "failed_gpu_frames": []
+    },
+    {
+      "map": "q3dm7",
+      "roi": [
+        400,
+        180,
+        1000,
+        500
+      ],
+      "reference": "frames/q3dm7_raster_raster_b",
+      "before_vs_reference_mae": 25.4736,
+      "after_vs_reference_mae": 15.6313,
+      "before_after_mae": 13.7703,
+      "before_temporal_mae_0p75sec": 15.4013,
+      "after_temporal_mae_0p75sec": 0.6204,
+      "shader_times": [
+        5.493000030517578,
+        5.74500036239624,
+        5.994000434875488,
+        6.243000507354736
+      ],
+      "status": "CAPTURED",
+      "api_validation": true,
+      "shader_validation": true,
+      "gpu_statuses": {
+        "100": 4,
+        "105": 4,
+        "110": 4,
+        "115": 4
+      },
+      "failed_gpu_frames": []
+    },
+    {
+      "map": "q3tourney1",
+      "roi": [
+        400,
+        50,
+        830,
+        900
+      ],
+      "reference": "frames/q3tourney1_raster_raster_b",
+      "before_vs_reference_mae": 11.2602,
+      "after_vs_reference_mae": 12.7607,
+      "before_after_mae": 13.0878,
+      "before_temporal_mae_0p75sec": 11.9349,
+      "after_temporal_mae_0p75sec": 7.4055,
+      "shader_times": [
+        5.493000030517578,
+        5.74500036239624,
+        5.994000434875488,
+        6.243000507354736
+      ],
+      "status": "CAPTURED",
+      "api_validation": true,
+      "shader_validation": true,
+      "gpu_statuses": {
+        "100": 4,
+        "105": 4,
+        "110": 4,
+        "115": 4
+      },
+      "failed_gpu_frames": []
+    },
+    {
+      "map": "q3tourney3",
+      "roi": [
+        250,
+        280,
+        1100,
+        850
+      ],
+      "reference": "frames/q3tourney3_raster_raster_b",
+      "before_vs_reference_mae": 4.7638,
+      "after_vs_reference_mae": 5.3231,
+      "before_after_mae": 2.1028,
+      "before_temporal_mae_0p75sec": 2.7254,
+      "after_temporal_mae_0p75sec": 1.9095,
+      "shader_times": [
+        5.493000030517578,
+        5.74500036239624,
+        5.994000434875488,
+        6.243000507354736
+      ],
+      "status": "CAPTURED",
+      "api_validation": true,
+      "shader_validation": true,
+      "gpu_statuses": {
+        "100": 4,
+        "105": 4,
+        "110": 4,
+        "115": 4
+      },
+      "failed_gpu_frames": []
+    }
+  ],
+  "regressions": [
+    {
+      "name": "high_authored",
+      "whole_frame_mae": 0.9395,
+      "center_roi_mae": 1.044,
+      "status": "CAPTURED",
+      "gpu_statuses": {
+        "100": 4,
+        "110": 4
+      }
+    },
+    {
+      "name": "dm1_authored",
+      "whole_frame_mae": 1.0921,
+      "center_roi_mae": 1.0924,
+      "status": "CAPTURED",
+      "gpu_statuses": {
+        "100": 4,
+        "110": 4
+      }
+    }
+  ],
+  "carrier_guard": [
+    {
+      "map": "q3dm4_baseline",
+      "status": "CAPTURED",
+      "gpu_frames": {
+        "100": 4,
+        "105": 4,
+        "110": 4,
+        "115": 4
+      },
+      "mae_guard_vs_feature": 3.583538293838501
+    },
+    {
+      "map": "dm1_authored",
+      "status": "CAPTURED",
+      "gpu_frames": {
+        "100": 4,
+        "110": 4
+      },
+      "mae_guard_vs_feature": 1.094517707824707
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "start_commit": "b5af257f5f42760bea690b24152bf4e16a24e474",
+  "checkpoint_branch": "checkpoint/catalyst-heightmaps-20261014",
+  "fix_branch": "fix/saved-map-materials-20261014",
+  "source_sha256": {
+    "Quake3-iOS/MetalView.swift": "da08d6437dae7ff55b4586aa3f98ee9e226f85954df6ce93a86b7b3de48cddd3",
+    "Resources/baseq3/pbr/materials.json": "b01292cc32b81470c17f117c96094b58ae9b4ec1987b51f4550251c59e516111",
+    "code/ios/metal_renderer_shared.h": "0723d1ad329c65a9e293e01a973104a641b9ff01bd1c84affc4ca8526795efe1",
+    "code/ios/metal_renderer_stub.c": "7f1766f423cfac5ae5ed7b0dd36ef51bd332c0453a73cd7b229cd6a19196460b"
+  },
+  "binary": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Debug-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT.debug.dylib",
+  "binary_sha256": "d0b6c0a5e3931510ce2010464784626c7af0a9541c74433e279b6d5cf38f6d4f",
+  "feature_suite": "build/saved-map-materials-20261014/frames/*_e",
+  "carrier_guard_suite": "build/saved-map-materials-20261014/frames/*_f"
+}

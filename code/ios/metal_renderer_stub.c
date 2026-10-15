@@ -6368,6 +6368,72 @@ static qboolean MetalWorldHasClassicFlameCarrier(const char *shaderName,
     return qtrue;
 }
 
+/* Saved views: these stock additive teleporter programs use the same
+ * bounded carrier evaluator as flames, with independent scrolling UVs. */
+static qboolean MetalWorldHasClassicTeleporterCarrier(const char *name,
+                                                       const metalShaderMap_t *entry) {
+    int count = 0;
+    if (!Q_stricmp(name, "models/mapobjects/teleporter/energy")) count = 3;
+    else if (!Q_stricmp(name, "models/mapobjects/teleporter/transparency") ||
+             !Q_stricmp(name, "models/mapobjects/teleporter/widget")) count = 2;
+    if (!count || entry == NULL || entry->stageCount != count || entry->hasFog ||
+        entry->isSky || entry->isPortal || entry->isNoDraw) return qfalse;
+    for (int i = 0; i < count; ++i) {
+        const Q3MetalStage *st = &entry->stages[i];
+        if (st->useLightmap || st->cullMode || st->alphaGen || st->alphaFunc ||
+            st->tcGen || st->tcModCount > 4 || st->unsupportedRTStretchWave ||
+            st->wrapClampMode || st->deformWaveFunc || st->deformMoveFunc ||
+            st->deformBulgeHeight || st->autospriteMode || st->depthFunc ||
+            st->depthWrite || st->animFrameCount || !st->mapPath[0] ||
+            (st->rgbGen != 0 && st->rgbGen != 3) ||
+            st->rawSrcBlend != Q3_GL_ONE || st->rawDstBlend != Q3_GL_ONE) return qfalse;
+    }
+    return qtrue;
+}
+
+/* Baphomet is a scrolling opaque fire stage beneath a stationary alpha
+ * mask lit by BSP vertex color, without a lightmap stage. */
+static qboolean MetalWorldHasClassicBaphomet(const char *name,
+                                            const metalShaderMap_t *entry) {
+    if (Q_stricmp(name, "models/mapobjects/baph/baphomet_gold") || entry == NULL ||
+        entry->stageCount != 2 || entry->hasFog || entry->isSky ||
+        entry->isPortal || entry->isNoDraw) return qfalse;
+    for (int i = 0; i < 2; ++i) {
+        const Q3MetalStage *st = &entry->stages[i];
+        if (st->useLightmap || st->alphaGen || st->alphaFunc || st->tcGen ||
+            st->tcModCount > 4 || st->unsupportedRTStretchWave ||
+            st->wrapClampMode || st->deformWaveFunc || st->deformMoveFunc ||
+            st->deformBulgeHeight || st->autospriteMode || st->depthFunc ||
+            st->depthWrite || st->animFrameCount ||
+            st->rgbGen != (i == 0 ? 0 : 1) || st->blendMode != (i == 0 ? 0 : 2) ||
+            (i == 1 && st->tcModCount != 0)) return qfalse;
+    }
+    return qtrue;
+}
+
+/* The four-stage water program multiplies the destination three times,
+ * then adds a moving highlight. Partial-alpha RT shading cannot express it.
+ * Preserve the existing raster result only for this validated program. */
+static qboolean MetalWorldPreservesClassicWater(const char *name,
+                                                const metalShaderMap_t *entry) {
+    static const char *const paths[] = {
+        "textures/liquids/pool3d_5c2.tga", "textures/liquids/pool3d_6c2.tga",
+        "textures/liquids/pool3d_3c2.tga", "textures/liquids/pool3d_4b2.tga"
+    };
+    if (Q_stricmp(name, "textures/liquids/calm_poollight") || entry == NULL ||
+        entry->stageCount != 4 || entry->hasFog || entry->isSky ||
+        entry->isPortal || entry->isNoDraw) return qfalse;
+    for (int i = 0; i < 4; ++i) {
+        const Q3MetalStage *st = &entry->stages[i];
+        if (Q_stricmp(st->mapPath, paths[i]) || st->useLightmap || st->cullMode ||
+            st->rgbGen || st->alphaGen || st->alphaFunc || st->tcGen ||
+            st->depthWrite || st->depthFunc || st->animFrameCount ||
+            st->rawSrcBlend != (i < 3 ? Q3_GL_DST_COLOR : Q3_GL_ONE) ||
+            st->rawDstBlend != (i < 3 ? Q3_GL_ZERO : Q3_GL_ONE)) return qfalse;
+    }
+    return qtrue;
+}
+
 /* Only this validated stock program has identical stationary base/mask
  * samples, and exactly one additive waveform before that mask. The raster
  * contribution correction relies on those identities, not a name alone. */
@@ -6443,12 +6509,24 @@ static void MetalWorldEmitSurfaceStages(const char *shaderName,
      * Keep the accepted rocket-area eligibility above unchanged. */
     qboolean _additionalClassicLayers = qfalse;
     if (!Q_stricmp(shaderName, "textures/gothic_door/skullarch_b") ||
-        !Q_stricmp(shaderName, "textures/gothic_block/demon_block15fx")) {
+        !Q_stricmp(shaderName, "textures/gothic_block/demon_block15fx") ||
+        /* Saved-view regressions: the electric/fire/computer underlay owns
+         * its tcMods; the opaque tile mask must remain stationary. */
+        !Q_stricmp(shaderName, "textures/base_floor/diamond2c_ow") ||
+        !Q_stricmp(shaderName, "textures/gothic_block/blocks18b_ow") ||
+        !Q_stricmp(shaderName, "textures/base_wall/atech1_alpha")) {
         _classicLayerStageCount = 3;
         _additionalClassicLayers = qtrue;
     } else if (!Q_stricmp(shaderName, "textures/gothic_floor/center2trn")) {
         _classicLayerStageCount = 4;
         _additionalClassicLayers = qtrue;
+    }
+    if (!Q_stricmp(shaderName, "textures/base_wall/metaltechgeomtrn")) {
+        _classicLayerStageCount = 5;
+        _additionalClassicLayers = qtrue;
+    }
+    if (MetalWorldHasClassicBaphomet(shaderName, _e)) {
+        worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS;
     }
     if (_classicLayerStageCount != 0 && _e != NULL &&
         _e->stageCount == _classicLayerStageCount) {
@@ -6480,6 +6558,9 @@ static void MetalWorldEmitSurfaceStages(const char *shaderName,
         }
         if (layered) worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS;
     }
+    if (MetalWorldPreservesClassicWater(shaderName, _e)) {
+        worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER;
+    }
     qhandle_t _classicMaskTexture = 0;
     if (MetalWorldHasClassicMaskedAdditive(shaderName, _e)) {
         worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS |
@@ -6503,10 +6584,12 @@ static void MetalWorldEmitSurfaceStages(const char *shaderName,
         worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS |
                       Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS;
     }
-    if (MetalWorldHasClassicFlameCarrier(shaderName, _e)) {
+    if (MetalWorldHasClassicFlameCarrier(shaderName, _e) ||
+        MetalWorldHasClassicTeleporterCarrier(shaderName, _e)) {
         worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS |
                       Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS |
                       Q3_METAL_WORLD_DRAWFLAG_RT_ADDITIVE_CARRIER;
+        if (_e->stageCount == 2) worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_TWO_STAGE_CARRIER;
     }
     if (_e != NULL) {
         q3_pbr_log_classification(shaderName, _e->pbrMatClass);

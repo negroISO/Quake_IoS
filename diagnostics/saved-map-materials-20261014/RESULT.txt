@@ -1,0 +1,131 @@
+Saved tile and animation defects — Mac Catalyst, 2026-10-14
+
+The accepted heightmap source was published BEFORE edits to
+https://github.com/negroISO/Quake_IoS/tree/checkpoint/catalyst-heightmaps-20261014
+Published commit b5af257f5f42760bea690b24152bf4e16a24e474; tree
+b592b86dc122cb2de592017297e31ccdd97d4778. Its tree matches local checkpoint
+f5e76e53 byte-for-byte, including the running source's dirty changes.
+The running debug dylib matched the preserved baseline. The accepted app was
+also cloned locally into build/saved-map-materials-20261014/checkpoint.app.
+Ordinary HTTPS/SSH push lacked credentials; the connected GitHub app published
+verified Git blobs/trees, then the branch was fetched and compared locally.
+
+Fix branch starts at b5af257f: fix/saved-map-materials-20261014.
+The fixes are local, separate from the published accepted checkpoint.
+
+WHAT CHANGED
+q3dm17 diamond2c_ow, q3tourney3 blocks18b_ow, q3tourney1 atech1_alpha and
+NV15 metaltechgeomtrn: route validated shader stacks through the existing RT
+layer compositor. The animated underlay keeps its own texture and tcMods;
+stationary alpha masks retain original alpha and eligible height sidecars.
+Previously the whole-surface PBR replacement inherited the underlay's UVs,
+scrolling/scaling the tile or repeating an entire panel into multiple holes.
+
+q3dm7 baphomet_gold: same separation, with BSP vertex RGB on its stationary
+mask (parser rgbGen=1). Interpolate vertex color for primary, both GI bounces
+and reflection hits. Reuse a documented previously unused control-vector lane;
+no GPU struct size/offset changes. The demon face now remains intact.
+
+q3dm4 teleporter energy/transparency/widget: use the existing additive-carrier
+trace path with independently scrolling/wave-modulated layers. Preserve exact
+expected stage counts (2 for transparency/widget; 3 for energy and old flames),
+so an incomplete flame can never be accepted as a two-stage carrier. Only
+validated named shader programs are eligible; original textures are retained.
+
+q3dm6 clangdark: remove two incorrect named aliases to damaged clangdark_ow.
+The original clean plate now supplies this material; actual _ow and _ow2
+materials retain PBR mappings. No suitable clean authored PBR material was
+found, so this surface uses original texture until a matching replacement exists.
+
+q3dm2 calm_poollight: preserve its raster composite at primary hits. Its three
+GL_DST_COLOR filters, additive highlight and vertex deformation cannot be
+represented by the prior partial-alpha lit sheet. This removes the white slab.
+This is explicitly a scoped raster fallback, not full RT water/refraction or a
+secondary-ray/shadow fix. This saved view was requested as q3dm4 but live
+cgs.mapname was q3dm2; the actual q3dm4 teleporter view is retained separately.
+
+Files: Quake3-iOS/MetalView.swift, code/ios/metal_renderer_stub.c,
+code/ios/metal_renderer_shared.h, Resources/baseq3/pbr/materials.json;
+script/run_saved_defect_view.sh; this diagnostic folder.
+No height algorithm, motion vectors, global lighting defaults or exposure changes.
+MV convention remains unjittered UV-space current minus previous; existing
+camera-cut/map-load/miss/sky handling is unchanged.
+
+VALIDATION
+Build: ./script/build_and_run.sh --build-only
+Final full feature build log:
+build/local-catalyst/run-20261014-212956-mdxNgi/build.log
+Follow-up expected-carrier-count guard build:
+build/local-catalyst/run-20261014-213338-efWDoG/build.log
+C lookup regression test:
+clang -std=c11 -Icode/ios diagnostics/saved-map-materials-20261014/test-material-alias.c code/ios/q3_pbr.c -o build/saved-map-materials-20261014/test-material-alias
+build/saved-map-materials-20261014/test-material-alias Resources/baseq3/pbr/materials.json Resources/baseq3/pbr
+PASS: removed aliases do not return through fallback; damaged variants resolve;
+accepted gkc19a depth remains 0.04 inward/outward. bash -n replay script and
+git diff --check also pass.
+
+Capture harness/evidence: build/saved-map-materials-20261014/
+run_cases.py all, capture_catalyst.py, run_regressions.py, analyze.py.
+The harness sets Q3_CASE_APP to the original registered local-catalyst bundle;
+launching the cloned app at a new path hit a UIKit scene-init assertion and was
+rejected. No renderer diagnosis relies on that failed launch.
+Every accepted launch uses direct binary -ApplePersistenceIgnoreState YES,
+API+shader validation, native upscale, FI off, RT trace=1, height factor=1,
+normal maps=1, deterministic saved camera, fixedtime=50 and 1280x960 drawable.
+Each manifest records commands/env, binary path/mtime, owned-window PID/title,
+GPU completion statuses and capture metadata. Window-only proof was inspected.
+
+Carrier-count guard follow-up: q3dm4_baseline_rt_f (4 frames) and
+ dm1_authored_rt_f (2 frames), all CAPTURED with zero failed GPU frames.
+The teleporter chain remains visible; q3dm1 flames remain intact. Whole-frame
+MAE vs pre-guard feature build: q3dm4 3.58, q3dm1 1.09. No visible regression
+in these controls. Total feature plus guard verification: 42 completed frames.
+
+Final feature suite: frames/*_baseline_rt_e (8 maps, 4 frames each) plus
+high_authored_rt_e and dm1_authored_rt_e (2 each): 36 completed GPU frames,
+zero failed GPU frames, all manifests CAPTURED. No disabling-RT or Metal
+validation failure. Live shader time advances 5.493 -> 6.243 over the 4-frame
+saved-view captures. Baseline *_b and raster *_b captures precede source edits;
+*_c and *_d are intermediate controls, not the final suite.
+
+Visuals: comparison-0.png, comparison-1.png, q3dm17-animation.gif,
+regression-high_authored.png, regression-dm1_authored.png and window-proof.png.
+Original PK3 shader definitions and texture assets, BSP ray probes and PBR-off,
+normal-off and height-off controls isolate the defects. RAG retrieval is context,
+not visual truth. No new PC reference photos exist for these eight viewpoints.
+
+Measured RGB-byte MAE, fixed ROIs (metrics.json contains bounds and all values):
+q3dm17 temporal whole-panel difference falls 21.44 -> 0.75 over 0.75 sec;
+q3dm7 15.40 -> 0.62. Effects remain live while masks stop sliding.
+q3dm6 floor vs original-texture control 13.30 -> 1.83.
+q3dm2 water vs raster 171.22 -> 0.0005.
+q3dm4 teleporter vs raster 75.32 -> 53.66; its effect is restored but lighting
+still differs. NV15 ring shape is restored despite very different raster light.
+q3tourney1 and q3tourney3 whole-region MAE vs raster slightly increase (different
+lighting/height response); these are not claims of global raster/PC parity.
+Their original layer order, stationary frame shape and live core are restored.
+Accepted q3tourney5 frozen control whole-frame MAE 0.94, central ROI 1.04;
+q3dm1 1.09/1.09. Visually no height-detail regression; differences are consistent
+with previously measured approximately 1-byte run variability.
+
+DD EMBY
+Brains-list and live semantic query succeeded at task start. Queries covered
+saved-map animated tiles, tcMod/atlas ownership, diamond2c_ow/blocks18b_ow
+RT_CLASSIC_LAYERS, clangdark aliases, teleporter additive carriers and
+calm_poollight destination-color filters. Brains: projects/quake3-metal-port/
+work/verdicts and projects/quake3-metal-port/sources/Quake_IoS. Retrieval was
+mostly historical/weak; reformulated searches then source, PK3 programs,
+material assets and captures supplied the decisive evidence.
+
+LIMITS / NEXT CHECK
+Bounded acceptance is for these marked material defects, not the entire game's
+lighting or PC truth parity. Remaining: (1) excessive brightness/lighting mismatch
+on some PBR surfaces, including teleporter casing; (2) true RT filtered/deformed
+water and secondary-ray visibility; (3) correct clean clangdark PBR replacement;
+(4) known Catalyst sky bug, excluded from these material verdicts. No blockers
+for this bounded patch. Next: user review at saved viewpoints, then tackle
+remaining lighting separately against a matched reference camera.
+Would another engineer notice before/after? YES: intact rings/faces/panels,
+stationary masks, restored teleporter effect, correct floor and no white water.
+Revisit any saved map with ./script/run_saved_defect_view.sh q3tourney3
+(or q3dm17, q3dm4, q3dm7, q3dm6, q3dm2, nv15, q3tourney1).
