@@ -195,12 +195,15 @@ float Q3_PBREntityFloor(void);
  * so it doesn't stick across sessions. Use at the console: `r_world_debug_mode 2`. */
 int Q3_WorldDebugMode(void);
 /* Raster mirror/portal pass. r_portal_render (CVAR_ARCHIVE, default 1)
- * controls whether Swift renders a one-per-frame reflected portal view.
- * Q3MetalRenderer_GetPortalSurface returns 1 when the current world scene
- * submitted an RT_PORTALSURFACE; outOrigin3 is xyz, outAxis9 is row-major
- * axis[0..2][xyz] matching refEntity_t.axis. */
+ * controls whether Swift renders one mirror or remote-camera view per frame.
+ * Q3MetalRenderer_GetPortalSurface is the compatibility plane accessor;
+ * outOrigin3 is xyz, outAxis9 is the row-major source surface basis. */
 int Q3_PortalRender(void);
 int Q3MetalRenderer_GetPortalSurface(float *outOrigin3, float *outAxis9);
+/* Visible portal: return 1=mirror, 2=remote camera, 0=none. Each float[12]
+ * contains origin.xyz followed by axis[0..2].xyz. firstIndex identifies the
+ * BSP surface whose authored stages must be composited over this view. */
+int Q3MetalRenderer_GetPortalView(float *surface12, float *camera12, uint32_t *firstIndex);
 /* r_pbr_envcube_grey (default 0.08, archived, clamped 0..1) — uniform
  * grey value the procedural envCube fills its faces with. The CVAR is
  * stored verbatim (`Q3_PBREnvCubeGreyRequested()` returns the raw user

@@ -950,6 +950,10 @@ struct MetalView: UIViewRepresentable {
             var axis0: SIMD3<Float>
             var axis1: SIMD3<Float>
             var axis2: SIMD3<Float>
+            var destinationOrigin: SIMD3<Float>
+            var destinationAxes: [SIMD3<Float>]
+            var firstIndex: UInt32
+            var isMirror: Bool
         }
 
         private struct PortalCamera {
@@ -959,9 +963,10 @@ struct MetalView: UIViewRepresentable {
             var axis0: SIMD3<Float>
             var axis1: SIMD3<Float>
             var axis2: SIMD3<Float>
-            // World-space plane: keep dot(xyz, position) >= w in the reflected view.
+            // World-space plane: keep dot(xyz, position) >= w in the portal view.
             // CPU camera state only; environment-cube cameras keep ordinary clipping.
             var clipPlane: SIMD4<Float>? = nil
+            var isMirror: Bool = false
         }
 
         private var worldBatchIndexScratch: [UInt32] = []
@@ -2350,6 +2355,7 @@ struct MetalView: UIViewRepresentable {
                               float waveVal) {
             switch (alphaGen) {
                 case 1: return vertexAlpha;
+                case 7: return vertexAlpha; // portal range evaluated per vertex
                 case 3: return waveVal;
                 case 4: return constAlpha;
                 case 5: return entityAlpha;
@@ -2770,6 +2776,10 @@ struct MetalView: UIViewRepresentable {
             out.texCoord = inVertex.texCoord;
             out.lightmapTexCoord = inVertex.lightmapTexCoord;
             out.color = inVertex.color;
+            if (int(drawUniforms.alphaGen + 0.5) == 7) {
+                out.color.a = saturate(length(worldPos - uniforms.cameraPos) /
+                                       max(drawUniforms.rgbConstColor.w, 0.001));
+            }
             // World position remains available for lighting and tcGen.
             // Fog S/T uses native vertex evaluation before interpolation.
             out.worldPos = worldPos;
@@ -4131,7 +4141,7 @@ struct MetalView: UIViewRepresentable {
         private var portalColorTexture: MTLTexture?
         private var portalDepthTexture: MTLTexture?
         private var portalTextureSize = MTLSize(width: 0, height: 0, depth: 1)
-        private var portalActiveLogged = false
+        private var portalActiveLogKey: String?
 
         /* MetalFX spatial upscale (Q3UpscaleQuality picker).
          *   - upscaleQuality is read once from UserDefaults at Coordinator
@@ -11523,60 +11533,42 @@ struct MetalView: UIViewRepresentable {
 
         private func currentPortalSurface() -> PortalSurface? {
             guard Q3_PortalRender() != 0 else { return nil }
-            var origin = [Float](repeating: 0, count: 3)
-            var axis = [Float](repeating: 0, count: 9)
-            let ok = origin.withUnsafeMutableBufferPointer { oBuf in
-                axis.withUnsafeMutableBufferPointer { aBuf in
-                    guard let oBase = oBuf.baseAddress,
-                          let aBase = aBuf.baseAddress else {
-                        return Int32(0)
-                    }
-                    return Q3MetalRenderer_GetPortalSurface(oBase, aBase)
-                }
+            var surface = [Float](repeating: 0, count: 12)
+            var camera = [Float](repeating: 0, count: 12)
+            var firstIndex: UInt32 = 0
+            let kind = Q3MetalRenderer_GetPortalView(&surface, &camera, &firstIndex)
+            guard kind != 0 else { return nil }
+            func vector(_ values: [Float], _ offset: Int) -> SIMD3<Float> {
+                SIMD3(values[offset], values[offset + 1], values[offset + 2])
             }
-            guard ok != 0 else { return nil }
-            let n = SIMD3<Float>(axis[0], axis[1], axis[2])
-            guard simd_length_squared(n) > 1e-6 else { return nil }
-            return PortalSurface(origin: SIMD3<Float>(origin[0], origin[1], origin[2]),
-                                 axis0: simd_normalize(n),
-                                 axis1: SIMD3<Float>(axis[3], axis[4], axis[5]),
-                                 axis2: SIMD3<Float>(axis[6], axis[7], axis[8]))
+            return PortalSurface(origin: vector(surface, 0), axis0: vector(surface, 3),
+                                 axis1: vector(surface, 6), axis2: vector(surface, 9),
+                                 destinationOrigin: vector(camera, 0),
+                                 destinationAxes: [vector(camera, 3), vector(camera, 6), vector(camera, 9)],
+                                 firstIndex: firstIndex, isMirror: kind == 1)
         }
 
-        private func mirroredCamera(sceneView: Q3MetalSceneView,
-                                    portal: PortalSurface) -> PortalCamera? {
-            let normalLen2 = simd_length_squared(portal.axis0)
-            guard normalLen2 > 1e-6 else { return nil }
-            let normal = simd_normalize(portal.axis0)
-            func reflectPoint(_ p: SIMD3<Float>) -> SIMD3<Float> {
-                p - 2.0 * simd_dot(p - portal.origin, normal) * normal
+        private func portalCamera(sceneView: Q3MetalSceneView,
+                                  portal: PortalSurface) -> PortalCamera? {
+            guard simd_length_squared(portal.axis0) > 1e-6 else { return nil }
+            // Stock R_MirrorPoint/Vector maps from surface space into the
+            // destination camera basis. Mirrors are the reflected special case.
+            func transform(_ v: SIMD3<Float>) -> SIMD3<Float> {
+                portal.destinationAxes[0] * simd_dot(v, portal.axis0) +
+                portal.destinationAxes[1] * simd_dot(v, portal.axis1) +
+                portal.destinationAxes[2] * simd_dot(v, portal.axis2)
             }
-            func reflectVector(_ v: SIMD3<Float>) -> SIMD3<Float> {
-                let r = v - 2.0 * simd_dot(v, normal) * normal
-                let len2 = simd_length_squared(r)
-                return len2 > 1e-6 ? simd_normalize(r) : r
-            }
-
-            let origin = SIMD3<Float>(sceneView.viewOrigin.0,
-                                      sceneView.viewOrigin.1,
-                                      sceneView.viewOrigin.2)
-            let axis0 = SIMD3<Float>(sceneView.viewAxis.0,
-                                     sceneView.viewAxis.1,
-                                     sceneView.viewAxis.2)
-            let axis1 = SIMD3<Float>(sceneView.viewAxis.3,
-                                     sceneView.viewAxis.4,
-                                     sceneView.viewAxis.5)
-            let axis2 = SIMD3<Float>(sceneView.viewAxis.6,
-                                     sceneView.viewAxis.7,
-                                     sceneView.viewAxis.8)
-            return PortalCamera(fovX: sceneView.fovX,
-                                fovY: sceneView.fovY,
-                                origin: reflectPoint(origin),
-                                axis0: reflectVector(axis0),
-                                axis1: reflectVector(axis1),
-                                axis2: reflectVector(axis2),
-                                clipPlane: SIMD4<Float>(normal.x, normal.y, normal.z,
-                                                        simd_dot(normal, portal.origin)))
+            let origin = SIMD3<Float>(sceneView.viewOrigin.0, sceneView.viewOrigin.1, sceneView.viewOrigin.2)
+            let forward = SIMD3<Float>(sceneView.viewAxis.0, sceneView.viewAxis.1, sceneView.viewAxis.2)
+            let left = SIMD3<Float>(sceneView.viewAxis.3, sceneView.viewAxis.4, sceneView.viewAxis.5)
+            let up = SIMD3<Float>(sceneView.viewAxis.6, sceneView.viewAxis.7, sceneView.viewAxis.8)
+            let normal = -portal.destinationAxes[0]
+            return PortalCamera(fovX: sceneView.fovX, fovY: sceneView.fovY,
+                                origin: portal.destinationOrigin + transform(origin - portal.origin),
+                                axis0: transform(forward), axis1: transform(left), axis2: transform(up),
+                                clipPlane: SIMD4(normal.x, normal.y, normal.z,
+                                                 simd_dot(normal, portal.destinationOrigin)),
+                                isMirror: portal.isMirror)
         }
 
         private func hasVisiblePortalDraw(snapshot: Q3MetalFrameSnapshot) -> Bool {
@@ -11836,7 +11828,7 @@ struct MetalView: UIViewRepresentable {
                         encoder.setRenderPipelineState(worldPipelineState)
                         encoder.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: device))
                     }
-                    encoder.setCullMode(Self.mirroredCullMode(for: stage.cullMode))
+                    encoder.setCullMode(camera.isMirror ? Self.mirroredCullMode(for: stage.cullMode) : Self.metalCullMode(for: stage.cullMode))
                     setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
                                                lastWasClamp: &lastWorldSamplerWasClamp)
                     encoder.setFragmentTexture(baseTexture, index: 0)
@@ -11911,6 +11903,7 @@ struct MetalView: UIViewRepresentable {
                                                 snapshot: Q3MetalFrameSnapshot,
                                                 sceneView: Q3MetalSceneView,
                                                 portalTexture: MTLTexture,
+                                                portalSurface: PortalSurface,
                                                 worldVertexBuffer: MTLBuffer,
                                                 worldIndexBuffer: MTLBuffer,
                                                 renderW: Int,
@@ -11952,9 +11945,10 @@ struct MetalView: UIViewRepresentable {
             let combinedLightmapBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_COMBINED_LIGHTMAP)
             let timeSeconds = snapshot.shaderTime
             var encoded = 0
+            var cameraImageDrawn = false
             for draw in worldDraws {
                 guard draw.indexCount > 0,
-                      (draw.flags & portalBit) != 0 else {
+                      (draw.flags & portalBit) != 0, draw.firstIndex == portalSurface.firstIndex else {
                     continue
                 }
                 let stageCount = min(Int(draw.stageCount), Int(Q3_METAL_MAX_STAGES))
@@ -11968,41 +11962,74 @@ struct MetalView: UIViewRepresentable {
                       let lightmapTexture = texture(for: draw.lightmapTextureHandle, device: device) else {
                     continue
                 }
-                encoder.setRenderPipelineState(worldPipelineState)
-                encoder.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: device))
-                encoder.setCullMode(Self.metalCullMode(for: stage.cullMode))
-                setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
-                                           lastWasClamp: &lastWorldSamplerWasClamp)
-                encoder.setFragmentTexture(baseTexture, index: 0)
-                encoder.setFragmentTexture(lightmapTexture, index: 1)
-                encoder.setFragmentTexture(pbrFlatNormalDefault(), index: 2)
-                encoder.setFragmentTexture(ensurePBREnvCube(), index: 3)
-                encoder.setFragmentTexture(pbrRoughnessDefault(), index: 4)
-                encoder.setFragmentTexture(pbrMetallicDefault(), index: 5)
-                encoder.setFragmentTexture(pbrEmissiveDefault(), index: 6)
-                encoder.setFragmentTexture(pbrEmissiveDefault(), index: 7)
-                encoder.setFragmentTexture(portalTexture, index: 9)
-                var pbrWorldParams = SIMD4<Float>(0, 0, 0, 0)
-                encoder.setFragmentBytes(&pbrWorldParams, length: 16, index: 3)
-                var drawUniforms = makeWorldDrawUniforms(draw: draw,
-                                                          stage: stage,
-                                                          timeSeconds: timeSeconds,
-                                                          combinedLightmapBit: combinedLightmapBit,
-                                                          forcePortalSample: true,
-                                                          renderSize: SIMD2<Float>(Float(max(renderW, 1)),
-                                                                                   Float(max(renderH, 1))))
-                encoder.setFragmentBytes(&drawUniforms,
-                                         length: MemoryLayout<WorldDrawUniforms>.stride,
-                                         index: 0)
-                encoder.setVertexBytes(&drawUniforms,
-                                       length: MemoryLayout<WorldDrawUniforms>.stride,
-                                       index: 2)
-                encoder.drawIndexedPrimitives(type: .triangle,
-                                              indexCount: Int(draw.indexCount),
-                                              indexType: .uint32,
-                                              indexBuffer: worldIndexBuffer,
-                                              indexBufferOffset: Int(draw.firstIndex) * MemoryLayout<UInt32>.stride)
-                encoded += 1
+                if !cameraImageDrawn {
+                    encoder.setRenderPipelineState(worldPipelineState)
+                    encoder.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: device))
+                    encoder.setCullMode(Self.metalCullMode(for: stage.cullMode))
+                    setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
+                                               lastWasClamp: &lastWorldSamplerWasClamp)
+                    encoder.setFragmentTexture(baseTexture, index: 0)
+                    encoder.setFragmentTexture(lightmapTexture, index: 1)
+                    encoder.setFragmentTexture(pbrFlatNormalDefault(), index: 2)
+                    encoder.setFragmentTexture(ensurePBREnvCube(), index: 3)
+                    encoder.setFragmentTexture(pbrRoughnessDefault(), index: 4)
+                    encoder.setFragmentTexture(pbrMetallicDefault(), index: 5)
+                    encoder.setFragmentTexture(pbrEmissiveDefault(), index: 6)
+                    encoder.setFragmentTexture(pbrEmissiveDefault(), index: 7)
+                    encoder.setFragmentTexture(portalTexture, index: 9)
+                    var pbrWorldParams = SIMD4<Float>(0, 0, 0, 0)
+                    encoder.setFragmentBytes(&pbrWorldParams, length: 16, index: 3)
+                    var drawUniforms = makeWorldDrawUniforms(draw: draw,
+                                                              stage: stage,
+                                                              timeSeconds: timeSeconds,
+                                                              combinedLightmapBit: combinedLightmapBit,
+                                                              forcePortalSample: true,
+                                                              renderSize: SIMD2<Float>(Float(max(renderW, 1)),
+                                                                                       Float(max(renderH, 1))))
+                    encoder.setFragmentBytes(&drawUniforms,
+                                             length: MemoryLayout<WorldDrawUniforms>.stride,
+                                             index: 0)
+                    encoder.setVertexBytes(&drawUniforms,
+                                           length: MemoryLayout<WorldDrawUniforms>.stride,
+                                           index: 2)
+                    encoder.drawIndexedPrimitives(type: .triangle,
+                                                  indexCount: Int(draw.indexCount),
+                                                  indexType: .uint32,
+                                                  indexBuffer: worldIndexBuffer,
+                                                  indexBufferOffset: Int(draw.firstIndex) * MemoryLayout<UInt32>.stride)
+                    encoded += 1
+                    cameraImageDrawn = true
+                }
+                if !portalSurface.isMirror {
+                    for stageIndex in 0..<stageCount {
+                        let effectStage = Self.worldStage(draw, stageIndex)
+                        guard let effectTexture = texture(for: effectStage.textureHandle, device: device) else { continue }
+                        let pass = Self.worldRenderPass(for: effectStage)
+                        let pipeline: MTLRenderPipelineState?
+                        switch pass {
+                        case 1: pipeline = worldFilterPipelineState
+                        case 2: pipeline = worldAlphaPipelineState
+                        case 3: pipeline = worldAdditivePipelineState
+                        case 4: pipeline = worldAdditiveFullPipelineState
+                        default: pipeline = worldPipelineState
+                        }
+                        guard let pipeline else { continue }
+                        encoder.setRenderPipelineState(pipeline)
+                        encoder.setDepthStencilState(ensuredDepthStencilState(effectStage.depthWrite != 0 ? depthStencilState : additiveDepthStencilState, device: device))
+                        encoder.setCullMode(Self.metalCullMode(for: effectStage.cullMode))
+                        setWorldSamplerStateCached(clamp: effectStage.wrapClampMode != 0, encoder: encoder, lastWasClamp: &lastWorldSamplerWasClamp)
+                        encoder.setFragmentTexture(effectTexture, index: 0)
+                        var effectUniforms = makeWorldDrawUniforms(draw: draw, stage: effectStage,
+                            timeSeconds: timeSeconds, combinedLightmapBit: combinedLightmapBit,
+                            forcePortalSample: false, renderSize: .zero)
+                        encoder.setFragmentBytes(&effectUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
+                        encoder.setVertexBytes(&effectUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 2)
+                        encoder.drawIndexedPrimitives(type: .triangle, indexCount: Int(draw.indexCount),
+                            indexType: .uint32, indexBuffer: worldIndexBuffer,
+                            indexBufferOffset: Int(draw.firstIndex) * MemoryLayout<UInt32>.stride)
+                        encoded += 1
+                    }
+                }
             }
             return encoded
         }
@@ -16174,13 +16201,14 @@ struct MetalView: UIViewRepresentable {
 
             var portalRenderActive = false
             var activePortalTexture: MTLTexture? = nil
+            var activePortalSurface: PortalSurface? = nil
             rtPortalMaterialExclusionActive = false
             if let device = view.device,
                snapshot.worldCommandCount > 0,
                let sceneViewForPortal = Q3MetalRenderer_GetSceneView()?.pointee,
                let portalSurface = currentPortalSurface(),
                hasVisiblePortalDraw(snapshot: snapshot),
-               let portalCamera = mirroredCamera(sceneView: sceneViewForPortal,
+               let portalCamera = portalCamera(sceneView: sceneViewForPortal,
                                                   portal: portalSurface),
                let portalTargets = ensurePortalRenderTargets(device: device,
                                                              pixelFormat: view.colorPixelFormat,
@@ -16201,17 +16229,23 @@ struct MetalView: UIViewRepresentable {
                                                            sunShadowMatrix: currentSunShadowMatrix)
                 if portalRenderActive {
                     activePortalTexture = portalTargets.color
-                    if !portalActiveLogged {
-                        portalActiveLogged = true
-                        let msg = String(format: "[Q3-PORTAL] portal view active plane=(origin %.1f %.1f %.1f normal %.3f %.3f %.3f) mirror=1 rt=%dx%d clip=oblique",
+                    activePortalSurface = portalSurface
+                    let portalLogKey = "\(portalSurface.firstIndex):\(portalSurface.isMirror)"
+                    if portalActiveLogKey != portalLogKey {
+                        portalActiveLogKey = portalLogKey
+                        let msg = String(format: "[Q3-PORTAL] portal view active plane=(origin %.1f %.1f %.1f normal %.3f %.3f %.3f) mirror=%d rt=%dx%d clip=oblique firstIndex=%u destination=(%.1f %.1f %.1f)",
                                          portalSurface.origin.x,
                                          portalSurface.origin.y,
                                          portalSurface.origin.z,
                                          portalSurface.axis0.x,
                                          portalSurface.axis0.y,
                                          portalSurface.axis0.z,
+                                         portalSurface.isMirror ? 1 : 0,
                                          portalTargets.color.width,
-                                         portalTargets.color.height)
+                                         portalTargets.color.height, portalSurface.firstIndex,
+                                         portalSurface.destinationOrigin.x,
+                                         portalSurface.destinationOrigin.y,
+                                         portalSurface.destinationOrigin.z)
                         print(msg)
                     }
                 }
@@ -16361,7 +16395,7 @@ struct MetalView: UIViewRepresentable {
                     for drawIndex in 0..<worldDraws.count {
                         let draw = worldDraws[drawIndex]
                         guard draw.indexCount > 0 else { continue }
-                        if portalRenderActive && (draw.flags & portalBit) != 0 { continue }
+                        if portalRenderActive && (draw.flags & portalBit) != 0 && draw.firstIndex == activePortalSurface?.firstIndex { continue }
 
                         if (draw.flags & fogOnlyBit) != 0 {
                             worldPassEntriesByPass[5].append(WorldPassEntry(drawIndex: drawIndex, stageIndex: -2))
@@ -16484,7 +16518,7 @@ struct MetalView: UIViewRepresentable {
                                                _ activeIndexBuffer: MTLBuffer,
                                                _ activeIndexOffset: Int,
                                                _ activeIndexCount: Int) -> Bool {
-                        if portalRenderActive && (draw.flags & portalBit) != 0 {
+                        if portalRenderActive && (draw.flags & portalBit) != 0 && draw.firstIndex == activePortalSurface?.firstIndex {
                             return false
                         }
                         guard let lightmapTexture = texture(for: draw.lightmapTextureHandle, device: view.device),
@@ -17405,7 +17439,7 @@ struct MetalView: UIViewRepresentable {
                     }
                         if useCWorldBatchesForPass, let batchIndexBuffer = cWorldBatchIndexBuffer {
                             for batch in cWorldBatches where Int(batch.renderPass) == worldPass && batch.indexCount > 0 {
-                                if portalRenderActive && (batch.draw.flags & portalBit) != 0 {
+                                if portalRenderActive && (batch.draw.flags & portalBit) != 0 && batch.draw.firstIndex == activePortalSurface?.firstIndex {
                                     continue
                                 }
                                 let stageIndex = Int(batch.stageIndex)
@@ -17569,6 +17603,7 @@ struct MetalView: UIViewRepresentable {
 
             if portalRenderActive,
                let portalTexture = activePortalTexture,
+               let portalSurface = activePortalSurface,
                let device = view.device,
                let sceneView = Q3MetalRenderer_GetSceneView()?.pointee,
                let worldVertexBuffer,
@@ -17578,6 +17613,7 @@ struct MetalView: UIViewRepresentable {
                                                snapshot: snapshot,
                                                sceneView: sceneView,
                                                portalTexture: portalTexture,
+                                               portalSurface: portalSurface,
                                                worldVertexBuffer: worldVertexBuffer,
                                                worldIndexBuffer: worldIndexBuffer,
                                                renderW: renderW,

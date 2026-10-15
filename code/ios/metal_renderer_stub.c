@@ -521,14 +521,12 @@ static polyVert_t s_scenePolyVerts[Q3_METAL_MAX_SCENE_POLY_VERTS];
 static int s_scenePolyCount;
 static int s_scenePolyVertCount;
 
-typedef struct {
-    qboolean valid;
-    vec3_t origin;
-    vec3_t axis[3];
-} metalPortalSurface_t;
-
-static metalPortalSurface_t s_scenePortalSurface;
-static metalPortalSurface_t s_framePortalSurface;
+/* Keep every portal entity, including remote camera/roll metadata. The last
+ * submitted entity is not necessarily the surface the player is looking at. */
+#define METAL_MAX_PORTAL_SURFACES 32
+static refEntity_t s_scenePortalSurfaces[METAL_MAX_PORTAL_SURFACES];
+static refEntity_t s_framePortalSurfaces[METAL_MAX_PORTAL_SURFACES];
+static int s_scenePortalSurfaceCount, s_framePortalSurfaceCount;
 
 /* Audit: once-per-session dedup log for missing-feature tracking. Copies
  * the message string into owned storage so callers can safely pass stack
@@ -1701,7 +1699,8 @@ static void AddWorldDrawStage(Q3MetalWorldDrawCmd *draw,
     stage->rgbConstColor[0] = (src->rgbGen == 4) ? src->rgbConstColor[0] : 1.0f;
     stage->rgbConstColor[1] = (src->rgbGen == 4) ? src->rgbConstColor[1] : 1.0f;
     stage->rgbConstColor[2] = (src->rgbGen == 4) ? src->rgbConstColor[2] : 1.0f;
-    stage->alphaConst = (src->alphaGen == 4) ? src->alphaConst : 1.0f;
+    /* Mode 7 uses the existing scalar as portal fade range, not constant alpha. */
+    stage->alphaConst = (src->alphaGen == 4 || src->alphaGen == 7) ? src->alphaConst : 1.0f;
     /* Q3 `clampmap` directive — propagated from the parser through
      * Q3MetalStage. Swift draw loop reads stage.wrapClampMode to pick
      * between worldSamplerState (.repeat) and uiSamplerState
@@ -9075,7 +9074,10 @@ static void ParseShaderText(const char *text) {
                         const char *vTok = COM_ParseExt(&p, qfalse);
                         cur.alphaConst = (vTok && vTok[0]) ? (float)atof(vTok) : 1.0f;
                     } else if (!Q_stricmp(token, "portal")) {
-                        (void)COM_ParseExt(&p, qfalse);
+                        const char *range = COM_ParseExt(&p, qfalse);
+                        cur.alphaGen = 7;
+                        cur.alphaConst = (range && range[0]) ? (float)atof(range) : 256.0f;
+                        if (!isfinite(cur.alphaConst) || cur.alphaConst <= 0) cur.alphaConst = 256.0f;
                     }
                     if (cleanStage != NULL) {
                         cleanStage->alphaGen = (uint32_t)cur.alphaGen;
@@ -9922,7 +9924,7 @@ static void RE_ClearScene(void) {
      * RenderScene of the world pass. HUD scenes never AddPoly. */
     s_scenePolyCount = 0;
     s_scenePolyVertCount = 0;
-    Com_Memset(&s_scenePortalSurface, 0, sizeof(s_scenePortalSurface));
+    s_scenePortalSurfaceCount = 0;
     /* DO NOT reset s_entity{Vertex,Index,Draw}Count here. Cgame calls
      * ClearScene between every scene (world + HUD + HUD). If we wiped the
      * draw buffer here, the world scene's draws would be lost before the
@@ -10089,16 +10091,11 @@ static void RE_AddRefEntityToScene(const refEntity_t *re, qboolean intShaderTime
         s_entityRejectedNullThisFrame += 1;
         return;
     }
-    /* RT_PORTALSURFACE is metadata for the Swift raster mirror/portal pass.
-     * It does not emit entity geometry here; MetalView reflects the camera
-     * across this origin/axis plane and samples that offscreen render on the
-     * portal-marked BSP draw. */
+    /* oldorigin selects the destination camera; origin==oldorigin is a mirror.
+     * Preserve roll/swing and all entities for visible-surface matching. */
     if (re->reType == RT_PORTALSURFACE) {
-        s_scenePortalSurface.valid = qtrue;
-        VectorCopy(re->origin, s_scenePortalSurface.origin);
-        VectorCopy(re->axis[0], s_scenePortalSurface.axis[0]);
-        VectorCopy(re->axis[1], s_scenePortalSurface.axis[1]);
-        VectorCopy(re->axis[2], s_scenePortalSurface.axis[2]);
+        if (s_scenePortalSurfaceCount < METAL_MAX_PORTAL_SURFACES)
+            s_scenePortalSurfaces[s_scenePortalSurfaceCount++] = *re;
         s_entityAcceptedThisFrame += 1;
         return;
     }
@@ -10371,9 +10368,9 @@ static void RE_RenderScene(const refdef_t *fd) {
 	     * their own view, projecting preserved world entity draws off-screen. */
 	    if (fd->rdflags == 0) {
         s_frameSnapshot.shaderTime = Q3MetalRenderer_DiagnosticShaderTime((float)fd->time * 0.001f);
-        if (s_scenePortalSurface.valid) {
-            s_framePortalSurface = s_scenePortalSurface;
-        }
+        s_framePortalSurfaceCount = s_scenePortalSurfaceCount;
+        Com_Memcpy(s_framePortalSurfaces, s_scenePortalSurfaces,
+                   s_framePortalSurfaceCount * sizeof(s_framePortalSurfaces[0]));
         s_sceneView.fovX = fovX;
         s_sceneView.fovY = fovY;
         s_sceneView.viewOrigin[0] = vieworg[0];
@@ -11628,7 +11625,7 @@ static void RE_BeginFrame(stereoFrame_t stereoFrame) {
     s_frameSnapshot.sceneCount = 0;
     s_frameSnapshot.lightCount = 0;
     s_frameSnapshot.shaderTime = 0.0f;
-    Com_Memset(&s_framePortalSurface, 0, sizeof(s_framePortalSurface));
+    s_framePortalSurfaceCount = 0;
 }
 
 static void RE_EndFrame(int *frontEndMsec, int *backEndMsec) {
@@ -12412,102 +12409,91 @@ static qboolean MetalPortal_PlaneForDraw(const Q3MetalWorldDrawCmd *draw,
     return qtrue;
 }
 
-int Q3MetalRenderer_GetPortalSurface(float *outOrigin3, float *outAxis9) {
-    int i, j;
-    uint32_t di;
-    double eo[3];
-    double bestN[3] = { 0.0, 0.0, 0.0 };
-    double bestD = 0.0;
-    qboolean found = qfalse;
-    vec3_t origin, axis[3];
-
-    if (!s_framePortalSurface.valid || outOrigin3 == NULL || outAxis9 == NULL) {
-        return 0;
-    }
-    if (!s_world.loaded || s_world.draws == NULL ||
-        s_world.indices == NULL || s_world.vertices == NULL) {
-        return 0;
-    }
-    for (i = 0; i < 3; ++i) {
-        if (!isfinite(s_framePortalSurface.origin[i])) {
-            return 0;
-        }
-        eo[i] = (double)s_framePortalSurface.origin[i];
-    }
-
-    /* All loaded draws, not the PVS-visible subset: the portal entity is
-     * resolved independently of which cluster the camera is in. Stage
-     * draws of one surface share an index range, so duplicates tie. */
-    for (di = 0; di < s_world.drawCount; ++di) {
-        const Q3MetalWorldDrawCmd *draw = &s_world.draws[di];
-        double n[3], dist, d, mins[3], maxs[3], boxDistSq = 0.0;
-        if ((draw->flags & Q3_METAL_WORLD_DRAWFLAG_PORTAL) == 0) {
-            continue;
-        }
-        if (!MetalPortal_PlaneForDraw(draw, n, &dist, mins, maxs)) {
-            continue;
-        }
-        d = n[0] * eo[0] + n[1] * eo[1] + n[2] * eo[2] - dist;
-        if (fabs(d) > METAL_PORTAL_MAX_ENTITY_DIST) {
-            continue;
-        }
-        /* Stock tests plane distance only; also require the entity to sit
-         * near this surface's extent so a coplanar portal elsewhere in the
-         * map cannot be picked. */
-        for (i = 0; i < 3; ++i) {
-            double e = 0.0;
-            if (eo[i] < mins[i]) e = mins[i] - eo[i];
-            else if (eo[i] > maxs[i]) e = eo[i] - maxs[i];
-            boxDistSq += e * e;
-        }
-        if (boxDistSq > METAL_PORTAL_MAX_ENTITY_DIST * METAL_PORTAL_MAX_ENTITY_DIST) {
-            continue;
-        }
-        if (!found || fabs(d) < fabs(bestD)) {
-            found = qtrue;
-            bestD = d;
-            for (i = 0; i < 3; ++i) {
-                bestN[i] = n[i];
+/* Returns 1=mirror, 2=remote portal; two origin+axis[3] arrays (12 floats).
+ * Camera orientation follows renderer/tr_main.c R_GetPortalOrientations. */
+int Q3MetalRenderer_GetPortalView(float *surface12, float *camera12,
+                                 uint32_t *firstIndex) {
+    const refEntity_t *bestEntity = NULL;
+    double bestScore = 1.0e30, bestNormal[3], bestDist = 0;
+    if (!surface12 || !camera12 || !firstIndex || !s_world.loaded ||
+        !s_world.visibleDrawsValid || !s_framePortalSurfaceCount) return 0;
+    for (uint32_t di = 0; di < s_world.visibleDrawCount; ++di) {
+        const Q3MetalWorldDrawCmd *draw = &s_world.visibleDraws[di];
+        double n[3], dist, mins[3], maxs[3];
+        if (!(draw->flags & Q3_METAL_WORLD_DRAWFLAG_PORTAL) ||
+            !MetalPortal_PlaneForDraw(draw, n, &dist, mins, maxs)) continue;
+        for (int ei = 0; ei < s_framePortalSurfaceCount; ++ei) {
+            const refEntity_t *e = &s_framePortalSurfaces[ei];
+            double d = 0, boxDist = 0, viewDist = 0, forward = 0;
+            for (int k = 0; k < 3; ++k) {
+                d += n[k] * e->origin[k];
+                double outside = e->origin[k] < mins[k] ? mins[k] - e->origin[k] :
+                    (e->origin[k] > maxs[k] ? e->origin[k] - maxs[k] : 0);
+                boxDist += outside * outside;
+                double delta = (mins[k] + maxs[k]) * .5 - s_sceneView.viewOrigin[k];
+                viewDist += delta * delta;
+                forward += delta * s_sceneView.viewAxis[k];
             }
+            d -= dist;
+            if (!isfinite(d) || fabs(d) > METAL_PORTAL_MAX_ENTITY_DIST ||
+                boxDist > METAL_PORTAL_MAX_ENTITY_DIST * METAL_PORTAL_MAX_ENTITY_DIST ||
+                forward <= 0) continue;
+            /* One remote view per frame, like the existing portal budget. */
+            if (viewDist >= bestScore) continue;
+            bestScore = viewDist; bestEntity = e; *firstIndex = draw->firstIndex;
+            bestDist = d < 0 ? -dist : dist;
+            for (int k = 0; k < 3; ++k) bestNormal[k] = d < 0 ? -n[k] : n[k];
         }
     }
-    if (!found) {
-        return 0;
-    }
-
-    /* Face the normal toward the entity (misc_portal_surface sits on the
-     * viewing side), then put the origin on the plane by projecting the
-     * entity origin onto it. */
-    if (bestD < 0.0) {
-        for (i = 0; i < 3; ++i) {
-            bestN[i] = -bestN[i];
-        }
-        bestD = -bestD;
-    }
-    for (i = 0; i < 3; ++i) {
-        origin[i] = (float)(eo[i] - bestN[i] * bestD);
-        axis[0][i] = (float)bestN[i];
-    }
-    VectorNormalize(axis[0]);
+    if (!bestEntity) return 0;
+    vec3_t origin, axis[3], cameraOrigin, cameraAxis[3];
+    for (int k = 0; k < 3; ++k) axis[0][k] = (float)bestNormal[k];
     PerpendicularVector(axis[1], axis[0]);
     CrossProduct(axis[0], axis[1], axis[2]);
+    float distance = DotProduct(bestEntity->origin, axis[0]) - (float)bestDist;
+    VectorMA(bestEntity->origin, -distance, axis[0], origin);
+    qboolean mirror = VectorCompare(bestEntity->origin, bestEntity->oldorigin);
+    if (mirror) {
+        VectorCopy(origin, cameraOrigin);
+        VectorNegate(axis[0], cameraAxis[0]);
+        VectorCopy(axis[1], cameraAxis[1]);
+        VectorCopy(axis[2], cameraAxis[2]);
+    } else {
+        VectorCopy(bestEntity->oldorigin, cameraOrigin);
+        VectorNegate(bestEntity->axis[0], cameraAxis[0]);
+        VectorNegate(bestEntity->axis[1], cameraAxis[1]);
+        VectorCopy(bestEntity->axis[2], cameraAxis[2]);
+        float roll = bestEntity->skinNum;
+        if (bestEntity->oldframe) {
+            roll = bestEntity->frame ? s_frameSnapshot.shaderTime * bestEntity->frame :
+                roll + sinf(s_frameSnapshot.shaderTime * 3.0f) * 4.0f;
+        }
+        if (roll != 0) {
+            vec3_t side; VectorCopy(cameraAxis[1], side);
+            RotatePointAroundVector(cameraAxis[1], cameraAxis[0], side, roll);
+            CrossProduct(cameraAxis[0], cameraAxis[1], cameraAxis[2]);
+        }
+    }
+    for (int k = 0; k < 3; ++k) {
+        if (!isfinite(origin[k]) || !isfinite(cameraOrigin[k])) return 0;
+        for (int a = 0; a < 3; ++a)
+            if (!isfinite(axis[a][k]) || !isfinite(cameraAxis[a][k])) return 0;
+    }
+    for (int k = 0; k < 3; ++k) {
+        surface12[k] = origin[k]; camera12[k] = cameraOrigin[k];
+        for (int a = 0; a < 3; ++a) {
+            surface12[3 + a * 3 + k] = axis[a][k];
+            camera12[3 + a * 3 + k] = cameraAxis[a][k];
+        }
+    }
+    return mirror ? 1 : 2;
+}
 
-    for (i = 0; i < 3; ++i) {
-        if (!isfinite(origin[i])) {
-            return 0;
-        }
-        for (j = 0; j < 3; ++j) {
-            if (!isfinite(axis[i][j])) {
-                return 0;
-            }
-        }
-    }
-    for (i = 0; i < 3; ++i) {
-        outOrigin3[i] = origin[i];
-        for (j = 0; j < 3; ++j) {
-            outAxis9[i * 3 + j] = axis[i][j];
-        }
-    }
+int Q3MetalRenderer_GetPortalSurface(float *outOrigin3, float *outAxis9) {
+    float surface[12], camera[12]; uint32_t first;
+    if (!outOrigin3 || !outAxis9 || !Q3MetalRenderer_GetPortalView(surface, camera, &first)) return 0;
+    Com_Memcpy(outOrigin3, surface, 3 * sizeof(float));
+    Com_Memcpy(outAxis9, surface + 3, 9 * sizeof(float));
     return 1;
 }
 
