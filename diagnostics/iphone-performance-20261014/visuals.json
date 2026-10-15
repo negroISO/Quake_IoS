@@ -1,0 +1,46 @@
+[
+  {
+    "before": "high_authored_rt_e",
+    "after": "high_authored_rt_perf_cache",
+    "mae": 1.1220879448784722,
+    "p95_absolute_channel_error": 4.0,
+    "status": "CAPTURED",
+    "gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "view_equal": true
+  },
+  {
+    "before": "dm1_authored_rt_f",
+    "after": "dm1_authored_rt_perf_cache",
+    "mae": 1.1600911458333334,
+    "p95_absolute_channel_error": 5.0,
+    "status": "CAPTURED",
+    "gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "view_equal": true
+  },
+  {
+    "before": "q3tourney3_baseline_rt_e",
+    "after": "q3tourney3_baseline_rt_perf_cache",
+    "mae": 0.6635337999131945,
+    "p95_absolute_channel_error": 3.0,
+    "status": "CAPTURED",
+    "gpu_statuses": {
+      "100": 4,
+      "105": 4,
+      "110": 4,
+      "115": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "view_equal": true
+  }
+]

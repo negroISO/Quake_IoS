@@ -1,0 +1,157 @@
+Game Mode opt-in and first performance increment — 2026-10-14
+
+Start commit: 66a7d8c757b787055f26b48cf88f573e4a16ab33.
+Branch: perf/iphone-gamemode-20261014. Final source commit is the commit
+containing this report (git log -1 -- diagnostics/iphone-performance-20261014).
+The published accepted heightmap checkpoint b5af257f is unchanged.
+
+OUTCOME
+Release iPhone build successfully installed over Wi-Fi, bundle com.quake3ios.rt.
+Both LSSupportsGameMode and GCSupportsGameMode are true in the actual signed
+app; category is public.app-category.games. Keep the earlier GC opt-in for
+compatibility and add the current LS opt-in. project.yml preserves these
+settings if the project is regenerated. Info.plist is used by the existing
+Xcode project; no project regeneration or unrelated configuration changes.
+
+The locked iPhone rejected the earlier profiling launch. User explicitly
+allowed Catalyst fallback and asked not to interrupt overnight work. No further
+phone launch/unlock attempt was made. Game Mode's system banner/active state
+and iPhone frame-rate improvement are NOT verified. The OS controls activation
+on a supported foreground game, and a remembered user override can disable it.
+Official references checked:
+https://developer.apple.com/documentation/bundleresources/information-property-list/lssupportsgamemode
+https://developer.apple.com/documentation/bundleresources/information-property-list/gcsupportsgamemode
+https://support.apple.com/en-us/105118
+
+MEASURED BOTTLENECK AND CHANGE
+Time Profiler (20s, Debug Catalyst) found buildRTPrimitiveMaterials responsible
+for 7,063 ms of inclusive sampled CPU time, out of 10,937 ms sampled across
+threads. Classic animMap changes legitimately refresh the material table;
+that correctness behavior is preserved. Repeated PBR sidecar queries performed
+filesystem stat checks on already validated material files. stat was the top
+leaf at 949 ms. Swift texture-name parsing and copying are other significant
+costs. An untraced control reproduced expensive refreshes: the problem was not
+introduced by Time Profiler.
+
+Cache ONLY successful staged-asset validation on metalTexture_t, keyed by the
+selected material pointer. A missing file is still retried, including when a
+Documents asset seed arrives later. Changing the material requires a new
+check. GetRefAPI / vid_restart clears validation caches; newly allocated
+texture slots are zero-initialized. As with already loaded Metal textures,
+changes/removals to a successfully loaded file require renderer restart.
+No changes to shaders, geometry, texture choice, animation cadence, ray counts,
+height/normal settings, GPU layout, motion vectors or global lighting.
+Motion vectors remain unjittered UV current-minus-previous, with the existing
+map/camera-cut/miss/sky reset rules untouched.
+
+MATCHED RELEASE A/B
+Saved q3tourney3 camera; native output, 1280x960 drawable, RT scale .34,
+height factor 1, parallax .02, normals/GI/TAA/denoise enabled, FI off.
+8s warmup then 25s untraced measurement, 250 material refreshes in each run:
+                      Median refresh   p95 refresh
+Release baseline      31.64 ms         33.30 ms
+Release + cache       29.07 ms         31.05 ms
+Median reduction 2.57 ms (8.1%); p95 reduction 2.25 ms (6.8%).
+Debug control median 35.245 ms is separate context, not the cache A/B baseline.
+The refresh logger prints only costs above 5 ms; all measured refreshes exceed
+that threshold in this scene. These are measured refresh costs, not total
+frame-time or FPS gains. metal_1280_25 intentionally caps the benchmark at
+25 fps. q3/cpuCommit timings include engine frame-limiter waits and must not
+be presented as pure CPU execution time. GPU timing remains roughly 7 ms.
+Release + cache Time Profiler: zero sampled stat leaves; texture-name parsing
+is now the leading leaf work. The Debug/Release traces are NOT a controlled
+comparison of total sampled CPU time. performance.json preserves the data.
+These are Mac results, not iPhone performance claims or thermal/endurance tests.
+
+VALIDATION
+C helper regression test (production functions compiled with a real temp file):
+python3 diagnostics/iphone-performance-20261014/test-pbr-validation.py
+PASS: missing -> present retry, 10,000 steady-state queries without filesystem
+calls, selected-material replacement, renderer reset, scalar-only material.
+
+Fresh Release builds: Mac Catalyst arm64 and physical iPhone arm64, succeeded.
+Signed iPhone bundle: codesign --verify --deep --strict succeeded.
+Actual built Info.plist: both Game Mode keys true, games category confirmed.
+No asset re-seed: existing phone Documents assets retained; only the app updated.
+
+Visual acceptance: existing deterministic saved views at full RT scale=1;
+Metal API + shader validation enabled; direct binary launch with
+-ApplePersistenceIgnoreState YES. Own Q3_RT windows captured by PID/window ID
+and visually inspected. Eight GPU capture frames all completed (status=4);
+zero bad markers, failed GPU frames, RT-disable events or validation assertions.
+Fresh manifests/logs record exact views/env/times; no stale log used.
+Whole-frame RGB byte MAE against the preceding accepted material-fix captures:
+  q3tourney5 high_authored 1.122 / 255 (p95 channel error 4)
+  q3dm1 authored         1.160 / 255 (p95 channel error 5)
+  q3tourney3 saved       0.664 / 255 (p95 channel error 3)
+No visible regression in inspected comparisons; these are before/after
+regression checks, NOT new claims of matching PC truth photos. q3tourney5
+retains accepted wall depth, q3dm1 flames remain present, q3tourney3 panel/weapon
+remain intact. Catalyst sky is outside acceptance. visuals.json has the data.
+Normal Catalyst controls, height settings and diagnostic-off settings were
+restored and written to q3config.cfg; test processes were then stopped.
+
+EVIDENCE / REPRODUCTION
+All paths below relative to repository root unless absolute.
+  build/iphone-perf-20261014/
+    profile_catalyst.py, profile_phone.py, summarize.py, validate_views.py
+    catalyst-debug-baseline/cpu.trace + time-profile.xml
+    catalyst-debug-control/{manifest.json,run.log,screen.png}
+    catalyst-release-baseline/{manifest.json,run.log,screen.png}
+    catalyst-release-cache/{manifest.json,run.log,screen.png}
+    catalyst-release-cache-trace/{cpu.trace,time-profile.xml,manifest.json}
+    visual-comparison.png, own-windows.png, restore-settings.log
+    catalyst-release-cache-build.log, iphone-release-build.log
+    iphone-release.xcresult, install-release.json, release-deployment.json
+  build/saved-map-materials-20261014/frames/
+    high_authored_rt_perf_cache, dm1_authored_rt_perf_cache,
+    q3tourney3_baseline_rt_perf_cache
+
+Build commands (DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer):
+xcodebuild -project Quake3-iOS.xcodeproj -scheme Quake3-iOS -configuration Release
+ -destination 'platform=macOS,variant=Mac Catalyst,arch=arm64'
+ -derivedDataPath build/local-catalyst/DerivedData
+ Q3_STAGE_SKIP_PBR_ASSETS=0 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build
+xcodebuild -project Quake3-iOS.xcodeproj -scheme Quake3-iOS -configuration Release
+ -destination 'id=00008160-000155241A80000A'
+ -derivedDataPath /Users/targus/Library/Developer/Xcode/DerivedData/Quake3GraphicsDiagnostics-20261013
+ Q3_STAGE_SKIP_PBR_ASSETS=1 build
+The phone uses its complete Documents PBR seed; a fresh Catalyst product must
+stage the bundle assets. Do not apply the phone skip flag to an unseeded app.
+Profile command: Q3_PERF_APP=<Release-maccatalyst/Q3_RT.app>
+ python3 build/iphone-perf-20261014/profile_catalyst.py <new-result-name>
+Add Q3_XCTRACE=1 for a 20s Time Profiler capture. Benchmark commands/settings
+are recorded verbatim in each manifest. Visual command:
+ /Users/targus/.cache/uv/archive-v0/5AczrXkCpvFsJKZL/bin/python
+ build/iphone-perf-20261014/validate_views.py
+(Change its result suffix before repeating to avoid overwriting evidence.)
+
+RETRIEVAL AND SCOPE
+Session ddemby connectivity/search was confirmed before changes. Prior queries
+covered Game Mode, device pacing, RT diagnostics and performance. Immediately
+before this cache change:
+ verdicts: "buildRTPrimitiveMaterials material signature cache per frame
+ PBRPathExists stat performance" — relevant Stage 43/44 caching history,
+ Stage 81 owner-aware selection, Stage 78 scalar-only material validity.
+ sources/Quake_IoS: "PBRMaterialUsableForStagedAssets
+ Q3MetalRenderer_GetPBRMaterial missing assets cached lookup" — relevant
+ historical hot-path warning; some details predated existing miss-sentinel fix.
+Current source and the fresh trace determine this fix, not stale RAG assertions.
+Files changed: Quake3-iOS/Info.plist, project.yml,
+code/ios/metal_renderer_stub.c, this diagnostic directory. git diff --check PASS.
+No MSL/Swift shader edit; no GPU uniform field or motion-vector edit.
+
+Would another engineer notice before/after? N in image comparisons, by design.
+Worth doing: removes measured repeat filesystem work without lowering quality,
+and correctly opts the app into the system Game Mode behavior.
+
+REMAINING / NEXT INCREMENT
+1. On unlocked iPhone, verify Game Mode banner/overlay and capture a matching
+   Release Time Profiler + GPU timing run before making phone FPS claims.
+2. Animated material-table rebuilds still cost ~29 ms on this Catalyst view.
+   Profile caching invariant texture-name classifications / static material
+   portions, preserving live animMap slot tables and existing cache correctness.
+3. Investigate always-on sun diagnostic atomics only with a separate GPU A/B;
+   they were observed in source but deliberately NOT changed in this increment.
+4. Existing medium-upscale format assertion, Catalyst sky and other previously
+   documented rendering gaps remain outside this performance increment.

@@ -1,0 +1,491 @@
+{
+  "platform": "Mac Catalyst, arm64",
+  "note": "25 fps capped at 1280x960; 0.34 RT scale. Work timings, not maximum FPS. No iPhone speedup measured. Warmup 8s; untraced measurement 25s. CPU frame timings include the engine frame limiter. Material refresh log only reports >5ms; all 250 measured refreshes per run exceeded threshold.",
+  "runs": {
+    "catalyst-debug-control": {
+      "binary_sha256": "d0b6c0a5e3931510ce2010464784626c7af0a9541c74433e279b6d5cf38f6d4f",
+      "swift_sha256": "da08d6437dae7ff55b4586aa3f98ee9e226f85954df6ce93a86b7b3de48cddd3",
+      "env": {
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "native",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set developer 0;set r_pbrMaterials 1;set r_pbr_world_textures 1;set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_trace_scale .34;set r_rt_lightmap_scale 1;set r_rt_gi 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;sensitivity 0;in_joystick 0;cg_draw2D 1;cg_drawGun 1;con_notifytime 0;cg_fov 90;set bot_minplayers 0;timescale 1;fixedtime 50;devmap q3tourney3;wait 20;noclip;wait 2;setviewpos 687.445129 367.155029 -23.8749619 104.859009;cl_pitchspeed 44.0332032;+lookdown;wait 10;-lookdown;fixedtime 0;viewpos;set r_rt_perf_hud 1;echo Q3_PERF_VIEW_READY",
+        "Q3_MATCH_PROFILE": "metal_1280_25"
+      },
+      "measure_start": 1792035221.666173,
+      "measure_end": 1792035246.667561,
+      "ready": true,
+      "material_refresh": {
+        "n": 250,
+        "mean_ms": 34.73196,
+        "p50_ms": 35.245000000000005,
+        "p95_ms": 37.44
+      },
+      "frame_gpu": {
+        "n": 625,
+        "mean_ms": 5.790992,
+        "p50_ms": 6.72,
+        "p95_ms": 7.76
+      },
+      "gpu_failures": 0
+    },
+    "catalyst-release-baseline": {
+      "binary_sha256": "a113366d775049dd27666e5c734434a576e94e9da09a52334384bc1c851c8367",
+      "swift_sha256": "da08d6437dae7ff55b4586aa3f98ee9e226f85954df6ce93a86b7b3de48cddd3",
+      "env": {
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "native",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set developer 0;set r_pbrMaterials 1;set r_pbr_world_textures 1;set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_trace_scale .34;set r_rt_lightmap_scale 1;set r_rt_gi 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;sensitivity 0;in_joystick 0;cg_draw2D 1;cg_drawGun 1;con_notifytime 0;cg_fov 90;set bot_minplayers 0;timescale 1;fixedtime 50;devmap q3tourney3;wait 20;noclip;wait 2;setviewpos 687.445129 367.155029 -23.8749619 104.859009;cl_pitchspeed 44.0332032;+lookdown;wait 10;-lookdown;fixedtime 0;viewpos;set r_rt_perf_hud 1;echo Q3_PERF_VIEW_READY",
+        "Q3_MATCH_PROFILE": "metal_1280_25"
+      },
+      "measure_start": 1792035268.3882968,
+      "measure_end": 1792035293.39229,
+      "ready": true,
+      "material_refresh": {
+        "n": 250,
+        "mean_ms": 31.58192,
+        "p50_ms": 31.64,
+        "p95_ms": 33.3
+      },
+      "frame_gpu": {
+        "n": 625,
+        "mean_ms": 6.106656,
+        "p50_ms": 6.94,
+        "p95_ms": 7.72
+      },
+      "gpu_failures": 0
+    },
+    "catalyst-release-cache": {
+      "binary_sha256": "0e32538a97661f598be700c6c8f0eee6d8dba3c4b0d2f246bcd453315dd2a296",
+      "swift_sha256": "da08d6437dae7ff55b4586aa3f98ee9e226f85954df6ce93a86b7b3de48cddd3",
+      "env": {
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "native",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set developer 0;set r_pbrMaterials 1;set r_pbr_world_textures 1;set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_trace_scale .34;set r_rt_lightmap_scale 1;set r_rt_gi 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;sensitivity 0;in_joystick 0;cg_draw2D 1;cg_drawGun 1;con_notifytime 0;cg_fov 90;set bot_minplayers 0;timescale 1;fixedtime 50;devmap q3tourney3;wait 20;noclip;wait 2;setviewpos 687.445129 367.155029 -23.8749619 104.859009;cl_pitchspeed 44.0332032;+lookdown;wait 10;-lookdown;fixedtime 0;viewpos;set r_rt_perf_hud 1;echo Q3_PERF_VIEW_READY",
+        "Q3_MATCH_PROFILE": "metal_1280_25"
+      },
+      "measure_start": 1792035418.563367,
+      "measure_end": 1792035443.568025,
+      "ready": true,
+      "material_refresh": {
+        "n": 250,
+        "mean_ms": 29.11068,
+        "p50_ms": 29.07,
+        "p95_ms": 31.05
+      },
+      "frame_gpu": {
+        "n": 625,
+        "mean_ms": 6.098,
+        "p50_ms": 6.97,
+        "p95_ms": 7.87
+      },
+      "gpu_failures": 0
+    }
+  },
+  "traces": {
+    "catalyst-debug-baseline": {
+      "sampled_cpu_ms": 10937.0,
+      "leaf_ms": [
+        [
+          "stat",
+          949.0
+        ],
+        [
+          "_platform_memmove",
+          577.0
+        ],
+        [
+          "specialized static String._uncheckedFromUTF8(_:isASCII:precalculatedUTF16Count:)",
+          507.0
+        ],
+        [
+          "_allASCII(_:)",
+          377.0
+        ],
+        [
+          "String._uncheckedIndex(after:)",
+          355.0
+        ],
+        [
+          "FindTextureByHandle",
+          338.0
+        ],
+        [
+          "_stringCompareWithSmolCheck(_:_:expecting:)",
+          300.0
+        ],
+        [
+          "String.subscript.getter",
+          287.0
+        ],
+        [
+          "Substring.subscript.getter",
+          231.0
+        ],
+        [
+          "_StringGuts.validateScalarIndex(_:)",
+          221.0
+        ],
+        [
+          "Hasher.combine(bytes:)",
+          217.0
+        ],
+        [
+          "_xzm_free_tc",
+          191.0
+        ],
+        [
+          "Substring.index(_:offsetBy:)",
+          190.0
+        ],
+        [
+          "_xzm_malloc_tc",
+          176.0
+        ],
+        [
+          "swift_bridgeObjectRelease",
+          150.0
+        ],
+        [
+          "Q_stricmp",
+          143.0
+        ],
+        [
+          "_StringGuts.validateCharacterIndex(_:)",
+          136.0
+        ],
+        [
+          "Hasher._finalize()",
+          126.0
+        ],
+        [
+          "specialized Collection<>.firstIndex(of:)",
+          123.0
+        ],
+        [
+          "protocol witness for Collection.formIndex(after:) in conformance <> Range<A>",
+          114.0
+        ]
+      ],
+      "app_inclusive_ms": [
+        [
+          "static Quake3_iOSApp.$main()",
+          10621.0
+        ],
+        [
+          "__debug_main_executable_dylib_entry_point",
+          10621.0
+        ],
+        [
+          "@objc MetalView.Coordinator.draw(in:)",
+          10598.0
+        ],
+        [
+          "MetalView.Coordinator.displayLinkDidFire(_:)",
+          10598.0
+        ],
+        [
+          "@objc MetalView.Coordinator.displayLinkDidFire(_:)",
+          10598.0
+        ],
+        [
+          "MetalView.Coordinator.draw(in:)",
+          10597.0
+        ],
+        [
+          "MetalView.Coordinator.encodeRTOverlay(commandBuffer:rasterTexture:outputDrawableTexture:device:sceneView:worldGeneration:renderW:renderH:perfFrame:)",
+          8053.0
+        ],
+        [
+          "MetalView.Coordinator.buildRTPrimitiveMaterials(device:primitiveCount:log:cacheSignature:)",
+          7063.0
+        ],
+        [
+          "MetalView.Coordinator.encodeEntityDrawRange(encoder:device:snapshot:frameSlot:entityDrawFirst:entityDrawCount:viewProjection:cameraPos:cameraForward:renderW:renderH:skipThirdPerson:allowDepthHack:)",
+          1992.0
+        ],
+        [
+          "Q3MetalRenderer_GetPBRMaterial",
+          1114.0
+        ],
+        [
+          "PBRMaterialUsableForStagedAssets",
+          962.0
+        ],
+        [
+          "PBRMaterialHasExistingPath",
+          955.0
+        ],
+        [
+          "PBRPathExists",
+          952.0
+        ],
+        [
+          "static MetalView.Coordinator.textureAlphaSynthesisMode(_:)",
+          845.0
+        ],
+        [
+          "MetalView.Coordinator.uploadEntityBuffers(device:slot:)",
+          453.0
+        ],
+        [
+          "Com_Frame",
+          436.0
+        ],
+        [
+          "Quake3_Frame",
+          436.0
+        ],
+        [
+          "MetalView.Coordinator.rtWorldMaterialSignature(worldGeneration:)",
+          431.0
+        ],
+        [
+          "MetalView.Coordinator.computeRTWorldMaterialSignature(drawCount:)",
+          428.0
+        ],
+        [
+          "MetalView.Coordinator.shouldPreferClassicTextureForAlphaFX(_:isEntity:)",
+          378.0
+        ],
+        [
+          "VM_Call",
+          340.0
+        ],
+        [
+          "FindTextureByHandle",
+          338.0
+        ],
+        [
+          "closure #1 in MetalView.Coordinator.shouldPreferClassicTextureForAlphaFX(_:isEntity:)",
+          328.0
+        ],
+        [
+          "partial apply for closure #1 in MetalView.Coordinator.shouldPreferClassicTextureForAlphaFX(_:isEntity:)",
+          328.0
+        ],
+        [
+          "CL_Frame",
+          322.0
+        ]
+      ],
+      "stat_leaf_ms": 949.0,
+      "stat_stacks_ms": [
+        [
+          "stat > PBRPathExists > PBRMaterialHasExistingPath > PBRMaterialUsableForStagedAssets > Q3MetalRenderer_GetPBRMaterial > MetalView.Coordinator.buildRTPrimitiveMaterials(device:primitiveCount:log:cacheSignature:) > MetalView.Coordinator.encodeRTOverlay(commandBuffer:rasterTexture:outputDrawableTexture:device:sceneView:worldGeneration:renderW:renderH:perfFrame:) > MetalView.Coordinator.draw(in:)",
+          810.0
+        ],
+        [
+          "stat > PBRPathExists > PBRMaterialHasExistingPath > PBRMaterialUsableForStagedAssets > Q3MetalRenderer_GetPBRMaterial > MetalView.Coordinator.pbrAuthoredRoughnessTexture(for:) > MetalView.Coordinator.encodeRTOverlay(commandBuffer:rasterTexture:outputDrawableTexture:device:sceneView:worldGeneration:renderW:renderH:perfFrame:) > MetalView.Coordinator.draw(in:)",
+          54.0
+        ],
+        [
+          "stat > PBRPathExists > PBRMaterialHasExistingPath > PBRMaterialUsableForStagedAssets > Q3MetalRenderer_GetPBRMaterial > MetalView.Coordinator.pbrAuthoredMetallicTexture(for:) > MetalView.Coordinator.encodeRTOverlay(commandBuffer:rasterTexture:outputDrawableTexture:device:sceneView:worldGeneration:renderW:renderH:perfFrame:) > MetalView.Coordinator.draw(in:)",
+          33.0
+        ],
+        [
+          "stat > PBRPathExists > PBRMaterialHasExistingPath > PBRMaterialUsableForStagedAssets > Q3MetalRenderer_GetPBRMaterial > MetalView.Coordinator.pbrAuthoredRoughnessTexture(for:) > MetalView.Coordinator.buildRTPrimitiveMaterials(device:primitiveCount:log:cacheSignature:) > MetalView.Coordinator.encodeRTOverlay(commandBuffer:rasterTexture:outputDrawableTexture:device:sceneView:worldGeneration:renderW:renderH:perfFrame:)",
+          32.0
+        ],
+        [
+          "stat > PBRPathExists > PBRMaterialHasExistingPath > PBRMaterialUsableForStagedAssets > Q3MetalRenderer_GetPBRMaterial > MetalView.Coordinator.pbrAuthoredMetallicTexture(for:) > MetalView.Coordinator.buildRTPrimitiveMaterials(device:primitiveCount:log:cacheSignature:) > MetalView.Coordinator.encodeRTOverlay(commandBuffer:rasterTexture:outputDrawableTexture:device:sceneView:worldGeneration:renderW:renderH:perfFrame:)",
+          20.0
+        ]
+      ]
+    },
+    "catalyst-release-cache-trace": {
+      "sampled_cpu_ms": 8527.0,
+      "leaf_ms": [
+        [
+          "specialized static String._uncheckedFromUTF8(_:isASCII:precalculatedUTF16Count:)",
+          578.0
+        ],
+        [
+          "_allASCII(_:)",
+          459.0
+        ],
+        [
+          "String._uncheckedIndex(after:)",
+          435.0
+        ],
+        [
+          "String.subscript.getter",
+          369.0
+        ],
+        [
+          "_stringCompareWithSmolCheck(_:_:expecting:)",
+          362.0
+        ],
+        [
+          "_platform_memmove",
+          337.0
+        ],
+        [
+          "Hasher.combine(bytes:)",
+          286.0
+        ],
+        [
+          "Substring.subscript.getter",
+          265.0
+        ],
+        [
+          "FindTextureByHandle",
+          243.0
+        ],
+        [
+          "_StringGuts.validateScalarIndex(_:)",
+          215.0
+        ],
+        [
+          "swift_bridgeObjectRelease",
+          192.0
+        ],
+        [
+          "Substring.index(_:offsetBy:)",
+          187.0
+        ],
+        [
+          "Hasher._finalize()",
+          175.0
+        ],
+        [
+          "_StringGuts.validateCharacterIndex(_:)",
+          169.0
+        ],
+        [
+          "_xzm_free_tc",
+          153.0
+        ],
+        [
+          "specialized Collection<>.firstIndex(of:)",
+          128.0
+        ],
+        [
+          "specialized _NativeDictionary._copyOrMoveAndResize(capacity:moveElements:)",
+          124.0
+        ],
+        [
+          "String.index(after:)",
+          120.0
+        ],
+        [
+          "0x1a75fc50d",
+          113.0
+        ],
+        [
+          "_xzm_malloc_tc",
+          112.0
+        ]
+      ],
+      "app_inclusive_ms": [
+        [
+          "static Quake3_iOSApp.$main()",
+          8162.0
+        ],
+        [
+          "main",
+          8162.0
+        ],
+        [
+          "MetalView.Coordinator.draw(in:)",
+          8123.0
+        ],
+        [
+          "@objc MetalView.Coordinator.draw(in:)",
+          8123.0
+        ],
+        [
+          "MetalView.Coordinator.displayLinkDidFire(_:)",
+          8123.0
+        ],
+        [
+          "@objc MetalView.Coordinator.displayLinkDidFire(_:)",
+          8123.0
+        ],
+        [
+          "MetalView.Coordinator.encodeRTOverlay(commandBuffer:rasterTexture:outputDrawableTexture:device:sceneView:worldGeneration:renderW:renderH:perfFrame:)",
+          6193.0
+        ],
+        [
+          "MetalView.Coordinator.buildRTPrimitiveMaterials(device:primitiveCount:log:cacheSignature:)",
+          5916.0
+        ],
+        [
+          "MetalView.Coordinator.encodeEntityDrawRange(encoder:device:snapshot:frameSlot:entityDrawFirst:entityDrawCount:viewProjection:cameraPos:cameraForward:renderW:renderH:skipThirdPerson:allowDepthHack:)",
+          1475.0
+        ],
+        [
+          "specialized static MetalView.Coordinator.textureAlphaSynthesisMode(_:)",
+          864.0
+        ],
+        [
+          "static MetalView.Coordinator.textureAlphaSynthesisMode(_:)",
+          864.0
+        ],
+        [
+          "specialized Sequence.contains(where:)",
+          458.0
+        ],
+        [
+          "specialized MetalView.Coordinator.shouldPreferClassicTextureForAlphaFX(_:isEntity:)",
+          450.0
+        ],
+        [
+          "MetalView.Coordinator.shouldPreferClassicTextureForAlphaFX(_:isEntity:)",
+          450.0
+        ],
+        [
+          "closure #1 in MetalView.Coordinator.shouldPreferClassicTextureForAlphaFX(_:isEntity:)",
+          432.0
+        ],
+        [
+          "Com_Frame",
+          279.0
+        ],
+        [
+          "RE_RenderScene",
+          273.0
+        ],
+        [
+          "FindTextureByHandle",
+          243.0
+        ],
+        [
+          "CL_Frame",
+          228.0
+        ],
+        [
+          "VM_Call",
+          216.0
+        ],
+        [
+          "CG_DrawActiveFrame",
+          209.0
+        ],
+        [
+          "CG_vmMain",
+          208.0
+        ],
+        [
+          "CL_CGameRendering",
+          208.0
+        ],
+        [
+          "SCR_DrawScreenField",
+          208.0
+        ],
+        [
+          "SCR_UpdateScreen",
+          208.0
+        ]
+      ],
+      "stat_leaf_ms": 0,
+      "stat_stacks_ms": []
+    }
+  }
+}

@@ -261,6 +261,9 @@ typedef struct {
      * Q3MetalRenderer_GetPBRMaterial name-fallback miss. */
     uint64_t pbrContentHash;
     const void *pbrMaterial;  /* opaque pointer to q3_pbr_material_t; address 1 = cached miss */
+    /* Positive staged-asset validation, keyed by the selected material.
+     * Missing files remain retryable while a Documents seed is arriving. */
+    const void *pbrUsableMaterial;
 } metalTexture_t;
 
 refimport_t ri;
@@ -2241,6 +2244,18 @@ static qboolean PBRMaterialUsableForStagedAssets(const q3_pbr_material_t *m) {
     if (m == NULL) return qfalse;
     if (!PBRMaterialHasAnyPath(m)) return qtrue;
     return PBRMaterialHasExistingPath(m);
+}
+
+static qboolean PBRTextureMaterialUsable(metalTexture_t *tex,
+                                         const q3_pbr_material_t *m) {
+    if (m == NULL) return qfalse;
+    if (tex->pbrUsableMaterial == m) return qtrue;
+    if (!PBRMaterialUsableForStagedAssets(m)) return qfalse;
+    /* Loaded assets, like the corresponding Metal textures, stay valid for
+     * this renderer lifetime. Avoid stat() on every sidecar query / animMap
+     * refresh. A different selected material must pass validation again. */
+    tex->pbrUsableMaterial = m;
+    return qtrue;
 }
 
 static qhandle_t RegisterTexture(const char *name) {
@@ -12556,7 +12571,7 @@ const Q3PBRMaterialPaths *Q3MetalRenderer_GetPBRMaterial(unsigned int textureHan
      * + height) never load — even though they're in materials_by_name. Re-
      * resolve via the name table by stripping the "*entity-stage:N:" prefix
      * so authored materials reach the entity draw path. */
-    if ((m == NULL || !PBRMaterialUsableForStagedAssets(m)) && tex->name[0] != '\0') {
+    if ((m == NULL || !PBRTextureMaterialUsable(tex, m)) && tex->name[0] != '\0') {
         const char *resolve = tex->name;
         if (resolve[0] == '*') {
             const char *firstColon = strchr(resolve + 1, ':');
@@ -13835,6 +13850,10 @@ refexport_t *GetRefAPI(int apiVersion, refimport_t *rimp) {
      * Failure is silent — q3_pbr_lookup returns NULL, render path
      * falls through to existing Lambert. */
     q3_pbr_set_log(Q3PBRLogf);
+    /* vid_restart may reload the material table or staged asset files. */
+    for (int i = 0; i < Q3_METAL_MAX_TEXTURES; ++i) {
+        s_textures[i].pbrUsableMaterial = NULL;
+    }
     {
         const char *json = getenv("Q3_PBR_JSON");
         const char *root = getenv("Q3_PBR_ASSETS");
