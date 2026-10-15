@@ -1,0 +1,26 @@
+{
+  "comparison": "Same saved view, portal interior only; old HUD outside this ROI. Different shader time, not original-Q3 truth parity.",
+  "window_roi_xyxy": [
+    920,
+    488,
+    1219,
+    976
+  ],
+  "old_black_fraction": 0.9916045287570591,
+  "new_black_fraction": 0.0,
+  "animation_roi_xyxy": [
+    512,
+    220,
+    768,
+    652
+  ],
+  "animation_interval_seconds": 0.5,
+  "consecutive_roi_mae_0_255": [
+    5.882200641396605,
+    4.1789219232253085,
+    3.1573290412808643,
+    3.892704716435185,
+    6.387493369020062
+  ],
+  "six_distinct_roi_frames": true
+}

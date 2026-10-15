@@ -1,0 +1,73 @@
+{
+  "high_authored": {
+    "mae_0_255": 0.9435403103298611,
+    "exact_pixel_fraction": 0.21299397786458332,
+    "old": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/high_authored_rt_dm4_final/high_authored_rt_dm4_final_dm4-increment-regression_frame_000100.png",
+    "new": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/high_authored_rt_portal_final/high_authored_rt_portal_final_portal-final_frame_000100.png"
+  },
+  "t5_fog": {
+    "mae_0_255": 0.47160400390625,
+    "exact_pixel_fraction": 0.4264835611979167,
+    "old": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/t5_fog_rt_dm4_final/t5_fog_rt_dm4_final_dm4-increment-regression_frame_000100.png",
+    "new": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/t5_fog_rt_portal_final/t5_fog_rt_portal_final_portal-final_frame_000100.png"
+  },
+  "dm0_portal_final_rt_20261015": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "gpu": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4
+    },
+    "stale_log": 0,
+    "bad_markers": 0
+  },
+  "dm0_mirror_final_rt_20261015": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "gpu": {
+      "100": 4,
+      "110": 4
+    },
+    "stale_log": 0,
+    "bad_markers": 0
+  },
+  "dm1_portal_regression_rt_20261015": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "gpu": {
+      "100": 4,
+      "110": 4
+    },
+    "stale_log": 0,
+    "bad_markers": 0
+  },
+  "high_authored_rt_portal_final": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "gpu": {
+      "100": 4,
+      "110": 4
+    },
+    "stale_log": 0,
+    "bad_markers": 0
+  },
+  "t5_fog_rt_portal_final": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "gpu": {
+      "100": 4,
+      "110": 4
+    },
+    "stale_log": 0,
+    "bad_markers": 0
+  }
+}

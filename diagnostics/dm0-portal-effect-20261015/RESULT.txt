@@ -1,0 +1,117 @@
+q3dm0 remote portal restoration — 2026-10-15
+
+Start commit: 756ccc4a (renderer baseline 90456f74)
+Final source commit: 865a058a
+
+Observed problem: the portal opening at player origin
+(-1163.6887, -1769.1968, 28.549843), yaw ~274.53, pitch ~-0.115,
+was black. This is textures/sfx/portal_sfx, not the opening-room mirror.
+Original pak0 q3dm0 BSP center-ray hit: face 4868, distance 108.018.
+The surface entity at (-1152,-1816,48) targets t301, whose portal camera
+is at (188,-376,72), roll 180. The mirror entity has no camera target.
+
+Sources and retrieval:
+- ddemby work/verdicts query: q3dm0 black teleporter portal endless mirror
+  sfx portal_sfx alphaGen portal misc_portal_camera. Useful prior mirror
+  history and correction of an earlier wrongly attributed truth pose.
+- ddemby sources/Quake_IoS query: portal_sfx misc_portal_camera oldorigin
+  alphaGen portal R_GetPortalOrientations. Relevant stock camera source.
+- Primary implementation reference: renderer/tr_main.c R_GetPortalOrientations,
+  R_MirrorPoint/Vector, cgame/cg_ents.c CG_Portal, tr_shade.c AGEN_PORTAL.
+- Original pak0 scripts/common.shader: portal_sfx3 alpha base; rotating
+  portal_sfx1 multiplicative layer; portal_sfx pulsing additive layer;
+  portalfog alphaGen portal 256 with tcMod chain; wave deformation.
+- External truth-image volume unavailable. This fixes the demonstrated black
+  portal and follows original assets/source; exact original-image parity is
+  NOT claimed.
+
+Changes (3 source files):
+- code/ios/metal_renderer_stub.c: preserve up to 32 complete portal entities;
+  match visible BSP surfaces to portal metadata; export stock source and
+  destination camera bases with camera roll; implement parser alphaGen 7
+  for portal distance fade (range reuses existing alphaConst storage).
+- Quake3-iOS/Quake3-iOS-Bridging-Header.h: new CPU portal view accessor;
+  existing plane accessor remains as compatibility wrapper.
+- Quake3-iOS/MetalView.swift: transform main view into remote portal basis;
+  retain reflected mirror case and proper world culling; copy selected view
+  once, then replay remote portal shader stages in authored order; evaluate
+  distance alpha per vertex. Logs identify camera kind, surface, destination.
+
+GPU uniform layouts unchanged. RT kernel, heightmaps, geometry subdivision,
+lighting, denoiser and motion-vector generation unchanged. Motion convention
+remains UV cur-minus-prev, unjittered; first frame/map/cut and misses/sky keep
+existing zero-motion/reset behavior. Debug views 0 (normal); no new debug
+G-buffer experiment required for this raster portal fix.
+
+Commands:
+Q3_BUILD_CONFIGURATION=Release ./script/build_and_run.sh --build-only
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild
+  -project Quake3-iOS.xcodeproj -scheme Quake3-iOS -configuration Release
+  -destination generic/platform=iOS
+  -derivedDataPath /Users/targus/Library/Developer/Xcode/DerivedData/Quake3GraphicsDiagnostics-20261013
+  Q3_STAGE_SKIP_PBR_ASSETS=1 build
+Python build/dm0-portal-effect-20261015/validate_final.py
+Python build/dm0-portal-effect-20261015/launch_final.py
+  (uses ./script/build_and_run.sh --verify)
+git diff --check
+
+Builds: Release Catalyst and generic iOS succeeded. No phone contacted.
+All five validation sessions CAPTURED, Metal API + GPU validation enabled,
+14 captured frames status=4; zero status=5, bad-marker count=0, stale-log=0.
+Direct Catalyst binary launch with -ApplePersistenceIgnoreState YES.
+Q3_RT window-only captures visually inspected; 1280x960 drawable readbacks.
+q3dm0 portal/mirror: high spatial MetalFX, scene960x720, portal480x360,
+RT trace scale .34. q3dm1 and both q3tourney5 controls: native scene size.
+Native control retained despite historical medium-format warning (resolved
+by earlier work; current high configuration also passes validation).
+
+Visual evidence:
+- Portal central ROI near-black fraction (all channels <3/255):
+  old 0.99160 -> new 0.0. HUD excluded except old crosshair.
+- Six distinct portal ROI frames at .5 s game-time intervals; consecutive
+  MAE 5.882,4.179,3.157,3.893,6.387 /255. Confirms visible animation, not
+  exact original timing/color equivalence; stochastic RT contributes too.
+- Log switches mirror=1 to mirror=0, destination=(188,-376,72),
+  firstIndex=319563 at user's saved portal position.
+- Separate opening mirror capture retains reflected room view.
+- q3dm1 native control renders successfully.
+- q3tourney5 heightmap and fog controls visually intact. Against the prior
+  dm4-final captures, full-frame MAE=.944 and .472 /255 respectively.
+  Not bit-exact; no claim that stochastic RT captures should be identical.
+- Validation timing is instrumented and is NOT a normal performance result.
+
+Artifacts (relative to repository):
+build/dm0-portal-effect-20261015/current-window.png — original black opening
+build/dm0-portal-effect-20261015/before-after.png
+build/dm0-portal-effect-20261015/inspect_map.py, center-hits.json, entities.txt
+build/dm0-portal-effect-20261015/build-final.log, build-ios.log, validation.log
+build/local-catalyst/run-20261015-140517-T7ceD0/build.log
+build/saved-map-materials-20261014/frames/dm0_portal_final_rt_20261015/
+build/saved-map-materials-20261014/frames/dm0_mirror_final_rt_20261015/
+build/saved-map-materials-20261014/frames/dm1_portal_regression_rt_20261015/
+build/saved-map-materials-20261014/frames/high_authored_rt_portal_final/
+build/saved-map-materials-20261014/frames/t5_fog_rt_portal_final/
+Each capture directory holds run.log, manifest.json, readback PNGs, window.png.
+metrics.json and validation-summary.json are copied beside this report.
+
+Remaining limitations / next stage, ranked:
+1. Exact original-image comparison needs the original truth images or a
+   matched stock renderer capture; assets/source establish intended effect.
+2. Existing one-view-per-frame budget remains. Selection chooses the nearest
+   forward-facing candidate in main-view PVS. Multiple simultaneous portal
+   surfaces are not independently rendered; recursive portal draws remain
+   suppressed. No invented infinite recursion is added.
+3. Remote pass retains existing raster world rendering and main-scene entity
+   snapshot, rather than a full independent cgame/PVS submission; sky/fog
+   exclusions and prior mirror entity limitations remain.
+4. Quarter-pixel target intentionally limits remote-view detail.
+
+Would another engineer notice before/after? YES: formerly solid black
+opening now reveals the destination through the animated portal layers.
+No blocker to the bounded black-portal fix; original-image parity remains
+unverified. Next useful check is the user's visual review at the saved pose.
+
+Final playable Catalyst launch: build/local-catalyst/run-20261015-140904-JtTg2b/
+Source HEAD at launch 865a058a, PID 3920; Q3_DM0_PORTAL_READY confirmed.
+Normal fixedtime=0, mouse/controller enabled, HUD/gun on; validation off.
+Final Q3_RT-only window: build/dm0-portal-effect-20261015/live-final-window.png
