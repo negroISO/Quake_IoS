@@ -1,0 +1,1053 @@
+{
+  "counter-0-q3dm17": {
+    "samples": [
+      {
+        "frame": 360.0,
+        "raster": 13.81,
+        "trace": 9.573,
+        "denoise": 13.997,
+        "blend": 0.555,
+        "gpuCommand": 25.193,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 420.0,
+        "raster": 13.772,
+        "trace": 9.522,
+        "denoise": 13.847,
+        "blend": 0.549,
+        "gpuCommand": 24.946,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 480.0,
+        "raster": 6.157,
+        "trace": 12.72,
+        "denoise": 22.803,
+        "blend": 0.58,
+        "gpuCommand": 24.152,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 540.0,
+        "raster": 13.809,
+        "trace": 9.554,
+        "denoise": 13.954,
+        "blend": 0.564,
+        "gpuCommand": 25.053,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 600.0,
+        "raster": 32.31,
+        "trace": 21.852,
+        "denoise": 26.608,
+        "blend": 1.146,
+        "gpuCommand": 51.923,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 660.0,
+        "raster": 44.751,
+        "trace": 31.26,
+        "denoise": 31.486,
+        "blend": 1.676,
+        "gpuCommand": 101.138,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 720.0,
+        "raster": 42.945,
+        "trace": 42.64,
+        "denoise": 63.701,
+        "blend": 1.587,
+        "gpuCommand": 67.116,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 780.0,
+        "raster": 41.45,
+        "trace": 41.306,
+        "denoise": 61.978,
+        "blend": 1.335,
+        "gpuCommand": 64.707,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 840.0,
+        "raster": 45.512,
+        "trace": 30.974,
+        "denoise": 33.706,
+        "blend": 1.744,
+        "gpuCommand": 112.243,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 900.0,
+        "raster": 45.802,
+        "trace": 31.255,
+        "denoise": 34.299,
+        "blend": 1.612,
+        "gpuCommand": 105.207,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 960.0,
+        "raster": 45.711,
+        "trace": 30.682,
+        "denoise": 35.325,
+        "blend": 1.801,
+        "gpuCommand": 113.211,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 1020.0,
+        "raster": 43.701,
+        "trace": 29.711,
+        "denoise": 33.548,
+        "blend": 1.751,
+        "gpuCommand": 103.189,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      }
+    ],
+    "median": {
+      "trace": 30.1965,
+      "raster": 42.197500000000005,
+      "denoise": 32.517,
+      "gpuCommand": 65.91149999999999,
+      "thermal": 0.0
+    },
+    "frame_medians": {
+      "gpu": 89.85,
+      "q3": 5.29,
+      "cpuCommit": 55.74,
+      "drawable": 34.85
+    },
+    "thermal_states": [
+      0.0
+    ]
+  },
+  "counter-0-q3dm6": {
+    "samples": [
+      {
+        "frame": 360.0,
+        "raster": 7.901,
+        "trace": 16.843,
+        "denoise": 26.503,
+        "blend": 0.602,
+        "gpuCommand": 44.792,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 420.0,
+        "raster": 17.98,
+        "trace": 13.39,
+        "denoise": 14.556,
+        "blend": 0.589,
+        "gpuCommand": 29.472,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 480.0,
+        "raster": 17.969,
+        "trace": 13.409,
+        "denoise": 14.55,
+        "blend": 0.582,
+        "gpuCommand": 29.588,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 540.0,
+        "raster": 7.734,
+        "trace": 16.789,
+        "denoise": 26.177,
+        "blend": 0.603,
+        "gpuCommand": 42.323,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 600.0,
+        "raster": 14.23,
+        "trace": 28.503,
+        "denoise": 42.27,
+        "blend": 0.938,
+        "gpuCommand": 76.009,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 660.0,
+        "raster": 33.82,
+        "trace": 37.974,
+        "denoise": 54.377,
+        "blend": 1.001,
+        "gpuCommand": 56.523,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 720.0,
+        "raster": 43.404,
+        "trace": 32.774,
+        "denoise": 26.009,
+        "blend": 1.195,
+        "gpuCommand": 62.252,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 780.0,
+        "raster": 45.557,
+        "trace": 34.509,
+        "denoise": 26.332,
+        "blend": 1.132,
+        "gpuCommand": 100.439,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 840.0,
+        "raster": 48.823,
+        "trace": 35.98,
+        "denoise": 29.293,
+        "blend": 1.204,
+        "gpuCommand": 113.942,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 900.0,
+        "raster": 47.262,
+        "trace": 34.602,
+        "denoise": 28.722,
+        "blend": 1.199,
+        "gpuCommand": 105.987,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 960.0,
+        "raster": 47.873,
+        "trace": 34.833,
+        "denoise": 29.32,
+        "blend": 1.213,
+        "gpuCommand": 114.939,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 1020.0,
+        "raster": 50.834,
+        "trace": 37.654,
+        "denoise": 29.587,
+        "blend": 1.503,
+        "gpuCommand": 110.006,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      }
+    ],
+    "median": {
+      "trace": 33.6415,
+      "raster": 38.612,
+      "denoise": 27.6125,
+      "gpuCommand": 69.1305,
+      "thermal": 1.0
+    },
+    "frame_medians": {
+      "gpu": 89.74,
+      "q3": 3.27,
+      "cpuCommit": 54.18,
+      "drawable": 38.91
+    },
+    "thermal_states": [
+      1.0
+    ]
+  },
+  "counter-0-q3dm7": {
+    "samples": [
+      {
+        "frame": 240.0,
+        "raster": 11.445,
+        "trace": 23.394,
+        "denoise": 31.342,
+        "blend": 0.599,
+        "gpuCommand": 56.229,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 300.0,
+        "raster": 24.597,
+        "trace": 16.862,
+        "denoise": 13.982,
+        "blend": 0.583,
+        "gpuCommand": 32.441,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 360.0,
+        "raster": 24.647,
+        "trace": 16.899,
+        "denoise": 13.986,
+        "blend": 0.587,
+        "gpuCommand": 32.499,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 420.0,
+        "raster": 24.518,
+        "trace": 16.845,
+        "denoise": 13.954,
+        "blend": 0.582,
+        "gpuCommand": 32.362,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 480.0,
+        "raster": 24.511,
+        "trace": 16.843,
+        "denoise": 13.89,
+        "blend": 0.584,
+        "gpuCommand": 32.3,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 540.0,
+        "raster": 24.556,
+        "trace": 16.819,
+        "denoise": 14.009,
+        "blend": 0.58,
+        "gpuCommand": 32.426,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 600.0,
+        "raster": 24.541,
+        "trace": 16.837,
+        "denoise": 14.684,
+        "blend": 0.584,
+        "gpuCommand": 33.162,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 660.0,
+        "raster": 24.529,
+        "trace": 16.821,
+        "denoise": 14.33,
+        "blend": 0.584,
+        "gpuCommand": 32.733,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 720.0,
+        "raster": 48.877,
+        "trace": 35.108,
+        "denoise": 23.681,
+        "blend": 0.97,
+        "gpuCommand": 61.792,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 780.0,
+        "raster": 70.707,
+        "trace": 52.663,
+        "denoise": 32.223,
+        "blend": 1.183,
+        "gpuCommand": 88.677,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 840.0,
+        "raster": 73.563,
+        "trace": 52.676,
+        "denoise": 35.336,
+        "blend": 1.664,
+        "gpuCommand": 92.451,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      }
+    ],
+    "median": {
+      "trace": 16.862,
+      "raster": 24.556,
+      "denoise": 14.33,
+      "gpuCommand": 32.733,
+      "thermal": 0.0
+    },
+    "frame_medians": {
+      "gpu": 51.54,
+      "q3": 0.43,
+      "cpuCommit": 55.16,
+      "drawable": 11.0
+    },
+    "thermal_states": [
+      0.0,
+      1.0
+    ]
+  },
+  "counter-1-q3dm17": {
+    "samples": [
+      {
+        "frame": 360.0,
+        "raster": 6.419,
+        "trace": 12.943,
+        "denoise": 21.927,
+        "blend": 0.56,
+        "gpuCommand": 35.824,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 420.0,
+        "raster": 6.381,
+        "trace": 12.888,
+        "denoise": 21.694,
+        "blend": 0.56,
+        "gpuCommand": 34.936,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 480.0,
+        "raster": 7.0,
+        "trace": 12.945,
+        "denoise": 22.031,
+        "blend": 0.558,
+        "gpuCommand": 35.885,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 540.0,
+        "raster": 6.155,
+        "trace": 12.802,
+        "denoise": 22.105,
+        "blend": 0.559,
+        "gpuCommand": 33.906,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 600.0,
+        "raster": 32.833,
+        "trace": 22.751,
+        "denoise": 25.38,
+        "blend": 1.153,
+        "gpuCommand": 51.516,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 660.0,
+        "raster": 19.348,
+        "trace": 40.305,
+        "denoise": 62.521,
+        "blend": 1.828,
+        "gpuCommand": 101.546,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 720.0,
+        "raster": 22.403,
+        "trace": 42.234,
+        "denoise": 63.485,
+        "blend": 1.78,
+        "gpuCommand": 110.842,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 780.0,
+        "raster": 20.09,
+        "trace": 41.187,
+        "denoise": 62.495,
+        "blend": 1.432,
+        "gpuCommand": 100.563,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 840.0,
+        "raster": 21.442,
+        "trace": 41.994,
+        "denoise": 64.081,
+        "blend": 1.741,
+        "gpuCommand": 110.354,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 900.0,
+        "raster": 45.842,
+        "trace": 31.327,
+        "denoise": 35.771,
+        "blend": 1.847,
+        "gpuCommand": 108.237,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 960.0,
+        "raster": 22.945,
+        "trace": 41.863,
+        "denoise": 63.608,
+        "blend": 1.765,
+        "gpuCommand": 110.005,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 1020.0,
+        "raster": 43.186,
+        "trace": 42.653,
+        "denoise": 65.009,
+        "blend": 1.628,
+        "gpuCommand": 68.806,
+        "thermal": 0.0,
+        "lowPower": 0.0
+      }
+    ],
+    "median": {
+      "trace": 35.816,
+      "raster": 20.766,
+      "denoise": 49.132999999999996,
+      "gpuCommand": 84.6845,
+      "thermal": 0.0
+    },
+    "frame_medians": {
+      "gpu": 72.28999999999999,
+      "q3": 4.795,
+      "cpuCommit": 53.08,
+      "drawable": 30.740000000000002
+    },
+    "thermal_states": [
+      0.0
+    ]
+  },
+  "counter-1-q3dm6": {
+    "samples": [
+      {
+        "frame": 360.0,
+        "raster": 8.178,
+        "trace": 16.945,
+        "denoise": 26.96,
+        "blend": 0.627,
+        "gpuCommand": 45.489,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 420.0,
+        "raster": 18.277,
+        "trace": 13.271,
+        "denoise": 14.847,
+        "blend": 0.586,
+        "gpuCommand": 29.688,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 480.0,
+        "raster": 18.294,
+        "trace": 13.29,
+        "denoise": 14.951,
+        "blend": 0.59,
+        "gpuCommand": 29.84,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 540.0,
+        "raster": 18.46,
+        "trace": 13.354,
+        "denoise": 15.061,
+        "blend": 0.591,
+        "gpuCommand": 29.983,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 600.0,
+        "raster": 31.78,
+        "trace": 24.414,
+        "denoise": 25.689,
+        "blend": 0.957,
+        "gpuCommand": 79.942,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 660.0,
+        "raster": 40.521,
+        "trace": 30.511,
+        "denoise": 24.539,
+        "blend": 1.058,
+        "gpuCommand": 90.524,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 720.0,
+        "raster": 42.266,
+        "trace": 32.017,
+        "denoise": 25.872,
+        "blend": 1.033,
+        "gpuCommand": 60.766,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 780.0,
+        "raster": 48.549,
+        "trace": 35.479,
+        "denoise": 29.083,
+        "blend": 1.21,
+        "gpuCommand": 105.792,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 840.0,
+        "raster": 49.297,
+        "trace": 35.729,
+        "denoise": 29.889,
+        "blend": 1.308,
+        "gpuCommand": 117.135,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 900.0,
+        "raster": 48.22,
+        "trace": 35.058,
+        "denoise": 28.514,
+        "blend": 1.21,
+        "gpuCommand": 106.255,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 960.0,
+        "raster": 22.117,
+        "trace": 46.36,
+        "denoise": 63.018,
+        "blend": 1.276,
+        "gpuCommand": 112.194,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 1020.0,
+        "raster": 49.032,
+        "trace": 35.722,
+        "denoise": 29.531,
+        "blend": 1.201,
+        "gpuCommand": 108.401,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      }
+    ],
+    "median": {
+      "trace": 31.264000000000003,
+      "raster": 36.1505,
+      "denoise": 26.416,
+      "gpuCommand": 85.233,
+      "thermal": 1.0
+    },
+    "frame_medians": {
+      "gpu": 90.7,
+      "q3": 2.965,
+      "cpuCommit": 54.61,
+      "drawable": 38.835
+    },
+    "thermal_states": [
+      1.0
+    ]
+  },
+  "counter-1-q3dm7": {
+    "samples": [
+      {
+        "frame": 240.0,
+        "raster": 9.785,
+        "trace": 21.688,
+        "denoise": 29.126,
+        "blend": 0.593,
+        "gpuCommand": 51.548,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 300.0,
+        "raster": 10.103,
+        "trace": 21.443,
+        "denoise": 30.096,
+        "blend": 0.601,
+        "gpuCommand": 48.736,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 360.0,
+        "raster": 14.836,
+        "trace": 36.126,
+        "denoise": 52.59,
+        "blend": 0.882,
+        "gpuCommand": 91.662,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 420.0,
+        "raster": 27.471,
+        "trace": 64.164,
+        "denoise": 84.862,
+        "blend": 1.557,
+        "gpuCommand": 142.905,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 480.0,
+        "raster": 29.856,
+        "trace": 67.045,
+        "denoise": 88.511,
+        "blend": 1.667,
+        "gpuCommand": 166.712,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 540.0,
+        "raster": 29.891,
+        "trace": 66.423,
+        "denoise": 88.36,
+        "blend": 1.593,
+        "gpuCommand": 147.277,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 600.0,
+        "raster": 29.991,
+        "trace": 68.359,
+        "denoise": 90.09,
+        "blend": 1.628,
+        "gpuCommand": 167.825,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 660.0,
+        "raster": 29.868,
+        "trace": 67.359,
+        "denoise": 88.623,
+        "blend": 1.59,
+        "gpuCommand": 147.13,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      }
+    ],
+    "median": {
+      "trace": 65.2935,
+      "raster": 28.6635,
+      "denoise": 86.61099999999999,
+      "gpuCommand": 145.01749999999998,
+      "thermal": 1.0
+    },
+    "frame_medians": {
+      "gpu": 89.13,
+      "q3": 0.62,
+      "cpuCommit": 55.78,
+      "drawable": 23.46
+    },
+    "thermal_states": [
+      1.0
+    ]
+  },
+  "short-counter-0-q3dm17": {
+    "samples": [
+      {
+        "frame": 360.0,
+        "raster": 13.823,
+        "trace": 9.658,
+        "denoise": 13.86,
+        "blend": 0.564,
+        "gpuCommand": 25.121,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 420.0,
+        "raster": 13.956,
+        "trace": 9.669,
+        "denoise": 13.684,
+        "blend": 0.551,
+        "gpuCommand": 24.975,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 480.0,
+        "raster": 13.914,
+        "trace": 9.624,
+        "denoise": 13.731,
+        "blend": 0.559,
+        "gpuCommand": 24.963,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 540.0,
+        "raster": 13.838,
+        "trace": 9.606,
+        "denoise": 13.832,
+        "blend": 0.582,
+        "gpuCommand": 25.127,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 600.0,
+        "raster": 30.819,
+        "trace": 21.432,
+        "denoise": 26.937,
+        "blend": 1.047,
+        "gpuCommand": 51.26,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      }
+    ],
+    "median": {
+      "trace": 9.658,
+      "raster": 13.914,
+      "denoise": 13.832,
+      "gpuCommand": 25.121,
+      "thermal": 1.0
+    },
+    "frame_medians": {
+      "gpu": 34.73,
+      "q3": 3.61,
+      "cpuCommit": 35.06,
+      "drawable": 18.04
+    },
+    "thermal_states": [
+      1.0
+    ]
+  },
+  "short-counter-0-q3dm7": {
+    "samples": [
+      {
+        "frame": 180.0,
+        "raster": 17.048,
+        "trace": 33.341,
+        "denoise": 40.721,
+        "blend": 0.612,
+        "gpuCommand": 41.865,
+        "thermal": 2.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 240.0,
+        "raster": 10.96,
+        "trace": 23.805,
+        "denoise": 34.629,
+        "blend": 0.625,
+        "gpuCommand": 58.917,
+        "thermal": 2.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 300.0,
+        "raster": 18.806,
+        "trace": 33.182,
+        "denoise": 40.674,
+        "blend": 0.607,
+        "gpuCommand": 41.815,
+        "thermal": 2.0,
+        "lowPower": 0.0
+      }
+    ],
+    "median": {
+      "trace": 33.182,
+      "raster": 17.048,
+      "denoise": 40.674,
+      "gpuCommand": 41.865,
+      "thermal": 2.0
+    },
+    "frame_medians": {
+      "gpu": 42.17,
+      "q3": 0.64,
+      "cpuCommit": 62.67,
+      "drawable": 0.02
+    },
+    "thermal_states": [
+      2.0
+    ]
+  },
+  "short-counter-1-q3dm17": {
+    "samples": [
+      {
+        "frame": 360.0,
+        "raster": 6.436,
+        "trace": 12.729,
+        "denoise": 21.361,
+        "blend": 0.567,
+        "gpuCommand": 35.255,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 420.0,
+        "raster": 7.008,
+        "trace": 12.752,
+        "denoise": 21.562,
+        "blend": 0.58,
+        "gpuCommand": 35.683,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 480.0,
+        "raster": 6.29,
+        "trace": 12.811,
+        "denoise": 22.223,
+        "blend": 0.565,
+        "gpuCommand": 36.142,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 540.0,
+        "raster": 6.201,
+        "trace": 12.878,
+        "denoise": 21.98,
+        "blend": 0.579,
+        "gpuCommand": 34.717,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 600.0,
+        "raster": 6.92,
+        "trace": 12.792,
+        "denoise": 21.555,
+        "blend": 0.568,
+        "gpuCommand": 35.379,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 660.0,
+        "raster": 36.397,
+        "trace": 24.409,
+        "denoise": 29.257,
+        "blend": 1.194,
+        "gpuCommand": 57.138,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      }
+    ],
+    "median": {
+      "trace": 12.8015,
+      "raster": 6.678,
+      "denoise": 21.771,
+      "gpuCommand": 35.531,
+      "thermal": 1.0
+    },
+    "frame_medians": {
+      "gpu": 33.67,
+      "q3": 3.44,
+      "cpuCommit": 24.49,
+      "drawable": 8.75
+    },
+    "thermal_states": [
+      1.0
+    ]
+  },
+  "short-counter-1-q3dm7": {
+    "samples": [
+      {
+        "frame": 240.0,
+        "raster": 12.169,
+        "trace": 24.487,
+        "denoise": 32.151,
+        "blend": 0.607,
+        "gpuCommand": 58.318,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 300.0,
+        "raster": 25.392,
+        "trace": 17.295,
+        "denoise": 14.316,
+        "blend": 0.587,
+        "gpuCommand": 33.196,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 360.0,
+        "raster": 11.677,
+        "trace": 24.519,
+        "denoise": 31.912,
+        "blend": 0.602,
+        "gpuCommand": 58.041,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      },
+      {
+        "frame": 420.0,
+        "raster": 18.747,
+        "trace": 37.729,
+        "denoise": 48.142,
+        "blend": 0.822,
+        "gpuCommand": 49.928,
+        "thermal": 1.0,
+        "lowPower": 0.0
+      }
+    ],
+    "median": {
+      "trace": 24.503,
+      "raster": 15.458,
+      "denoise": 32.0315,
+      "gpuCommand": 53.9845,
+      "thermal": 1.0
+    },
+    "frame_medians": {
+      "gpu": 49.98,
+      "q3": 0.44,
+      "cpuCommit": 64.44,
+      "drawable": 0.01
+    },
+    "thermal_states": [
+      1.0
+    ]
+  }
+}

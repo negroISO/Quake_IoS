@@ -513,7 +513,7 @@ struct MetalView: UIViewRepresentable {
             // x = r_rt_entity_refl_roughness_max,
             // y = entity-reflection counter enabled (perf HUD 2 or AS demand feedback),
             // z = r_rt_entity_reflections requested even if AS maintenance is suspended,
-            // w reserved. Gates ENTITY-AS traversal only; world reflections still use
+            // w = sun-shadow diagnostic counters enabled. xyz gates ENTITY-AS traversal; world reflections still use
             // rtLightParams.w.
             var rtEntityReflectionParams: SIMD4<Float> = SIMD4(0.25, 0, 0, 0)
             // Stage 67 append-only colored GI controls:
@@ -5331,6 +5331,16 @@ struct MetalView: UIViewRepresentable {
                         denoise = 0.0
                     }
                 }
+                // Keep unclamped samples available for cross-queue diagnosis. A
+                // displayed zero in the HUD can be a rejected sample, not zero work.
+                if ProcessInfo.processInfo.environment["Q3_PERF_RAW_TIMESTAMPS"] == "1" {
+                    print(String(format: "[RT-PERF-RAW] frame=%llu raster=%.3fms trace=%.3fms denoise=%.3fms blend=%.3fms gpuCommand=%.3fms thermal=%ld lowPower=%d",
+                                 frame.frameId, deltaMs(.rasterStart, .rasterEnd),
+                                 deltaMs(.traceStart, .traceEnd), deltaMs(.denoiseStart, .denoiseEnd),
+                                 deltaMs(.blendStart, .blendEnd), gpuTotal,
+                                 ProcessInfo.processInfo.thermalState.rawValue,
+                                 ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 : 0))
+                }
                 let fps = frame.fpsEstimate > 0.0 ? frame.fpsEstimate : (total > 0.0 ? 1000.0 / total : 0.0)
                 print(String(format: "[RT-PERF] trace=%.1fms entityAS=%.1fms denoise=%.1fms blend=%.1fms raster=%.1fms entity=%.1fms post=%.1fms ui=%.1fms total=%.1fms fps=%.0f cpuUpload=%.2fms cpuASEncode=%.2fms cpuMaterials=%.2fms entityASBuilt=%d entityASRefit=%d entityASSkipped=%d entityASSuspended=%d entityASGatePass=%u entityASSuspends=%llu entityASResumes=%llu frame=%llu",
                              trace, entityASBuild, denoise, blend, raster, entity, post, ui, total, fps,
@@ -5623,6 +5633,14 @@ struct MetalView: UIViewRepresentable {
             }
         }
 
+        // Optional same-binary A/B override; normal play follows perf HUD level 2.
+        private let rtSunShadowCountersOverride: Bool? =
+            ProcessInfo.processInfo.environment["Q3_RT_SUN_COUNTERS"].map { $0 == "1" }
+
+        private var rtSunShadowCountersEnabled: Bool {
+            rtSunShadowCountersOverride ?? (Q3_RTPerfHUD() > 1)
+        }
+
         private func nextRTShadowCounterBuffer(device: MTLDevice) -> MTLBuffer? {
             let counterCount = 18
             let length = counterCount * MemoryLayout<UInt32>.stride
@@ -5640,7 +5658,7 @@ struct MetalView: UIViewRepresentable {
             let occluded = ptr[1]
             let unoccluded = ptr[2]
             let sunPixels = ptr[3]
-            if candidates != 0 || occluded != 0 || unoccluded != 0 || sunPixels != 0 {
+            if rtSunShadowCountersEnabled && (candidates != 0 || occluded != 0 || unoccluded != 0 || sunPixels != 0) {
                 let sig = "\(rtLightMapName):\(sunPixels):\(candidates):\(occluded):\(unoccluded)"
                 if sig != rtLastShadowCounterLog {
                     rtLastShadowCounterLog = sig
@@ -6227,7 +6245,7 @@ struct MetalView: UIViewRepresentable {
                 // x = r_rt_entity_refl_roughness_max,
                 // y = entity-reflection counter enabled,
                 // z = r_rt_entity_reflections requested even if AS maintenance is suspended,
-                // w reserved. Gates ENTITY-AS traversal only.
+                // w = sun-shadow diagnostic counters enabled; xyz gates ENTITY-AS traversal only.
                 float4 rtEntityReflectionParams;
                 // Stage 67 append-only controls:
                 // x = r_rt_gi strength, y = r_rt_gi_clamp firefly ceiling,
@@ -7753,11 +7771,11 @@ struct MetalView: UIViewRepresentable {
                                 // sorts distant lights to slot 0).
                                 if (rtLights[0].dirType.w < 0.5) {
                                     firstLocal = 1;
-                                    atomic_fetch_add_explicit(&rtShadowCounters[3], 1u, memory_order_relaxed);
+                                    if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[3], 1u, memory_order_relaxed); }
                                     float3 L = -normalize(rtLights[0].dirType.xyz);
                                     float ndl = max(dot(N, L), 0.0);
                                     if (ndl > 0.0) {
-                                        atomic_fetch_add_explicit(&rtShadowCounters[0], 1u, memory_order_relaxed);
+                                        if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[0], 1u, memory_order_relaxed); }
                                         ray sray(hitPos + N * 0.75, L, 0.1, 20000.0);
                                         auto shadowTrace = rtTraceWorld(sray, worldAS, indices, vertices, primitiveMaterials,
                                                                         texTable, uniforms.sceneAnimationTime.x, false, false);
@@ -7765,11 +7783,11 @@ struct MetalView: UIViewRepresentable {
                                         bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
                                                              primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
                                         if (!shadowBlocked) {
-                                            atomic_fetch_add_explicit(&rtShadowCounters[2], 1u, memory_order_relaxed);
+                                            if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[2], 1u, memory_order_relaxed); }
                                             direct += rtLights[0].colorIntensity.rgb *
                                                       (rtLights[0].colorIntensity.w * 0.3 * lightScale) * ndl;
                                         } else {
-                                            atomic_fetch_add_explicit(&rtShadowCounters[1], 1u, memory_order_relaxed);
+                                            if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[1], 1u, memory_order_relaxed); }
                                         }
                                     }
                                 }
@@ -10804,7 +10822,7 @@ struct MetalView: UIViewRepresentable {
             uniforms.rtEntityReflectionParams = SIMD4<Float>(Q3_RTEntityReflRoughnessMax(),
                                                              (Q3_RTPerfHUD() > 1 || entityDemandCounterEnabled) ? 1.0 : 0.0,
                                                              entityReflectionRequested ? 1.0 : 0.0,
-                                                             0.0)
+                                                             rtSunShadowCountersEnabled ? 1.0 : 0.0)
             uniforms.rtGIParams = SIMD4<Float>(Q3_RTGI(), Q3_RTGICeiling(),
                                                Q3_RTDarkDesatStrength(), Q3_RTDarkDesatLuma())
             uniforms.rtGIExtraParams = SIMD4<Float>(Float(Q3_RTGIBounces()), 0, 0, 0)
@@ -14681,13 +14699,10 @@ struct MetalView: UIViewRepresentable {
             guard manager.supportsDestination(.gpuTraceDocument) else { print("[Q3-GPU-CAPTURE] destination unsupported"); return false }
 
             let descriptor = MTLCaptureDescriptor()
-            #if DEBUG
-            // Device-wide scope includes the separate Metal4/MetalFX queue.
+            // Device-wide scope includes the separate Metal4/MetalFX queue,
+            // including explicit captures of optimized Release builds.
             descriptor.captureObject = ProcessInfo.processInfo.environment["Q3_GPU_TRACE_ALL_QUEUES"] == "1"
                 ? queue.device : queue
-            #else
-            descriptor.captureObject = queue
-            #endif
             descriptor.destination = .gpuTraceDocument
             descriptor.outputURL = URL(fileURLWithPath: path)
 

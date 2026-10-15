@@ -1,0 +1,39 @@
+{
+  "short-counter-0-q3dm17": {
+    "sun_log_lines": 0,
+    "gpu_errors": 0
+  },
+  "short-counter-1-q3dm17": {
+    "sun_log_lines": 1388,
+    "gpu_errors": 0
+  },
+  "high_authored": {
+    "fresh_binary": true,
+    "matching_window_pid": true,
+    "bad_marker_count": 0,
+    "gpu_statuses": {
+      "100": 4,
+      "110": 4
+    }
+  },
+  "dm1_authored": {
+    "fresh_binary": true,
+    "matching_window_pid": true,
+    "bad_marker_count": 0,
+    "gpu_statuses": {
+      "100": 4,
+      "110": 4
+    }
+  },
+  "q3tourney3_baseline": {
+    "fresh_binary": true,
+    "matching_window_pid": true,
+    "bad_marker_count": 0,
+    "gpu_statuses": {
+      "100": 4,
+      "105": 4,
+      "110": 4,
+      "115": 4
+    }
+  }
+}

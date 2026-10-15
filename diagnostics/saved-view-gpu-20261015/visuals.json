@@ -1,0 +1,43 @@
+[
+  {
+    "view": "high_authored",
+    "mae": 0.9273185221354167,
+    "p95": 4.0,
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "camera_equal": true,
+    "frames": {
+      "100": 4,
+      "110": 4
+    }
+  },
+  {
+    "view": "dm1_authored",
+    "mae": 1.06930908203125,
+    "p95": 4.0,
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "camera_equal": true,
+    "frames": {
+      "100": 4,
+      "110": 4
+    }
+  },
+  {
+    "view": "q3tourney3_baseline",
+    "mae": 0.6607462565104166,
+    "p95": 3.0,
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "camera_equal": true,
+    "frames": {
+      "100": 4,
+      "105": 4,
+      "110": 4,
+      "115": 4
+    }
+  }
+]

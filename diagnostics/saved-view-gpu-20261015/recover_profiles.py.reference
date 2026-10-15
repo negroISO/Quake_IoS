@@ -1,0 +1,29 @@
+from pathlib import Path
+import subprocess,json,re,os,time
+B=Path(__file__).resolve().parent;env=dict(os.environ,DEVELOPER_DIR='/Applications/Xcode.app/Contents/Developer')
+for name in ['q3dm17','q3dm4','q3dm7','q3dm6','q3dm2','nv15','q3tourney1','q3tourney3']:
+ out=B/(('baseline-retry-' if name=='nv15' else 'baseline-')+name);deadline=time.monotonic()+3600
+ while time.monotonic()<deadline:
+  p=out/'manifest.json'
+  if p.exists() and json.loads(p.read_text()).get('copy_exit')==0:break
+  time.sleep(5)
+ else:raise RuntimeError('Missing trace '+name)
+ trace=out/'readback/frame120.gputrace'
+ r=subprocess.run(['gpudebug','-d','0','-t',str(trace),'--timeout','300','-c','status'],env=env,capture_output=True,text=True)
+ (out/'replay-open.log').write_text(r.stdout+r.stderr);m=re.search(r'Session (\d+) created',r.stdout)
+ if not m:print('REPLAY OPEN FAILED',name,flush=True);continue
+ sid=m[1]
+ try:
+  with (out/'replay-profile.log').open('w') as f:subprocess.run(['gpudebug','-s',sid,'-c','profile load' if list(trace.glob('*.gpuprofiler_raw/profile_info.json')) else 'profile run --gpu-state default --embed'],env=env,stdout=f,stderr=subprocess.STDOUT,timeout=240)
+  subprocess.run(['gpudebug','-s',sid,'-c','profile load'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=60)
+  time.sleep(6)
+  cmds=['go /performance/encoders','go /performance/shaders','info /performance/shaders/comp0','info /performance/encoders/ce0','info /performance/timeline']
+  for i,c in enumerate(cmds):
+   r=subprocess.run(['gpudebug','-s',sid,'--json','-c',c],env=env,capture_output=True,text=True,timeout=60);(out/('replay-'+str(i)+'.json')).write_text(r.stdout+r.stderr)
+  try:
+   enc=json.loads((out/'replay-0.json').read_text());eid=next(x['name'] for x in enc['children'] if 'Q3.RT.trace' in str(x));
+   for fn,c in [('rt-encoder.json','info /performance/encoders/'+eid),('rt-texture.json','go /performance/encoders/'+eid+'/counters/texture')]:
+    r=subprocess.run(['gpudebug','-s',sid,'--json','-c',c],env=env,capture_output=True,text=True,timeout=60);(out/fn).write_text(r.stdout+r.stderr)
+  except Exception as e:print(e,flush=True)
+  print('LOCAL REPLAY PROFILED',name,flush=True)
+ finally:subprocess.run(['gpudebug','--terminate',sid],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

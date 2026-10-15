@@ -1,0 +1,197 @@
+Saved-view GPU survey — 2026-10-15
+
+Outcome
+Captured successful iPhone GPU traces at all eight saved defect viewpoints.
+The dominant captured pass is Q3.RT.trace / rtKernel. Texture pressure is a
+secondary concern on several maps; no textures or quality settings were reduced.
+Implemented an opt-in gate for sun-shadow diagnostic counters and logging.
+Visual and validation checks pass. A repeatable overall speedup is NOT established.
+Sparse timing improvements must not be represented as a general FPS gain.
+
+Source
+Start: 0eaa18cf3647a4729d03d2f4d23cfdca5087f58f
+Branch: perf/saved-view-gpu-20261015
+Final: this report's enclosing commit.
+Accepted heightmap checkpoint b5af257f5f42760bea690b24152bf4e16a24e474
+was not changed. No active briefs/ directory exists; user requested this survey.
+
+Coverage and measurement provenance
+Device 00008160-000155241A80000A, iPhone19,3 / Apple A20 Pro GPU,
+iOS 27.2 (24B5099f); Release arm64. Xcode 27.0 (27A266a).
+Saved cameras: diagnostics/heightmap-checkpoint-20261014/saved-defect-views.json.
+The second request called q3dm4 was actually q3dm2; both viewpoints are covered.
+Each successful baseline: saved-position marker, capture frame 120 status 4,
+local trace readback exit 0, screenshot, and 30-second post-capture timing window.
+Settings held: RT scale .34, native output 2868x1320, trace 975x449,
+height displacement 1, parallax .02, normal scale 1, lightmaps/GI/TAA/denoise 1,
+frame interpolation off. Animations run during phone measurements.
+Capture layer on for baselines; API/shader validation off during timing.
+Subsequent paired measurements disable the capture layer; compare within pairs.
+
+IMPORTANT: gpudebug replay counters were collected on this Mac (Mac17,6,
+40 GPU cores, deviceIdentifier 00006050-0005706C0C89401C), NOT on the phone.
+The tool's "Device Apple A20 Pro GPU" describes the source capture.
+Remote GPU replay discovery did not expose the iPhone despite Xcode running.
+All local profile runs explicitly select -d 0; medium GPU state in profile_info.
+Capture percentages below exclude Metal4 denoiser work that the replay does not
+expose. They are not percentages of complete iPhone frame time.
+
+Map          Phone RT HUD median ms  Mac replay RT cost  Texture cache limiter
+q3dm17       12.80                   62.85%              14.85%
+q3dm4        17.10                   74.15%              22.98%
+q3dm7        22.15                   69.75%              31.00%
+q3dm6        22.80                   71.46%              17.97%
+q3dm2        15.60                   55.63%              27.55%
+nv15         23.20                   67.63%              15.89%
+q3tourney1   27.15                   68.71%              24.10%
+q3tourney3   23.90                   69.37%               9.36%
+
+Phone pass times use existing blit-marker timestamps. They are approximate,
+not exclusive encoder execution times; encoder overlap and cross-queue waits
+prevent adding them as a frame budget. The HUD also rejects some denoise/raster
+samples and displays zero. Zero is NOT proof that a pass is free or disabled.
+Baseline thermal states were not recorded; do not rank maps as controlled
+benchmarks from these numbers. Full data: baseline-summary.json.
+
+Code versus textures
+Mac rtKernel: 12,386 static instructions, 126 temporary registers, 248 uniform
+registers, 400 spilled bytes, 183 static texture reads, 18 device atomics.
+Kernel occupancy roughly 26–35%; shader-launch limiter roughly 80–84%.
+These are shader/compiler indicators, not a claim that each invocation executes
+all static instructions or that phone counters have identical values.
+Texture cache limiter is highest on q3dm7, q3dm2, q3tourney1; filtering limiter
+only about 4–8% in these replays. This supports investigating shader pressure
+before sacrificing texture quality. q3dm17 texture cache miss rate 4.28%.
+The phone's existing 384 MB texture budget already triggers mip drops; one
+q3dm17 baseline reported about 499 MB resident after 99 drops saving 511 MB.
+That is recorded as a texture residency concern, not proof of the main GPU stall.
+Main raster is the next substantial captured pass; blend/entity/UI are smaller.
+
+Bounded implementation (Quake3-iOS/MetalView.swift only)
+- Four sun-shadow statistics atomics now execute only at r_rt_perf_hud > 1.
+- Their CPU readback formatting/logging follows the same gate.
+- Q3_RT_SUN_COUNTERS=0/1 supports same-binary A/B testing.
+- Reuses reserved rtEntityReflectionParams.w in matching Swift/MSL definitions;
+  struct sizes/offsets unchanged. Entity counter lane y and AS-demand feedback
+  are unchanged. Actual sun rays, shadow decisions, and lighting math unchanged.
+- Q3_PERF_RAW_TIMESTAMPS=1 emits unclamped samples and thermal/low-power state.
+- Q3_GPU_TRACE_ALL_QUEUES=1 requests device-wide capture in Release as in Debug.
+  Capturing successfully does NOT guarantee this gpudebug version exposes all
+  Metal4 internals. q3dm17 device-wide capture still lacks denoiser encoder detail.
+Motion vectors retain UV current-minus-previous, unjittered; resets unchanged.
+No material routing, texture formats, AS geometry flags, emissive, GI, POM,
+normal mapping, resolution, or denoiser quality changes.
+
+Performance acceptance / limitation
+Same installed binary, counter override 0 versus 1; two maps use reversed order.
+Long windows: 40 seconds after 8-second warmup, q3dm17/q3dm7/q3dm6.
+These runs drift strongly in performance and thermal state; unsuitable for a
+single advertised speedup. All raw samples and per-frame medians are retained
+in paired-summary.json. q3dm6 does not establish a trace-pass improvement.
+Short repeat: 12 seconds after warmup, q3dm17 off then on, thermal state 1 both.
+Sparse sampled GPU command-buffer median: 35.53 ms on -> 25.12 ms off.
+BUT every-frame GPU command-buffer median: 33.67 ms on -> 34.73 ms off.
+Therefore the apparent ~29% sampled gain is NOT an overall measured improvement.
+q3dm7 short pair changes thermal state 1 to 2 and is also confounded.
+The optimization is accepted as removal of unconditional diagnostic work with
+preserved output, not as a demonstrated general frame-rate improvement.
+The paired switch removes CPU logging as well as atomics: it does not isolate
+atomic contention alone. The Mac q3dm17 replay compute duration is essentially
+unchanged (~2.74 ms) with counters off. Further kernel tuning needs better
+controlled phone timing and complete denoiser visibility.
+
+Validation
+Fresh Release iPhone and Mac Catalyst builds: BUILD SUCCEEDED.
+Installed Release on the iPhone, complete Documents texture seed retained.
+Three Catalyst frozen-view captures with Metal API and shader validation enabled:
+q3tourney5 accepted high-detail height view, q3dm1 flames, q3tourney3 saved floor.
+All expected captured frames status 4; no failed GPU frames/assertions;
+fresh executable timestamps precede launches; matching camera/settings metadata.
+Actual Q3_RT window captures inspected, owning PID matched; sky excluded from
+Catalyst acceptance. Final drawable comparisons against previous accepted cache
+build: mean absolute channel errors 0.927, 1.069, 0.661 out of 255 respectively;
+95th-percentile channel errors 4, 4, 3. No visible heightmap/flame regression.
+This is regression acceptance against the user's accepted build, not a new claim
+of parity with the PC truth set. See visuals.json and visual-comparison.jpg.
+No new debug visualization mode was added; normal-view output tested.
+git diff --check passes. Source review verifies four gated atomics and matching
+reserved uniform lane use; entity feedback remains active when needed.
+Would another engineer notice before/after? N visually, by design. Worth retaining
+because expensive diagnostics are now explicit and the profiler no longer hides
+raw rejected samples from investigation. General performance gain remains open.
+
+Artifacts
+Raw captures/logs (large, kept locally): build/device-gpu-survey-20261015/
+  baseline-<map>/readback/frame120.gputrace (NV15 is baseline-retry-nv15)
+  baseline-<map>/run.log, manifest.json, screen.png, replay-*.json
+  rt-encoder.json and rt-texture.json contain corrected dynamic encoder selection.
+  allqueues-q3dm17/readback/frame120.gputrace and encoders.json
+  counter-{0,1}-<map>/ and short-counter-{0,1}-<map>/
+  iphone-build.log, catalyst-build.log, install.log
+  capture.py, paired.py, short_pairs.py, recover_profiles.py, system_trace.py
+Visual runtime logs/windows:
+  build/saved-map-materials-20261014/frames/{high_authored,dm1_authored,
+  q3tourney3_baseline}_rt_perf_sun/
+Small durable results/capture environments are committed beside this report.
+Reference copies of the local harnesses are included as *.py.reference; copy
+them into the build artifact directory to reuse their relative paths.
+GPU traces are not committed due to size. Capture-index.json records settings,
+source hashes, successful readiness/copy/status and measurement boundaries.
+
+Exceptions
+First NV15 attempt never reached the saved view before a 150-second timeout.
+Startup logged a PSO archive serialization error and very long GPU intervals;
+harness terminated it, not a verified crash. Retry disabled PSO archive and used
+360-second readiness timeout, then captured successfully. This does not prove
+archive caching caused the stall. Failed attempt preserved as baseline-nv15.
+Device transport reported a network tunnel despite the physical USB connection.
+
+Reproduction commands (DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer)
+xcodebuild -project Quake3-iOS.xcodeproj -scheme Quake3-iOS -configuration Release
+ -destination 'id=00008160-000155241A80000A'
+ -derivedDataPath /Users/targus/Library/Developer/Xcode/DerivedData/Quake3GraphicsDiagnostics-20261013
+ Q3_STAGE_SKIP_PBR_ASSETS=1 build
+xcodebuild -project Quake3-iOS.xcodeproj -scheme Quake3-iOS -configuration Release
+ -destination 'platform=macOS,variant=Mac Catalyst,arch=arm64'
+ -derivedDataPath build/local-catalyst/DerivedData Q3_STAGE_SKIP_PBR_ASSETS=0
+ ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build
+python3 build/device-gpu-survey-20261015/capture.py <map>
+  Set unique Q3_GPU_PHASE per run; update device Documents UUID after install.
+Q3_GPU_CAPTURE=0 Q3_RT_SUN_COUNTERS=0 Q3_PERF_RAW_TIMESTAMPS=1
+ Q3_GPU_DURATION=12 Q3_GPU_PHASE=<unique> python3 <capture.py> q3dm17
+gpudebug -d 0 -t <trace> --timeout 300 -c status
+gpudebug -s <session> -c 'profile run --gpu-state default --embed'
+gpudebug -s <session> -c 'profile load'
+  Wait for profile readiness, then query /performance/encoders and shaders.
+  Select Q3.RT.trace by label; ce0 can instead be the bulge-refit pass.
+
+RAG / sources
+brains_list and semantic search attempted at session start; initial transport
+failure, later queries succeeded. Prior-verdict searches for RT sun diagnostic
+atomics returned Stage 19 (30037fa1): RT-dominant history and timing conventions,
+but no prior atomic-counter optimization verdict. NV15/PSO archive retry queries
+were not directly relevant after reformulation; source/current logs used.
+Exact repeated query: "rtShadowCounters sun diagnostic atomic_fetch_add per
+pixel GPU contention rtKernel profiling shadow counters" in
+projects/quake3-metal-port/work/verdicts, top 3; source log.md.
+Apple tool references: https://developer.apple.com/metal/tools/
+https://developer.apple.com/documentation/xcode/replaying-a-gpu-trace-file
+Native gpudebug/gpucapture man pages and local tool profile_info provided replay
+provenance; this report relies on actual artifact metadata for hardware claims.
+
+Next bounded optimization
+First resolve complete on-device Metal4 timing and control sustained operating
+state. Then compare RT threadgroup size / occupancy and shader live ranges to
+reduce spilling, with identical lighting and texture inputs. Treat q3dm7/dm2/t1
+texture-cache pressure separately; do not lower texture quality by default.
+
+Final system-trace attempt and device state
+Instruments lists the physical device, but attach-by-name and attach-by-PID
+failed process lookup. All-process Metal System Trace began, then immediately
+reported "Device got disconnected, ending recording" after 1.570 seconds
+(confirmed in exported TOC). Its exit code 0 is not
+accepted as a successful measurement. Trace and TOC retained under the build
+artifact directory; no complete native denoiser profile is claimed.
+Final app relaunched at the saved q3tourney3 viewpoint, normal sensitivity and
+joystick controls restored, perf HUD/frame diagnostics off, capture overrides
+removed. The installed binary contains the validated diagnostic gate.

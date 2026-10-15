@@ -1,0 +1,1908 @@
+[
+  {
+    "map": "q3dm17",
+    "capture_completed": true,
+    "copy_exit": 0,
+    "samples": 17,
+    "phone_hud_medians_ms": {
+      "trace": 12.8,
+      "raster": 6.6,
+      "denoise": 0.0,
+      "total": 21.6
+    },
+    "phone_hud_fps_median": 40.0,
+    "mac_replay_encoders": [
+      {
+        "name": "\"Q3.RT.trace\"",
+        "cost_pct": 62.850038642715226
+      },
+      {
+        "name": "\"Q3.render\"",
+        "cost_pct": 28.628656315748522
+      },
+      {
+        "name": "ce1",
+        "cost_pct": 3.11372979192962
+      },
+      {
+        "name": "re3",
+        "cost_pct": 2.7748879432246762
+      }
+    ],
+    "mac_rt_shader": {
+      "ALU": "8403",
+      "Branch": "613",
+      "Cost": "53.22%",
+      "Device atomics": "18",
+      "Device loads": "393",
+      "Device stores": "0",
+      "FP16": "0",
+      "FP32": "3623",
+      "Instructions": "12386",
+      "INT16": "649",
+      "INT32": "1211",
+      "Invocations": "1",
+      "SIMD groups": "14192",
+      "Spilled bytes": "400",
+      "Stage": "compute",
+      "Temp registers": "126",
+      "Texture reads": "183",
+      "Texture writes": "9",
+      "Threadgroup atomics": "0",
+      "Threadgroup loads": "0",
+      "Threadgroup memory (bytes)": "0",
+      "Threadgroup stores": "0",
+      "Uniform registers": "248",
+      "Wait": "0"
+    },
+    "mac_rt_encoder": {
+      "Commands": "13",
+      "Compute": "53.22%",
+      "Compute Shader Launch Limiter": "81.66%",
+      "Control Flow Limiter": "29.47%",
+      "Cost": "62.85%",
+      "Duration": "3.7866 ms",
+      "Encoder type": "Compute",
+      "F32 Limiter": "25.37%",
+      "Instruction Throughput Limiter": "39.29%",
+      "Instructions": "5132411990",
+      "Integer and Conditional Limiter": "40.52%",
+      "Kernel Occupancy": "26.28%",
+      "Occupancy Manager Target": "29.89%",
+      "Ray Occupancy": "7.18%"
+    },
+    "mac_texture_counters": {
+      "children": [
+        {
+          "actions": "info",
+          "name": "texture_read_cache_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "14.85%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "2.25%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "5.89%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "5.89%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_cache_miss_rate",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.28%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_miss_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "1.15%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_l1_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "1.88 GiB"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_device_memory_compressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_and_depth_device_memory_uncompressed_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "640 bytes"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_accesses",
+          "values": [
+            {
+              "type": "string",
+              "value": "56,255,870"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_sample_calls",
+          "values": [
+            {
+              "type": "string",
+              "value": "56,255,870"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_gather_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_linear_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_nearest_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "block_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "51.26%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossless_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "47.59%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossy_compressed_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "uncompressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "1.15%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "explicit_gradient_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "fast_point_sampling_speedup",
+          "values": [
+            {
+              "type": "string",
+              "value": "1"
+            }
+          ]
+        }
+      ],
+      "totalCount": 42
+    }
+  },
+  {
+    "map": "q3dm4",
+    "capture_completed": true,
+    "copy_exit": 0,
+    "samples": 13,
+    "phone_hud_medians_ms": {
+      "trace": 17.1,
+      "raster": 8.6,
+      "denoise": 0.0,
+      "total": 27.5
+    },
+    "phone_hud_fps_median": 27.0,
+    "mac_replay_encoders": [
+      {
+        "name": "\"Q3.RT.trace\"",
+        "cost_pct": 74.14833330345067
+      },
+      {
+        "name": "\"Q3.render\"",
+        "cost_pct": 19.352913921652373
+      },
+      {
+        "name": "ce2",
+        "cost_pct": 2.3520440300740697
+      },
+      {
+        "name": "re3",
+        "cost_pct": 1.1060865460105933
+      }
+    ],
+    "mac_rt_shader": {
+      "ALU": "8403",
+      "Branch": "613",
+      "Cost": "62.64%",
+      "Device atomics": "18",
+      "Device loads": "393",
+      "Device stores": "0",
+      "FP16": "0",
+      "FP32": "3623",
+      "Instructions": "12386",
+      "INT16": "649",
+      "INT32": "1211",
+      "Invocations": "1",
+      "SIMD groups": "14192",
+      "Spilled bytes": "400",
+      "Stage": "compute",
+      "Temp registers": "126",
+      "Texture reads": "183",
+      "Texture writes": "9",
+      "Threadgroup atomics": "0",
+      "Threadgroup loads": "0",
+      "Threadgroup memory (bytes)": "0",
+      "Threadgroup stores": "0",
+      "Uniform registers": "248",
+      "Wait": "0"
+    },
+    "mac_rt_encoder": {
+      "Commands": "14",
+      "Compute": "62.64%",
+      "Compute Shader Launch Limiter": "82.60%",
+      "Control Flow Limiter": "29.42%",
+      "Cost": "74.15%",
+      "Duration": "4.7128 ms",
+      "Encoder type": "Compute",
+      "F32 Limiter": "23.52%",
+      "Instruction Throughput Limiter": "37.66%",
+      "Instructions": "5145459172",
+      "Integer and Conditional Limiter": "37.89%",
+      "Kernel Occupancy": "30.10%",
+      "Occupancy Manager Target": "34.82%",
+      "Ray Occupancy": "5.91%"
+    },
+    "mac_texture_counters": {
+      "children": [
+        {
+          "actions": "info",
+          "name": "texture_read_cache_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "22.98%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "3.40%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "6.89%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "6.88%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_cache_miss_rate",
+          "values": [
+            {
+              "type": "string",
+              "value": "7.63%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_miss_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "3.77%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_l1_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.92 GiB"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_device_memory_compressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_and_depth_device_memory_uncompressed_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "130.69 KiB"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_accesses",
+          "values": [
+            {
+              "type": "string",
+              "value": "104,446,200"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_sample_calls",
+          "values": [
+            {
+              "type": "string",
+              "value": "104,446,200"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_gather_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_linear_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_nearest_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "block_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "84.54%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossless_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "15.40%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossy_compressed_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "uncompressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "0.07%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "explicit_gradient_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "fast_point_sampling_speedup",
+          "values": [
+            {
+              "type": "string",
+              "value": "1"
+            }
+          ]
+        }
+      ],
+      "totalCount": 42
+    }
+  },
+  {
+    "map": "q3dm7",
+    "capture_completed": true,
+    "copy_exit": 0,
+    "samples": 10,
+    "phone_hud_medians_ms": {
+      "trace": 22.15,
+      "raster": 5.15,
+      "denoise": 0.0,
+      "total": 29.700000000000003
+    },
+    "phone_hud_fps_median": 20.0,
+    "mac_replay_encoders": [
+      {
+        "name": "\"Q3.RT.trace\"",
+        "cost_pct": 69.74672715379882
+      },
+      {
+        "name": "\"Q3.render\"",
+        "cost_pct": 23.591747711937813
+      },
+      {
+        "name": "ce1",
+        "cost_pct": 2.1330483851226254
+      },
+      {
+        "name": "re3",
+        "cost_pct": 1.528997795440023
+      }
+    ],
+    "mac_rt_shader": {
+      "ALU": "8403",
+      "Branch": "613",
+      "Cost": "60.79%",
+      "Device atomics": "18",
+      "Device loads": "393",
+      "Device stores": "0",
+      "FP16": "0",
+      "FP32": "3623",
+      "Instructions": "12386",
+      "INT16": "649",
+      "INT32": "1211",
+      "Invocations": "1",
+      "SIMD groups": "14192",
+      "Spilled bytes": "400",
+      "Stage": "compute",
+      "Temp registers": "126",
+      "Texture reads": "183",
+      "Texture writes": "9",
+      "Threadgroup atomics": "0",
+      "Threadgroup loads": "0",
+      "Threadgroup memory (bytes)": "0",
+      "Threadgroup stores": "0",
+      "Uniform registers": "248",
+      "Wait": "0"
+    },
+    "mac_rt_encoder": {
+      "Commands": "13",
+      "Compute": "60.79%",
+      "Compute Shader Launch Limiter": "83.65%",
+      "Cost": "69.75%",
+      "Duration": "6.1042 ms",
+      "Encoder type": "Compute",
+      "Instruction Throughput Limiter": "34.81%",
+      "Instructions": "5275432279",
+      "Integer and Conditional Limiter": "34.99%",
+      "Kernel Occupancy": "33.66%",
+      "Last Level Cache Limiter": "29.39%",
+      "Occupancy Manager Target": "38.45%",
+      "Ray Occupancy": "4.76%",
+      "Texture Read Cache Limiter": "31.00%"
+    },
+    "mac_texture_counters": {
+      "children": [
+        {
+          "actions": "info",
+          "name": "texture_read_cache_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "31.00%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.92%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "7.53%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "7.52%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_cache_miss_rate",
+          "values": [
+            {
+              "type": "string",
+              "value": "17.67%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_miss_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "12.86%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_l1_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "7.29 GiB"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_device_memory_compressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_and_depth_device_memory_uncompressed_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "960 bytes"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_accesses",
+          "values": [
+            {
+              "type": "string",
+              "value": "118,942,000"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_sample_calls",
+          "values": [
+            {
+              "type": "string",
+              "value": "118,942,000"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_gather_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_linear_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_nearest_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "block_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "31.18%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossless_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "68.81%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossy_compressed_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "uncompressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "0.02%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "explicit_gradient_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "fast_point_sampling_speedup",
+          "values": [
+            {
+              "type": "string",
+              "value": "1"
+            }
+          ]
+        }
+      ],
+      "totalCount": 42
+    }
+  },
+  {
+    "map": "q3dm6",
+    "capture_completed": true,
+    "copy_exit": 0,
+    "samples": 10,
+    "phone_hud_medians_ms": {
+      "trace": 22.8,
+      "raster": 0.0,
+      "denoise": 16.15,
+      "total": 45.0
+    },
+    "phone_hud_fps_median": 25.5,
+    "mac_replay_encoders": [
+      {
+        "name": "\"Q3.RT.trace\"",
+        "cost_pct": 71.46065580531629
+      },
+      {
+        "name": "\"Q3.render\"",
+        "cost_pct": 21.222787072686703
+      },
+      {
+        "name": "ce1",
+        "cost_pct": 2.6527949750866746
+      },
+      {
+        "name": "re3",
+        "cost_pct": 1.838307457785599
+      }
+    ],
+    "mac_rt_shader": {
+      "ALU": "8403",
+      "Branch": "613",
+      "Cost": "61.49%",
+      "Device atomics": "18",
+      "Device loads": "393",
+      "Device stores": "0",
+      "FP16": "0",
+      "FP32": "3623",
+      "Instructions": "12386",
+      "INT16": "649",
+      "INT32": "1211",
+      "Invocations": "1",
+      "SIMD groups": "14192",
+      "Spilled bytes": "400",
+      "Stage": "compute",
+      "Temp registers": "126",
+      "Texture reads": "183",
+      "Texture writes": "9",
+      "Threadgroup atomics": "0",
+      "Threadgroup loads": "0",
+      "Threadgroup memory (bytes)": "0",
+      "Threadgroup stores": "0",
+      "Uniform registers": "248",
+      "Wait": "0"
+    },
+    "mac_rt_encoder": {
+      "Commands": "13",
+      "Compute": "61.49%",
+      "Compute Shader Launch Limiter": "81.83%",
+      "Control Flow Limiter": "27.98%",
+      "Cost": "71.46%",
+      "Duration": "4.9371 ms",
+      "Encoder type": "Compute",
+      "F32 Limiter": "23.87%",
+      "Instruction Throughput Limiter": "37.59%",
+      "Instructions": "5005278154",
+      "Integer and Conditional Limiter": "35.99%",
+      "Kernel Occupancy": "29.84%",
+      "Occupancy Manager Target": "33.46%",
+      "Ray Occupancy": "7.23%"
+    },
+    "mac_texture_counters": {
+      "children": [
+        {
+          "actions": "info",
+          "name": "texture_read_cache_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "17.97%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "3.10%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.16%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.16%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_cache_miss_rate",
+          "values": [
+            {
+              "type": "string",
+              "value": "10.41%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_miss_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.44%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_l1_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "3.81 GiB"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_device_memory_compressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_and_depth_device_memory_uncompressed_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "124.19 KiB"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_accesses",
+          "values": [
+            {
+              "type": "string",
+              "value": "53,294,340"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_sample_calls",
+          "values": [
+            {
+              "type": "string",
+              "value": "53,294,340"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_gather_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_linear_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_nearest_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "block_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "18.12%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossless_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "81.63%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossy_compressed_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "uncompressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "0.25%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "explicit_gradient_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "fast_point_sampling_speedup",
+          "values": [
+            {
+              "type": "string",
+              "value": "1"
+            }
+          ]
+        }
+      ],
+      "totalCount": 42
+    }
+  },
+  {
+    "map": "q3dm2",
+    "capture_completed": true,
+    "copy_exit": 0,
+    "samples": 9,
+    "phone_hud_medians_ms": {
+      "trace": 15.6,
+      "raster": 8.8,
+      "denoise": 0.0,
+      "total": 35.2
+    },
+    "phone_hud_fps_median": 28.0,
+    "mac_replay_encoders": [
+      {
+        "name": "\"Q3.RT.trace\"",
+        "cost_pct": 55.62566551821974
+      },
+      {
+        "name": "\"Q3.render\"",
+        "cost_pct": 35.57413274970835
+      },
+      {
+        "name": "ce1",
+        "cost_pct": 2.655994364823814
+      },
+      {
+        "name": "re3",
+        "cost_pct": 2.2166542139229066
+      }
+    ],
+    "mac_rt_shader": {
+      "ALU": "8403",
+      "Branch": "613",
+      "Cost": "47.95%",
+      "Device atomics": "18",
+      "Device loads": "393",
+      "Device stores": "0",
+      "FP16": "0",
+      "FP32": "3623",
+      "Instructions": "12386",
+      "INT16": "649",
+      "INT32": "1211",
+      "Invocations": "1",
+      "SIMD groups": "14192",
+      "Spilled bytes": "400",
+      "Stage": "compute",
+      "Temp registers": "126",
+      "Texture reads": "183",
+      "Texture writes": "9",
+      "Threadgroup atomics": "0",
+      "Threadgroup loads": "0",
+      "Threadgroup memory (bytes)": "0",
+      "Threadgroup stores": "0",
+      "Uniform registers": "248",
+      "Wait": "0"
+    },
+    "mac_rt_encoder": {
+      "Commands": "13",
+      "Compute": "47.95%",
+      "Compute Shader Launch Limiter": "81.85%",
+      "Control Flow Limiter": "24.07%",
+      "Cost": "55.63%",
+      "Duration": "4.6965 ms",
+      "Encoder type": "Compute",
+      "Instruction Throughput Limiter": "32.99%",
+      "Instructions": "4385285091",
+      "Integer and Conditional Limiter": "34.27%",
+      "Kernel Occupancy": "30.92%",
+      "Occupancy Manager Target": "35.26%",
+      "Ray Occupancy": "6.00%",
+      "Texture Read Cache Limiter": "27.55%"
+    },
+    "mac_texture_counters": {
+      "children": [
+        {
+          "actions": "info",
+          "name": "texture_read_cache_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "27.55%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.81%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "7.33%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "7.33%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_cache_miss_rate",
+          "values": [
+            {
+              "type": "string",
+              "value": "12.53%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_miss_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "8.31%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_l1_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.84 GiB"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_device_memory_compressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_and_depth_device_memory_uncompressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_accesses",
+          "values": [
+            {
+              "type": "string",
+              "value": "79,571,330"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_sample_calls",
+          "values": [
+            {
+              "type": "string",
+              "value": "79,571,330"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_gather_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_linear_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_nearest_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "block_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "39.46%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossless_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "60.33%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossy_compressed_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "uncompressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "0.21%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "explicit_gradient_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "fast_point_sampling_speedup",
+          "values": [
+            {
+              "type": "string",
+              "value": "1"
+            }
+          ]
+        }
+      ],
+      "totalCount": 42
+    }
+  },
+  {
+    "map": "nv15",
+    "capture_completed": true,
+    "copy_exit": 0,
+    "samples": 10,
+    "phone_hud_medians_ms": {
+      "trace": 23.2,
+      "raster": 4.4,
+      "denoise": 0.0,
+      "total": 33.4
+    },
+    "phone_hud_fps_median": 29.5,
+    "mac_replay_encoders": [
+      {
+        "name": "\"Q3.RT.trace\"",
+        "cost_pct": 67.62777224578946
+      },
+      {
+        "name": "\"Q3.render\"",
+        "cost_pct": 24.31479899896936
+      },
+      {
+        "name": "ce1",
+        "cost_pct": 2.561174396745872
+      },
+      {
+        "name": "re2",
+        "cost_pct": 2.255244254961768
+      }
+    ],
+    "mac_rt_shader": {
+      "ALU": "8403",
+      "Branch": "613",
+      "Cost": "59.27%",
+      "Device atomics": "18",
+      "Device loads": "393",
+      "Device stores": "0",
+      "FP16": "0",
+      "FP32": "3623",
+      "Instructions": "12386",
+      "INT16": "649",
+      "INT32": "1211",
+      "Invocations": "1",
+      "SIMD groups": "14192",
+      "Spilled bytes": "400",
+      "Stage": "compute",
+      "Temp registers": "126",
+      "Texture reads": "183",
+      "Texture writes": "9",
+      "Threadgroup atomics": "0",
+      "Threadgroup loads": "0",
+      "Threadgroup memory (bytes)": "0",
+      "Threadgroup stores": "0",
+      "Uniform registers": "248",
+      "Wait": "0"
+    },
+    "mac_rt_encoder": {
+      "Commands": "12",
+      "Compute": "59.27%",
+      "Compute Shader Launch Limiter": "79.95%",
+      "Control Flow Limiter": "30.72%",
+      "Cost": "67.63%",
+      "Duration": "4.8348 ms",
+      "Encoder type": "Compute",
+      "Instruction Throughput Limiter": "38.13%",
+      "Instructions": "5763751504",
+      "Integer and Conditional Limiter": "35.95%",
+      "Kernel Occupancy": "27.57%",
+      "Last Level Cache Limiter": "33.96%",
+      "Occupancy Manager Target": "31.92%",
+      "Ray Occupancy": "4.78%"
+    },
+    "mac_texture_counters": {
+      "children": [
+        {
+          "actions": "info",
+          "name": "texture_read_cache_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "15.89%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "2.62%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.55%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.55%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_cache_miss_rate",
+          "values": [
+            {
+              "type": "string",
+              "value": "5.70%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_miss_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "1.87%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_l1_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "3.11 GiB"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_device_memory_compressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_and_depth_device_memory_uncompressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_accesses",
+          "values": [
+            {
+              "type": "string",
+              "value": "58,215,810"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_sample_calls",
+          "values": [
+            {
+              "type": "string",
+              "value": "58,215,810"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_gather_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_linear_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_nearest_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "block_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "66.02%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossless_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "33.87%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossy_compressed_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "uncompressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "0.11%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "explicit_gradient_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "fast_point_sampling_speedup",
+          "values": [
+            {
+              "type": "string",
+              "value": "1"
+            }
+          ]
+        }
+      ],
+      "totalCount": 42
+    }
+  },
+  {
+    "map": "q3tourney1",
+    "capture_completed": true,
+    "copy_exit": 0,
+    "samples": 8,
+    "phone_hud_medians_ms": {
+      "trace": 27.15,
+      "raster": 4.05,
+      "denoise": 0.0,
+      "total": 40.4
+    },
+    "phone_hud_fps_median": 27.0,
+    "mac_replay_encoders": [
+      {
+        "name": "\"Q3.RT.trace\"",
+        "cost_pct": 68.70856128742737
+      },
+      {
+        "name": "\"Q3.render\"",
+        "cost_pct": 25.67002534593575
+      },
+      {
+        "name": "ce1",
+        "cost_pct": 2.4891914948685008
+      },
+      {
+        "name": "re2",
+        "cost_pct": 1.7614186965294816
+      }
+    ],
+    "mac_rt_shader": {
+      "ALU": "8403",
+      "Branch": "613",
+      "Cost": "60.39%",
+      "Device atomics": "18",
+      "Device loads": "393",
+      "Device stores": "0",
+      "FP16": "0",
+      "FP32": "3623",
+      "Instructions": "12386",
+      "INT16": "649",
+      "INT32": "1211",
+      "Invocations": "1",
+      "SIMD groups": "14192",
+      "Spilled bytes": "400",
+      "Stage": "compute",
+      "Temp registers": "126",
+      "Texture reads": "183",
+      "Texture writes": "9",
+      "Threadgroup atomics": "0",
+      "Threadgroup loads": "0",
+      "Threadgroup memory (bytes)": "0",
+      "Threadgroup stores": "0",
+      "Uniform registers": "248",
+      "Wait": "0"
+    },
+    "mac_rt_encoder": {
+      "Commands": "11",
+      "Compute": "60.39%",
+      "Compute Shader Launch Limiter": "83.90%",
+      "Control Flow Limiter": "25.40%",
+      "Cost": "68.71%",
+      "Duration": "5.3369 ms",
+      "Encoder type": "Compute",
+      "Instruction Throughput Limiter": "33.95%",
+      "Instructions": "5401309264",
+      "Integer and Conditional Limiter": "34.66%",
+      "Kernel Occupancy": "34.75%",
+      "Occupancy Manager Target": "38.94%",
+      "Ray Occupancy": "4.88%",
+      "Texture Read Cache Limiter": "24.10%"
+    },
+    "mac_texture_counters": {
+      "children": [
+        {
+          "actions": "info",
+          "name": "texture_read_cache_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "24.10%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "3.52%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "5.48%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "5.47%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_cache_miss_rate",
+          "values": [
+            {
+              "type": "string",
+              "value": "14.44%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_miss_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "7.14%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_l1_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "4.49 GiB"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_device_memory_compressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_and_depth_device_memory_uncompressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_accesses",
+          "values": [
+            {
+              "type": "string",
+              "value": "75,035,010"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_sample_calls",
+          "values": [
+            {
+              "type": "string",
+              "value": "75,035,010"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_gather_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_linear_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_nearest_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "block_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "28.98%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossless_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "70.94%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossy_compressed_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "uncompressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "0.08%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "explicit_gradient_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "fast_point_sampling_speedup",
+          "values": [
+            {
+              "type": "string",
+              "value": "1"
+            }
+          ]
+        }
+      ],
+      "totalCount": 42
+    }
+  },
+  {
+    "map": "q3tourney3",
+    "capture_completed": true,
+    "copy_exit": 0,
+    "samples": 9,
+    "phone_hud_medians_ms": {
+      "trace": 23.9,
+      "raster": 0.0,
+      "denoise": 12.7,
+      "total": 41.8
+    },
+    "phone_hud_fps_median": 27.0,
+    "mac_replay_encoders": [
+      {
+        "name": "\"Q3.RT.trace\"",
+        "cost_pct": 69.3688339200332
+      },
+      {
+        "name": "\"Q3.render\"",
+        "cost_pct": 13.49926321008906
+      },
+      {
+        "name": "ce1",
+        "cost_pct": 4.898596051829209
+      },
+      {
+        "name": "ce2",
+        "cost_pct": 3.5331963631055276
+      }
+    ],
+    "mac_rt_shader": {
+      "ALU": "8403",
+      "Branch": "613",
+      "Cost": "57.34%",
+      "Device atomics": "18",
+      "Device loads": "393",
+      "Device stores": "0",
+      "FP16": "0",
+      "FP32": "3623",
+      "Instructions": "12386",
+      "INT16": "649",
+      "INT32": "1211",
+      "Invocations": "1",
+      "SIMD groups": "14192",
+      "Spilled bytes": "400",
+      "Stage": "compute",
+      "Temp registers": "126",
+      "Texture reads": "183",
+      "Texture writes": "9",
+      "Threadgroup atomics": "0",
+      "Threadgroup loads": "0",
+      "Threadgroup memory (bytes)": "0",
+      "Threadgroup stores": "0",
+      "Uniform registers": "248",
+      "Wait": "0"
+    },
+    "mac_rt_encoder": {
+      "Commands": "13",
+      "Compute": "57.34%",
+      "Compute Shader Launch Limiter": "81.23%",
+      "Control Flow Limiter": "24.61%",
+      "Cost": "69.37%",
+      "Duration": "4.2269 ms",
+      "Encoder type": "Compute",
+      "F32 Limiter": "22.72%",
+      "Instruction Throughput Limiter": "36.02%",
+      "Instructions": "707051110",
+      "Integer and Conditional Limiter": "38.15%",
+      "Kernel Occupancy": "32.92%",
+      "Occupancy Manager Target": "37.20%",
+      "Ray Occupancy": "6.89%"
+    },
+    "mac_texture_counters": {
+      "children": [
+        {
+          "actions": "info",
+          "name": "texture_read_cache_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "9.36%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "3.58%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "6.79%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_filtering_utilization",
+          "values": [
+            {
+              "type": "string",
+              "value": "6.78%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_cache_miss_rate",
+          "values": [
+            {
+              "type": "string",
+              "value": "6.35%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_read_cache_miss_limiter",
+          "values": [
+            {
+              "type": "string",
+              "value": "3.04%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_l1_bytes_read",
+          "values": [
+            {
+              "type": "string",
+              "value": "524.85 MiB"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_device_memory_compressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_and_depth_device_memory_uncompressed_bytes_read"
+        },
+        {
+          "actions": "info",
+          "name": "texture_accesses",
+          "values": [
+            {
+              "type": "string",
+              "value": "84,993,920"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_sample_calls",
+          "values": [
+            {
+              "type": "string",
+              "value": "84,993,920"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "texture_gather_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_linear_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "mipmap_nearest_sampler_calls"
+        },
+        {
+          "actions": "info",
+          "name": "block_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "66.69%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossless_compressed_texture_samples",
+          "values": [
+            {
+              "type": "string",
+              "value": "33.31%"
+            }
+          ]
+        },
+        {
+          "actions": "info",
+          "name": "lossy_compressed_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "uncompressed_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "explicit_gradient_texture_samples"
+        },
+        {
+          "actions": "info",
+          "name": "fast_point_sampling_speedup",
+          "values": [
+            {
+              "type": "string",
+              "value": "1"
+            }
+          ]
+        }
+      ],
+      "totalCount": 42
+    }
+  }
+]

@@ -1,0 +1,15 @@
+from pathlib import Path
+import os,json,subprocess,time,signal,re
+B=Path(__file__).resolve().parent;env=dict(os.environ,DEVELOPER_DIR='/Applications/Xcode.app/Contents/Developer');device='00008160-000155241A80000A'
+s=json.loads((B/'short-counter-0-q3dm17/manifest.json').read_text())['environment'];s['Q3_LAUNCH_COMMAND']=s['Q3_LAUNCH_COMMAND'].replace('r_metal_frame_diag 2','r_metal_frame_diag 0').replace('r_rt_perf_hud 1','r_rt_perf_hud 0');s.pop('Q3_PERF_RAW_TIMESTAMPS',None)
+with (B/'system-trace-app.log').open('w') as f:
+ p=subprocess.Popen(['xcrun','devicectl','device','process','launch','--device',device,'--console','--terminate-existing','--environment-variables',json.dumps(s),'com.quake3ios.rt'],env=env,stdout=f,stderr=subprocess.STDOUT)
+ try:
+  time.sleep(12)
+  pid=re.search(r'Q3_RT\[(\d+):',(B/'system-trace-app.log').read_text()).group(1)
+  with (B/'system-trace.log').open('w') as g:r=subprocess.run(['xcrun','xctrace','record','--template','Metal System Trace','--device',device,'--all-processes','--time-limit','20s','--output',str(B/'q3dm17-device-metal.trace'),'--no-prompt'],env=env,stdout=g,stderr=subprocess.STDOUT,timeout=120)
+  print('XCTRACE EXIT',r.returncode,flush=True)
+ finally:
+  p.send_signal(signal.SIGINT)
+  try:p.wait(timeout=10)
+  except subprocess.TimeoutExpired:p.kill();p.wait()

@@ -1,0 +1,7 @@
+import os,subprocess,sys
+from pathlib import Path
+B=Path(__file__).resolve().parent
+for name,order in [('q3dm17',[1,0]),('q3dm7',[0,1]),('q3dm6',[1,0])]:
+ for enabled in order:
+  env=dict(os.environ,Q3_GPU_PHASE='counter-'+str(enabled),Q3_GPU_CAPTURE='0',Q3_GPU_DURATION='40',Q3_DISABLE_PSO_ARCHIVE='1',Q3_RT_SUN_COUNTERS=str(enabled),Q3_PERF_RAW_TIMESTAMPS='1')
+  subprocess.run([sys.executable,str(B/'capture.py'),name],env=env,check=True)
