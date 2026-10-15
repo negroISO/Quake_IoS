@@ -1,0 +1,10 @@
+from pathlib import Path
+import os,sys,json,copy
+R=Path.cwd();B=R/'build/tourney5-gpu-20261015'
+os.environ.update(Q3_CATALYST_APP=str(R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app'),Q3_TEST_SOURCE_ID='t5-arch-quality',Q3_WINDOW_HELPER='/Users/targus/Movies/Quake3-Overnight-20261013/catalyst-motion-20261014/windows_all')
+sys.path.insert(0,str(R/'build/saved-map-materials-20261014'))
+from capture_catalyst import run
+for seg in [4,16]:
+ v=copy.deepcopy(json.loads((B/'views.json').read_text())[0]);v.update(name='t5_arch',pos=[2144,2120,150,90],extra='')
+ v['prefix']+=';set r_metal_patch_subdivisions '+str(seg)
+ run(v,'rt',suffix='_segments'+str(seg))

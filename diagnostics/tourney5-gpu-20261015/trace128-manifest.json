@@ -1,0 +1,48 @@
+{
+  "start": 1792079923.412315,
+  "view": {
+    "name": "high_authored",
+    "map": "q3tourney5",
+    "pos": [
+      2042.4167,
+      2220.2683,
+      124.125,
+      170.812
+    ],
+    "extra": "cl_pitchspeed 10.557;+lookup;wait 10;-lookup",
+    "prefix": "set r_pbr_displacement_factor 1;set r_rt_trace_scale 1;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1",
+    "environment": {
+      "Q3_DIAG_SHADER_TIME": "0.35",
+      "Q3_DIAG_GPU_ERRORS": "1",
+      "Q3_MATCH_PROFILE": "metal_1280_25"
+    }
+  },
+  "environment": {
+    "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;sensitivity 0;in_joystick 0;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;set bot_minplayers 0;fixedtime 50;timescale 1;devmap q3tourney5;wait 20;noclip;wait 2;setviewpos 2042.4167 2220.2683 124.125 170.812;cl_pitchspeed 10.557;+lookup;wait 10;-lookup;viewpos;echo T5_GPU_READY",
+    "Q3_RT_MIX": "1",
+    "Q3_UPSCALE_QUALITY": "native",
+    "Q3_FRAME_INTERPOLATION": "off",
+    "Q3_DISABLE_PSO_ARCHIVE": "1",
+    "Q3_RT_TRACE_TILE": "default",
+    "Q3_METAL4_TIMING": "1",
+    "Q3_PERF_RAW_TIMESTAMPS": "1",
+    "Q3_DIAG_SHADER_TIME": "0.35",
+    "MTL_DEBUG_LAYER": "0",
+    "MTL_SHADER_VALIDATION": "0",
+    "MTL_CAPTURE_ENABLED": "1",
+    "Q3_TELEMETRY_HOST": "127.0.0.1",
+    "Q3_CAPTURE_FRAME_DIR": "/var/mobile/Containers/Data/Application/3D54BA04-6CDB-4672-874E-CBC45D238E59/Documents/diag/t5gpu/trace128",
+    "Q3_CAPTURE_FRAMES": "1",
+    "Q3_CAPTURE_START_FRAME": "119",
+    "Q3_CAPTURE_STRIDE": "1",
+    "Q3_GPU_TRACE_ALL_QUEUES": "1",
+    "Q3_GPU_TRACE_FRAME": "120",
+    "Q3_GPU_TRACE_PATH": "/var/mobile/Containers/Data/Application/3D54BA04-6CDB-4672-874E-CBC45D238E59/Documents/diag/t5gpu/trace128/frame120.gputrace"
+  },
+  "source_sha256": "b87474b08c9cd7d858ed8dc9a3750fc7e4d6288e9a0883aa4f0b51a2e365c9f7",
+  "ready": false,
+  "exit": 1,
+  "samples": [],
+  "end": 1792080073.610618,
+  "artifact_directory": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-gpu-20261015/trace128"
+}

@@ -1,0 +1,65 @@
+{
+  "start": 1792080557.652692,
+  "view": {
+    "name": "t5_fog",
+    "map": "q3tourney5",
+    "pos": [
+      2272,
+      1404,
+      20,
+      180
+    ],
+    "extra": "",
+    "prefix": "set r_pbr_displacement_factor 1;set r_rt_trace_scale 1;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1",
+    "environment": {
+      "Q3_DIAG_SHADER_TIME": "0.35",
+      "Q3_DIAG_GPU_ERRORS": "1",
+      "Q3_MATCH_PROFILE": "metal_1280_25"
+    }
+  },
+  "environment": {
+    "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;sensitivity 0;in_joystick 0;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;set bot_minplayers 0;fixedtime 50;timescale 1;devmap q3tourney5;wait 20;noclip;wait 2;setviewpos 2272 1404 20 180;;viewpos;echo T5_GPU_READY",
+    "Q3_RT_MIX": "1",
+    "Q3_UPSCALE_QUALITY": "native",
+    "Q3_FRAME_INTERPOLATION": "off",
+    "Q3_DISABLE_PSO_ARCHIVE": "1",
+    "Q3_RT_TRACE_TILE": "default",
+    "Q3_METAL4_TIMING": "1",
+    "Q3_PERF_RAW_TIMESTAMPS": "1",
+    "Q3_DIAG_SHADER_TIME": "0.35",
+    "MTL_DEBUG_LAYER": "1",
+    "MTL_SHADER_VALIDATION": "1",
+    "MTL_CAPTURE_ENABLED": "0",
+    "Q3_TELEMETRY_HOST": "127.0.0.1",
+    "Q3_CAPTURE_FRAME_DIR": "/var/mobile/Containers/Data/Application/BAAD735F-B6B3-4BAD-AD56-EA684B008245/Documents/diag/t5gpu/geometry_validate_fog",
+    "Q3_CAPTURE_FRAMES": "1",
+    "Q3_CAPTURE_START_FRAME": "119",
+    "Q3_CAPTURE_STRIDE": "1"
+  },
+  "source_sha256": "e945fc12e53f38be009c975b0f51a7276d8fd528dfd708c084c9d6b6f3294b05",
+  "ready": true,
+  "begin_line": 3439,
+  "end_line": 3466,
+  "exit": 1,
+  "copy_exit": 0,
+  "capture_completed": false,
+  "samples": [
+    "[MTL-FRAME] frame=217 dbg=214 slot=1 inflight=1/2/1 sem=0.00ms drawable=60.32ms q3=0.59ms cpuCommit=90.08ms gpu=72.48ms completeWall=81.34ms world=393 entity=50 rt=1.00 envFace=- spike=cpu+drawable+gpu status=4",
+    "[MTL-FRAME] frame=218 dbg=215 slot=2 inflight=1/2/1 sem=0.00ms drawable=30.94ms q3=0.59ms cpuCommit=45.30ms gpu=70.03ms completeWall=100.95ms world=393 entity=50 rt=1.00 envFace=- spike=drawable+gpu status=4",
+    "[MTL-FRAME] frame=219 dbg=216 slot=0 inflight=1/2/1 sem=0.00ms drawable=60.46ms q3=0.57ms cpuCommit=92.43ms gpu=72.41ms completeWall=77.69ms world=393 entity=50 rt=1.00 envFace=- spike=cpu+drawable+gpu status=4",
+    "[MTL-FRAME] frame=220 dbg=217 slot=1 inflight=1/2/1 sem=0.00ms drawable=30.57ms q3=0.69ms cpuCommit=49.00ms gpu=73.02ms completeWall=98.34ms world=393 entity=50 rt=1.00 envFace=- spike=drawable+gpu status=4",
+    "[MTL-FRAME] frame=221 dbg=218 slot=2 inflight=1/2/1 sem=0.00ms drawable=43.37ms q3=0.65ms cpuCommit=75.00ms gpu=72.34ms completeWall=91.88ms world=393 entity=50 rt=1.00 envFace=- spike=cpu+drawable+gpu status=4",
+    "[MTL-FRAME] frame=222 dbg=219 slot=0 inflight=1/2/1 sem=0.00ms drawable=43.39ms q3=0.67ms cpuCommit=60.55ms gpu=73.00ms completeWall=100.94ms world=393 entity=50 rt=1.00 envFace=- spike=cpu+drawable+gpu status=4",
+    "[MTL-FRAME] frame=223 dbg=220 slot=1 inflight=1/2/1 sem=0.00ms drawable=45.15ms q3=0.51ms cpuCommit=76.08ms gpu=72.60ms completeWall=94.10ms world=393 entity=50 rt=1.00 envFace=- spike=cpu+drawable+gpu status=4",
+    "[MTL-FRAME] frame=224 dbg=221 slot=2 inflight=1/2/1 sem=0.00ms drawable=43.48ms q3=0.66ms cpuCommit=61.77ms gpu=71.54ms completeWall=99.96ms world=393 entity=50 rt=1.00 envFace=- spike=cpu+drawable+gpu status=4",
+    "[MTL-FRAME] frame=225 dbg=222 slot=0 inflight=1/2/1 sem=0.00ms drawable=55.88ms q3=0.56ms cpuCommit=86.50ms gpu=72.34ms completeWall=81.71ms world=393 entity=50 rt=1.00 envFace=- spike=cpu+drawable+gpu status=4",
+    "[MTL-FRAME] frame=226 dbg=223 slot=1 inflight=1/2/1 sem=0.00ms drawable=30.88ms q3=0.62ms cpuCommit=47.78ms gpu=70.87ms completeWall=100.50ms world=393 entity=50 rt=1.00 envFace=- spike=drawable+gpu status=4",
+    "[MTL-FRAME] frame=227 dbg=224 slot=2 inflight=1/2/1 sem=0.00ms drawable=57.99ms q3=0.61ms cpuCommit=88.62ms gpu=72.36ms completeWall=80.84ms world=393 entity=50 rt=1.00 envFace=- spike=cpu+drawable+gpu status=4",
+    "[MTL-FRAME] frame=228 dbg=225 slot=0 inflight=1/2/1 sem=0.00ms drawable=30.79ms q3=0.67ms cpuCommit=49.11ms gpu=70.11ms completeWall=97.62ms world=393 entity=50 rt=1.00 envFace=- spike=drawable+gpu status=4",
+    "[MTL-FRAME] frame=229 dbg=226 slot=1 inflight=1/2/1 sem=0.00ms drawable=55.90ms q3=0.58ms cpuCommit=88.07ms gpu=72.16ms completeWall=77.62ms world=393 entity=50 rt=1.00 envFace=- spike=cpu+drawable+gpu status=4",
+    "[MTL-FRAME] frame=230 dbg=227 slot=2 inflight=1/2/1 sem=0.00ms drawable=30.36ms q3=0.65ms cpuCommit=48.46ms gpu=73.14ms completeWall=99.00ms world=393 entity=50 rt=1.00 envFace=- spike=drawable+gpu status=4",
+    "[MTL-FRAME] frame=231 dbg=228 slot=0 inflight=1/2/1 sem=0.00ms drawable=43.31ms q3=0.52ms cpuCommit=74.72ms gpu=72.26ms completeWall=92.35ms world=393 entity=50 rt=1.00 envFace=- spike=cpu+drawable+gpu status=4"
+  ],
+  "end": 1792080577.682464,
+  "artifact_directory": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-gpu-20261015/geometry_validate_fog"
+}

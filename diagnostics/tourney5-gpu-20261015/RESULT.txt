@@ -1,0 +1,147 @@
+q3tourney5: high curve quality and native Metal4 timing (2026-10-15)
+
+Start: deed0eed0f55fa7ae730c745383dd3139bcd9ff4
+Final source: 054a96184bdd43543aa3850e52ca09815d20243f
+Branch: perf/tourney5-rt-20261015. Evidence committed separately.
+Accepted heightmap checkpoint b5af257f remains unchanged/published.
+
+Outcome
+The visible Metal/RT BSP evaluator was hardcoded to four segments per 3x3
+Bezier span. r_subdivisions only affected the parallel BSP mark-fragment grid,
+so lowering it alone would not improve the visible arches. Added an archived,
+latched r_metal_patch_subdivisions knob (1..64, default 16), evaluated once per
+map and used consistently for buffer counts, vertex generation and indices.
+Raster and RT consume this same mesh. Startup now applies rendered segments 16,
+r_subdivisions 1, r_lodbias -2. Sixteen is high quality, not the maximum 64.
+The Metal MD3 path loads the requested base model and has no distance-dependent
+LOD selection; r_lodbias is retained for compatibility, not claimed as a new
+visible MD3 improvement. Planar brush geometry cannot be improved by these knobs.
+
+q3tourney5: 74 Bezier spans, 2,368 -> 37,888 patch triangles (16x);
+whole world 8,399 -> 27,935 vertices; 19,725 -> 126,285 indices;
+6,575 -> 42,095 total triangles. Draw count unchanged at 2,614.
+Arch comparison at setviewpos 2144 2120 150 90 demonstrates the actual silhouette
+change: four-segment facets become smooth curves. See arch-comparison.jpg.
+Both images use the same final binary, changing only rendered patch segments.
+Would another engineer notice before/after? YES at this close arch silhouette.
+The heightmap wall and fog views remain visually consistent with the accepted
+local baseline. Their lower-75%-image RGB MAE is 1.051 and 0.514 /255, p95 4/2.
+This region excludes sky. Own Q3_RT window PNGs were inspected for all four final
+Catalyst checks; native phone TGA readbacks were also visually inspected.
+
+GPU timing / experiment decisions
+Q3_METAL4_TIMING=1 adds a feedback handler every 30 Metal4 commits, recording
+MTL4CommitFeedback gpuStartTime/gpuEndTime for the denoiser command buffer.
+Normal play does not install this handler or emit timing logs. The existing
+RT pass timer uses compute encoder start/end samples. The old cross-queue
+'denoise' marker interval includes waiting and is NOT isolated denoiser cost.
+Direct Metal4 timing is the measurement to use for this backend.
+API reference: developer.apple.com/documentation/metal/mtl4commitfeedback/gpustarttime
+and /gpuendtime (verified against installed SDK and Apple documentation).
+
+Native phone: 2868x1320 drawable, RT scale .34 (975x449), GI/TAA/denoise on,
+displacement 1, parallax .02, normal scale 1; shader time .35, fixedtime 50,
+bots off, no API/shader validation or GPU capture during performance sampling.
+Six-second warmup followed by 12-second measurement. Medians:
+                         RT ms   direct denoiser ms  every-frame GPU ms  frames
+old geometry, baseline   12.455      8.704                  40.320         303
+old geometry, repeat     12.442      9.239                  38.110         300
+high geometry, height    16.440     10.204                  40.940         293
+high geometry, fog       15.995     10.222                  40.340         304
+RT n=5, denoiser n=10 per row. Old thermal state=1, new=0, lowPower=0.
+These are short samples and not thermally matched across the geometry change;
+no exact geometry overhead percentage or sustained FPS gain is claimed.
+Whole-frame values include synchronization and overlap, so do not add them to
+individual pass measurements. The high-detail samples are roughly 24-25 fps.
+RT remains the larger directly measured GPU stage; denoising is also substantial.
+No resolution or texture quality reduction was shipped.
+
+Tested RT dispatch alternatives on original four-segment geometry:
+8x8/cap64 made RT worse (~16.24 ms). 16x8/cap128 gave ~1-2% lower RT pass time
+(12.24/12.23 height, 11.90 fog vs 12.07 baseline fog) but inconsistent overall
+frame improvement. Normal-HUD comparison counted 291 vs 292 frames/12 sec.
+A later capture-enabled 16x8 startup hit a GPU timeout (status=5, ~99 sec).
+No proof the threadgroup caused it; an earlier baseline survey also saw a
+capture-instrumented startup stall. All dispatch/cap changes were reverted.
+Final source retains original 16x16/cap256 everywhere.
+
+trace16/frame120 was captured successfully on phone, status=4. Local Mac replay
+attributed 55.70% of captured shader cost to rtKernel (12,405 static instructions,
+126 temporary registers, 400 spilled bytes, 183 static texture reads).
+These are MAC REPLAY diagnostics, not native iPhone GPU counters. The Metal4
+internal denoiser encoders were not exposed by that capture, so its native GPU
+interval comes from commit feedback instead. trace128 FAILED before the saved
+view and is not accepted as a trace or performance result. No fresh high-geometry
+GPU trace is claimed; final native validation uses drawable readback without
+Metal capture instrumentation, plus separate native timing runs.
+
+Validation and reproducibility
+Both final Release iphoneos and Mac Catalyst builds SUCCEEDED; final app installed
+on USB iPhone 00008160-000155241A80000A, Q3_RT/com.quake3ios.rt.
+Build identities/source hashes are in build-identity.json / shipping-validation.json.
+
+Build commands (DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer):
+xcodebuild -project Quake3-iOS.xcodeproj -scheme Quake3-iOS -configuration Release
+  -destination id=00008160-000155241A80000A
+  -derivedDataPath /Users/targus/Library/Developer/Xcode/DerivedData/Quake3GraphicsDiagnostics-20261013
+  Q3_STAGE_SKIP_PBR_ASSETS=1 build
+xcodebuild -project Quake3-iOS.xcodeproj -scheme Quake3-iOS -configuration Release
+  -destination 'platform=macOS,variant=Mac Catalyst,arch=arm64'
+  -derivedDataPath build/local-catalyst/DerivedData Q3_STAGE_SKIP_PBR_ASSETS=0
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build
+
+Artifact root B=build/tourney5-gpu-20261015. Logs:
+B/iphone-shipping-build.log, catalyst-shipping-build.log, install-shipping.log.
+python3 B/phone.py geometry_perf default; T5_VIEW=1 for geometry_fog_perf.
+T5_CAPTURE=frames T5_VALIDATION=1 T5_DURATION=1 T5_DOCUMENTS=<current app Documents>
+  python3 B/phone.py geometry_validate_height default (T5_VIEW=1 for fog).
+Both native frame119 captures completed status=4, copy exit=0, API and shader
+validation enabled, bad_marker_count=0. Readbacks: B/geometry_validate_*/readback.
+T5_CAPTURE=frames does not request a .gputrace; the generic manifest field
+capture_completed refers to trace status and is false for those successful TGAs.
+
+Catalyst uses the Python/Pillow environment at
+/Users/targus/.cache/uv/archive-v0/5AczrXkCpvFsJKZL/bin/python:
+  B/validate.py shipping; B/arches.py.
+Existing capture_catalyst.py harness launches final binary directly with
+-ApplePersistenceIgnoreState YES, native upscale, devmap q3tourney5,
+API+shader validation and captures only Q3_RT's window ID plus drawable TGAs.
+All 4 final views captured frames100/110 with status4, STALE_LOG=0,
+bad_marker_count=0. Paths under build/saved-map-materials-20261014/frames:
+high_authored_rt_t5gpu_shipping, t5_fog_rt_t5gpu_shipping,
+t5_arch_rt_segments4, t5_arch_rt_segments16.
+No GPU structures, motion vectors, material math, fog, heightmap, lighting or
+texture budgets changed. UV motion convention remains current-minus-previous,
+unjittered, zero on resets/misses as before. No new debug views introduced.
+git diff --check passed. Native gameplay relaunched via B/launch_play.py at the
+arch viewpoint, high geometry confirmed, normal controls/HUD, fixedtime=0,
+frame/perf diagnostics=0, shader-time override absent, timing env absent.
+Noclip remains enabled to hold the comparison viewpoint; controls work.
+
+RAG / remaining limits
+Session brains_list + semantic search confirmed ddemby live. Queries:
+1. Verdicts: Metal4 denoiser GPU timing MTL4CommitOptions feedback
+   gpuStartTime gpuEndTime threadgroup rtKernel occupancy q3tourney5 fog.
+   Historical RT/residency findings useful; old denoiser backend conclusions
+   stale for the current phone Metal4 backend. Used current source/runtime.
+2. Verdicts: rtKernel threadgroup 16x16 8x8 maxTotalThreadsPerThreadgroup 256 64
+   register spilling pipeline compiler. Retrieval generic, fell back to source.
+3. Verdicts: r_subdivisions patch tessellation arch geometry BSP curves Metal
+   renderer high quality fixed subdivisions. Retrieval irrelevant; reformulated
+   to source brain: BspSubdividePatchToGrid r_subdivisions 4.0f CVAR_LATCH maxLen
+   subdivide Metal. Exact source confirmed parallel BSP path; inspected actual
+   visible mesh code locally to establish hardcoded-four cause.
+4. Failure query: GPU capture MTL_CAPTURE_ENABLED Metal4 startup command buffer
+   status 5 timeout q3tourney5 100 seconds. Historical instrumentation advice;
+   no diagnosis established. Rejected candidate, restored original dispatch.
+Routes: projects/quake3-metal-port/work/verdicts and
+projects/quake3-metal-port/sources/Quake_IoS.
+
+Truth drive /Volumes/iOS/Projects/RTX_Truth unavailable. Regression evidence uses
+accepted local frames; exact parity with the original PC photo/config is NOT
+claimed. Ranked remaining work: (1) native low-resolution RT/denoiser detail loss,
+(2) RT shader texture/register pressure, (3) capture-instrumented startup stall.
+Catalyst sky remains excluded from acceptance. Larger patch maps need subsequent
+cost checks before raising segments beyond16. Recommended next optimization:
+reduce rtKernel work/register lifetime with repeatable native frame timings,
+keeping the newly established high geometry and accepted heightmap/fog as gates.

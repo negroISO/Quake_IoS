@@ -1,0 +1,10 @@
+{
+  "high_authored": {
+    "mae_non_sky_lower75_rgb255": 1.0510282841435186,
+    "p95": 4.0
+  },
+  "t5_fog": {
+    "mae_non_sky_lower75_rgb255": 0.5140729890046296,
+    "p95": 2.0
+  }
+}

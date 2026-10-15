@@ -1,0 +1,21 @@
+{
+  "start_commit": "deed0eed0f55fa7ae730c745383dd3139bcd9ff4",
+  "final_source_commit": "054a96184bdd43543aa3850e52ca09815d20243f",
+  "build_logs": [
+    "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-gpu-20261015/iphone-shipping-build.log",
+    "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-gpu-20261015/catalyst-shipping-build.log",
+    "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/tourney5-gpu-20261015/install-shipping.log"
+  ],
+  "binaries": [
+    {
+      "path": "/Users/targus/Library/Developer/Xcode/DerivedData/Quake3GraphicsDiagnostics-20261013/Build/Products/Release-iphoneos/Q3_RT.app/Q3_RT",
+      "mtime": 1792080127.4264657,
+      "sha256": "b41fc7748bf2430253962e4154f29e65c7a5f8f8afac184b8f046f6fa2797fe2"
+    },
+    {
+      "path": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "mtime": 1792080171.6588535,
+      "sha256": "ff8c3064275303707eed938943d915118939a62071a98a5d1b37fcec5226d188"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+from pathlib import Path
+import os,sys,json
+R=Path(__file__).resolve().parents[2];B=Path(__file__).resolve().parent
+os.environ.update(Q3_CATALYST_APP=str(R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app'),Q3_TEST_SOURCE_ID='t5-'+sys.argv[1],Q3_WINDOW_HELPER='/Users/targus/Movies/Quake3-Overnight-20261013/catalyst-motion-20261014/windows_all')
+sys.path.insert(0,str(R/'build/saved-map-materials-20261014'))
+from capture_catalyst import run
+for v in json.loads((B/'views.json').read_text()):
+ if len(sys.argv)>2:v['environment']['Q3_RT_TRACE_TILE']=sys.argv[2]
+ run(v,'rt',suffix='_t5gpu_'+sys.argv[1])

@@ -1,0 +1,83 @@
+{
+  "geometry_validate_height": {
+    "ready": true,
+    "api": true,
+    "shader": true,
+    "gpu119": [
+      "4"
+    ],
+    "bad_marker_count": 0,
+    "copy_exit": 0,
+    "tga_count": 1,
+    "geometry": [
+      "[BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ]
+  },
+  "geometry_validate_fog": {
+    "ready": true,
+    "api": true,
+    "shader": true,
+    "gpu119": [
+      "4"
+    ],
+    "bad_marker_count": 0,
+    "copy_exit": 0,
+    "tga_count": 1,
+    "geometry": [
+      "[BSP-GEOMETRY] patchSegments=16 patchBlocks=74 patchTriangles=37888 curveError=1.000"
+    ]
+  },
+  "high_authored_rt_t5gpu_shipping": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "gpu": {
+      "100": 4,
+      "110": 4
+    },
+    "own_window_visually_inspected": true,
+    "bad_marker_count": 0,
+    "stale_log": 0
+  },
+  "t5_fog_rt_t5gpu_shipping": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "gpu": {
+      "100": 4,
+      "110": 4
+    },
+    "own_window_visually_inspected": true,
+    "bad_marker_count": 0,
+    "stale_log": 0
+  },
+  "t5_arch_rt_segments4": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "gpu": {
+      "100": 4,
+      "110": 4
+    },
+    "own_window_visually_inspected": true,
+    "bad_marker_count": 0,
+    "stale_log": 0
+  },
+  "t5_arch_rt_segments16": {
+    "status": "CAPTURED",
+    "api": true,
+    "shader": true,
+    "gpu": {
+      "100": 4,
+      "110": 4
+    },
+    "own_window_visually_inspected": true,
+    "bad_marker_count": 0,
+    "stale_log": 0
+  },
+  "source_sha256": {
+    "Quake3-iOS/MetalView.swift": "e945fc12e53f38be009c975b0f51a7276d8fd528dfd708c084c9d6b6f3294b05",
+    "code/ios/metal_renderer_stub.c": "bfbe660503831085559306aa5859f1a5927f5f61208ea46d67979b10277f7cb8",
+    "code/ios/ios_main.m": "8e2243cb42915fdeb16ee2d36f7cad312e2145d4ef33848086ee28bad3d2367c"
+  }
+}

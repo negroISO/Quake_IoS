@@ -1,0 +1,10 @@
+from pathlib import Path
+import json,re,statistics
+B=Path(__file__).resolve().parent;out={}
+for p in sorted(B.glob('*/manifest.json')):
+ m=json.loads(p.read_text());s=m.get('samples',[]);d={}
+ for tag,keys in [('[MTL4-PERF]',['gpu','thermal']),('[RT-PERF-RAW]',['trace','raster','denoise','gpuCommand','thermal']),('[MTL-FRAME]',['gpu','cpuCommit','drawable'])]:
+  rs=[dict((k,float(v)) for k,v in re.findall(r'(\w+)=([0-9.]+)',l)) for l in s if l.startswith(tag)]
+  if rs:d[tag]={'n':len(rs),'median':{k:statistics.median(r[k] for r in rs) for k in keys},'thermal_states':sorted(set(r['thermal'] for r in rs if 'thermal' in r))}
+ out[p.parent.name]=d
+(B/'metrics.json').write_text(json.dumps(out,indent=2));print(json.dumps(out,indent=2))
