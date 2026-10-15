@@ -60,3 +60,29 @@ portrait rendering change; active PK3 theme deliberately retained.
 Phone deployment authorized on resume; install succeeds, first launch was
 blocked by device lock. Device screenshot from that attempt is black and
 qconsole is stale, so neither counts as on-device visual validation.
+
+Unlocked-device follow-up:
+- iPhone 18 Pro Max, iOS 27.2 (24B5099f), wired USB; source a63f3961.
+- First unlocked launch reached q3dm0 but aborted: EXC_CRASH/SIGABRT,
+  ANERegionCallOpHandler::encodeAsynchronousWithSharedEvents -> MTL4 machine
+  learning command encoder -> encodeMetal4Effect -> encodeRTOverlay.
+  Crash: build/scoreboard-ui-20261015/device-crash.ips (18:52:06 local).
+- ddemby query for iPhone portal/scoreboard crash returned relevant prior
+  Stage54 ANE assertion history and separate texture-budget history. This
+  captured crash is an assertion in the neural path, not evidence of jetsam.
+- Runtime workaround: r_rt_denoise 0, r_rt_taa 1. RT remains enabled and
+  final spatial MetalFX remains enabled. No source-level denoiser fix is
+  claimed. This archived cvar change is deliberate and disclosed to user;
+  denoising quality may differ and shader noise is more visible.
+- Initial automated +scores fired before CG_ScoresDown_f's 2-second request
+  threshold and showed headings only. Final script waits 80 render frames
+  before +scores; this is harness timing, not a scoreboard-renderer fix.
+- Device launch environments and screenshots are in build/scoreboard-ui-20261015/;
+  device-final-environment.json records the exact restored controls/RT setup.
+
+Final phone verification: headings, player portrait, numeric columns, colored
+name and highlighted row all visible in device-final-scores.png (2868x1320).
+Q3_PHONE_UI_READY confirmed; PID 84463 remained running at the final check,
+approximately 97 seconds after launch. This is a smoke check, not a
+long-term stability guarantee. The app is left open on the scoreboard at the
+saved q3dm0 portal pose with RT + TAA + spatial MetalFX, neural denoiser off.
