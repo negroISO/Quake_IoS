@@ -4574,12 +4574,26 @@ struct MetalView: UIViewRepresentable {
             if value % 120 == 0 && ProcessInfo.processInfo.environment["Q3_LOGIC_TRACE"] == "1" {
                 print("[MTL4FX-MEMORY] effect=\(effect) event=\(value) allocatorBytes=\(allocator.allocatedSize()) deviceBytes=\(device.currentAllocatedSize)")
             }
+            let sampleTiming = metal4TimingEnabled && value % 30 == 0
             #if DEBUG
-            if ProcessInfo.processInfo.environment["Q3_DIAG_GPU_ERRORS"] == "1" {
+            let reportErrors = ProcessInfo.processInfo.environment["Q3_DIAG_GPU_ERRORS"] == "1"
+            #else
+            let reportErrors = false
+            #endif
+            if sampleTiming || reportErrors {
                 let options = MTL4CommitOptions()
+                let rtFrame = rtMetricsFrame + 1
                 options.addFeedbackHandler { feedback in
                     if let error = feedback.error as NSError? {
                         print("[MTL4-ERROR] effect=\(effect) event=\(value) domain=\(error.domain) code=\(error.code) description=\(error.localizedDescription) info=\(error.userInfo)")
+                    } else if sampleTiming {
+                        let start = feedback.gpuStartTime
+                        let end = feedback.gpuEndTime
+                        let valid = start > 0 && end > start
+                        print(String(format: "[MTL4-PERF] effect=%@ event=%llu rtFrame=%llu gpu=%.3fms start=%.6f end=%.6f valid=%d thermal=%ld lowPower=%d",
+                                     effect, value, rtFrame, valid ? (end - start) * 1000 : -1,
+                                     start, end, valid ? 1 : 0, ProcessInfo.processInfo.thermalState.rawValue,
+                                     ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 : 0))
                     } else if value <= 12 {
                         print("[MTL4-COMPLETE] effect=\(effect) event=\(value)")
                     }
@@ -4588,9 +4602,6 @@ struct MetalView: UIViewRepresentable {
             } else {
                 queue.commit([effectCommandBuffer])
             }
-            #else
-            queue.commit([effectCommandBuffer])
-            #endif
             queue.signalEvent(consumeEvent, value: value)
             commandBuffer.encodeWaitForEvent(consumeEvent, value: value)
             return true
@@ -4939,6 +4950,7 @@ struct MetalView: UIViewRepresentable {
          * RT off). Once set, all three ensure*Pipeline calls short-circuit. */
         /* RT kernels dispatch at 16x16; keep the PSO thread cap in lockstep. */
         private static let rtMaxThreadsPerThreadgroup = 256
+        private let metal4TimingEnabled = ProcessInfo.processInfo.environment["Q3_METAL4_TIMING"] == "1"
         private var rtMSLVersionLogged = false
         private var rtProbesRun = false
         private var rtPipelineBuildFailed = false

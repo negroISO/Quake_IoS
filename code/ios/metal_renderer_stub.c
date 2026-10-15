@@ -3498,7 +3498,7 @@ static float ByteToVisibleColor(byte value) {
     return 0.25f + normalized * 0.75f;
 }
 
-#define Q3_METAL_PATCH_SUBDIVISIONS 4
+#define Q3_METAL_PATCH_SUBDIVISIONS_DEFAULT 16
 
 static void LerpDrawVert(const drawVert_t *a, const drawVert_t *b, drawVert_t *out) {
     int i;
@@ -4619,7 +4619,7 @@ static bspSrfGridMesh_t *BspSubdividePatchToGrid(int width, int height,
     float len, maxLen;
     drawVert_t ctrl[BSP_MAX_GRID_SIZE][BSP_MAX_GRID_SIZE];
     float errorTable[2][BSP_MAX_GRID_SIZE];
-    float subdivisionsValue = (r_subdivisions_bsp != NULL) ? r_subdivisions_bsp->value : 4.0f;
+    float subdivisionsValue = (r_subdivisions_bsp != NULL) ? r_subdivisions_bsp->value : 1.0f;
 
     Com_Memset(&prev, 0, sizeof(prev));
     Com_Memset(&next, 0, sizeof(next));
@@ -5133,7 +5133,7 @@ static qboolean BspLoad(const dheader_t *header, const byte *fileBase,
     if (r_marksOnTriangleMeshes == NULL)
         r_marksOnTriangleMeshes = ri.Cvar_Get("r_marksOnTriangleMeshes", "0", CVAR_ARCHIVE);
     if (r_subdivisions_bsp == NULL)
-        r_subdivisions_bsp = ri.Cvar_Get("r_subdivisions", "4", CVAR_ARCHIVE_ND | CVAR_LATCH);
+        r_subdivisions_bsp = ri.Cvar_Get("r_subdivisions", "1", CVAR_ARCHIVE_ND | CVAR_LATCH);
 
     BspLoadShaders(header, fileBase, &numFaces, &numMeshes, &numTris, &numFlares);
     BspLoadPlanes(header, fileBase);
@@ -6852,6 +6852,14 @@ static qboolean LoadWorldMapData(const char *name) {
     int drawVertCount;
     int drawIndexCount;
     int surfaceCount;
+    /* This mesh is shared by raster and RT. The parallel BSP mark-fragment
+     * grid uses r_subdivisions (world-space error); this evaluator uses a
+     * uniform segment count to keep neighboring Bezier edges sampled alike. */
+    cvar_t *patchQuality = ri.Cvar_Get("r_metal_patch_subdivisions", "16",
+                                     CVAR_ARCHIVE_ND | CVAR_LATCH);
+    int patchSubdivisions = patchQuality ? patchQuality->integer : Q3_METAL_PATCH_SUBDIVISIONS_DEFAULT;
+    if (patchSubdivisions < 1) patchSubdivisions = 1;
+    if (patchSubdivisions > 64) patchSubdivisions = 64;
     int i;
     uint32_t totalVertices = 0;
     uint32_t totalIndices = 0;
@@ -7129,9 +7137,9 @@ static qboolean LoadWorldMapData(const char *name) {
             patchWidth = LittleLong(surface->patchWidth);
             patchHeight = LittleLong(surface->patchHeight);
             totalVertices += (uint32_t)((patchWidth - 1) / 2) * (uint32_t)((patchHeight - 1) / 2) *
-                             (Q3_METAL_PATCH_SUBDIVISIONS + 1) * (Q3_METAL_PATCH_SUBDIVISIONS + 1);
+                             (patchSubdivisions + 1) * (patchSubdivisions + 1);
             totalIndices += (uint32_t)((patchWidth - 1) / 2) * (uint32_t)((patchHeight - 1) / 2) *
-                            Q3_METAL_PATCH_SUBDIVISIONS * Q3_METAL_PATCH_SUBDIVISIONS * 6;
+                            patchSubdivisions * patchSubdivisions * 6;
             totalDraws += (uint32_t)((patchWidth - 1) / 2) *
                           (uint32_t)((patchHeight - 1) / 2) *
                           (uint32_t)drawMultiplier;
@@ -7380,8 +7388,8 @@ static qboolean LoadWorldMapData(const char *name) {
 
                     baseVertex = vertexCursor;
 
-                    for (stepY = 0; stepY <= Q3_METAL_PATCH_SUBDIVISIONS; ++stepY) {
-                        float v = (float)stepY / (float)Q3_METAL_PATCH_SUBDIVISIONS;
+                    for (stepY = 0; stepY <= patchSubdivisions; ++stepY) {
+                        float v = (float)stepY / (float)patchSubdivisions;
                         drawVert_t row[3];
                         int stepX;
 
@@ -7389,19 +7397,19 @@ static qboolean LoadWorldMapData(const char *name) {
                             EvalQuadraticDrawVert(&control[0][j], &control[1][j], &control[2][j], v, &row[j]);
                         }
 
-                        for (stepX = 0; stepX <= Q3_METAL_PATCH_SUBDIVISIONS; ++stepX) {
-                            float u = (float)stepX / (float)Q3_METAL_PATCH_SUBDIVISIONS;
+                        for (stepX = 0; stepX <= patchSubdivisions; ++stepX) {
+                            float u = (float)stepX / (float)patchSubdivisions;
                             drawVert_t evaluated;
                             EvalQuadraticDrawVert(&row[0], &row[1], &row[2], u, &evaluated);
                             EmitWorldVertex(&s_world.vertices[vertexCursor++], &evaluated);
                         }
                     }
 
-                    for (stepY = 0; stepY < Q3_METAL_PATCH_SUBDIVISIONS; ++stepY) {
+                    for (stepY = 0; stepY < patchSubdivisions; ++stepY) {
                         int stepX;
-                        for (stepX = 0; stepX < Q3_METAL_PATCH_SUBDIVISIONS; ++stepX) {
-                            uint32_t row0 = baseVertex + (uint32_t)stepY * (Q3_METAL_PATCH_SUBDIVISIONS + 1);
-                            uint32_t row1 = row0 + (Q3_METAL_PATCH_SUBDIVISIONS + 1);
+                        for (stepX = 0; stepX < patchSubdivisions; ++stepX) {
+                            uint32_t row0 = baseVertex + (uint32_t)stepY * (patchSubdivisions + 1);
+                            uint32_t row1 = row0 + (patchSubdivisions + 1);
                             uint32_t i0 = row0 + (uint32_t)stepX;
                             uint32_t i1 = i0 + 1;
                             uint32_t i2 = row1 + (uint32_t)stepX;
@@ -7620,6 +7628,12 @@ static qboolean LoadWorldMapData(const char *name) {
             surfaces, surfaceCount,
             drawVerts, drawVertCount,
             drawIndexes, drawIndexCount);
+
+    ri.Printf(PRINT_ALL,
+              "[BSP-GEOMETRY] patchSegments=%d patchBlocks=%u patchTriangles=%u curveError=%.3f\n",
+              patchSubdivisions, patchDraws,
+              patchDraws * (uint32_t)patchSubdivisions * (uint32_t)patchSubdivisions * 2,
+              r_subdivisions_bsp ? r_subdivisions_bsp->value : 1.0f);
 
     /* Resolve the flare billboard texture once per map. The canonical Q3
      * shader is 'flareShader' mapped to gfx/misc/flare. If the texture is

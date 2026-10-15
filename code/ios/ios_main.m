@@ -941,11 +941,12 @@ void Quake3_Init(const char *basePath) {
          * Both are CVAR_ARCHIVE so they ALSO persist into q3config.cfg
          * on writeconfig, but baking on the cmdline guarantees they
          * apply from the very first frame even before config load. */
-        /* Vanilla-stock geometry knobs (PBR-baseline lockdown):
-         *   r_subdivisions 4  (stock default; lower = smoother curves)
-         *   r_lodbias       0 (stock default; negative = always-highest LOD) */
-        " +set r_subdivisions 4"
-        " +set r_lodbias 0";
+        /* High-quality curves in both BSP paths. The visible Metal/RT mesh
+         * has its own uniform segment count; r_subdivisions only controls
+         * the parallel BSP grid used for marks. Keep model detail high too. */
+        " +set r_subdivisions 1"
+        " +set r_metal_patch_subdivisions 16"
+        " +set r_lodbias -2";
     if (matchProfile) {
         char matchCmds[768];
         snprintf(matchCmds, sizeof(matchCmds),
@@ -1161,8 +1162,9 @@ void Quake3_Init(const char *basePath) {
         "seta cg_zoomfov 22; "
         /* Max-quality geometry — mirrors the cmdline +set block above
          * so the values land in q3config.cfg on writeconfig. */
-        "seta r_subdivisions 4; "
-        "seta r_lodbias 0; "
+        "seta r_subdivisions 1; "
+        "seta r_metal_patch_subdivisions 16; "
+        "seta r_lodbias -2; "
         "seta r_dynamiclight 1; "
         "seta metal_render_audit 0; "
         "seta metal_cgame_instr 0; "
@@ -1206,10 +1208,11 @@ void Quake3_Init(const char *basePath) {
      * runs after both have loaded. User can still override any of
      * these via the in-game console (~ key) or by writing q3config.cfg.
      *
-     * Geometry — finer bezier patch subdivisions (Q3 default 80!)
-     *   r_subdivisions 4    -> ~20x more triangles on curved surfaces
-     *   r_lodbias    -2     -> never drop LOD on alias models / patches
-     *   r_lodCurveError    -> hold patch detail at distance
+     * Geometry — high-quality Bezier curves:
+     *   r_subdivisions 1          -> parallel BSP grid error tolerance
+     *   r_metal_patch_subdivisions 16 -> rendered segments per Bezier span
+     *   r_lodbias -2              -> prefer high-detail model LODs
+     *   r_lodCurveError           -> legacy renderer curve-detail setting
      * Textures — disable mip downscale, force trilinear, kill DXT
      * compression for crisp world art; max anisotropy if the Metal
      * stub honours it.
@@ -1229,7 +1232,8 @@ void Quake3_Init(const char *basePath) {
             "seta r_detailtextures 1; "
             "seta r_ext_texture_filter_anisotropic 1; "
             "seta r_ext_max_anisotropy 16; "
-            "seta r_subdivisions 4; "
+            "seta r_subdivisions 1; "
+            "seta r_metal_patch_subdivisions 16; "
             "seta r_lodbias -2; "
             "seta r_lodCurveError 10000; "
             "seta r_lodscale 5; "
