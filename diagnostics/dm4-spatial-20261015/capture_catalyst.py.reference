@@ -1,0 +1,125 @@
+from pathlib import Path
+from PIL import Image
+import os,sys,json,subprocess,time,re,hashlib,shutil
+B=Path(__file__).resolve().parent
+R=Path('/Users/targus/Projects/Quake_IoS_Phase9_Fork')
+APP=Path(os.environ.get('Q3_CATALYST_APP','/Users/targus/Library/Developer/Xcode/DerivedData/Quake3PanelsCatalyst-20261013/Build/Products/Debug-maccatalyst/Q3_RT.app'))
+EXE=APP/'Contents/MacOS/Q3_RT'
+DOC=Path('/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents')
+STAMP='20261014-saved-map-materials'
+IDENT=os.environ['Q3_TEST_SOURCE_ID']
+VIEWS=json.loads((B/'views.json').read_text())
+def run(view,mode,validation=True,trace=False,suffix=''):
+    name=view['name']+'_'+mode+suffix
+    out=B/'frames'/name;out.mkdir(parents=True,exist_ok=False)
+    dest=DOC/'diag'/STAMP/name
+    # Q3Exec_Command accepts at most 1022 bytes. Keep final cvar values,
+    # without spending that budget on superseded setup assignments.
+    setup=[s.strip() for s in ('set r_rt_trace_scale 0.34;'+view.get('prefix','')).split(';') if s.strip()]
+    assignments=[re.fullmatch(r'set\s+(\w+)\s+(.+)',s) for s in setup]
+    last={m.group(1).casefold():i for i,m in enumerate(assignments) if m}
+    setup=';'.join(s for i,(s,m) in enumerate(zip(setup,assignments)) if not m or last[m.group(1).casefold()]==i)
+    launch=(setup+'; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; '
+            'set bot_minplayers 0;set r_pbrMaterials '+str(view.get('pbr',1))+';cg_draw2D 0;cg_drawGun 0;'
+            'con_notifytime 0;cg_fov 90;devmap '+view['map']+'; wait 20; '+view.get('pre','')+'noclip; wait 2; setviewpos '+
+            ' '.join(map(str,view['pos']))+'; '+view.get('extra','')+'; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist')
+    assert len((launch+'\n').encode()) <= 1022, 'Diagnostic launch would be truncated by Q3Exec_Command'
+    overrides=dict(MTL_DEBUG_LAYER='1',MTL_SHADER_VALIDATION='1' if validation else '0',Q3_DISABLE_PSO_ARCHIVE='1',
+                   Q3_RT_MIX='1' if mode=='rt' else '0',Q3_UPSCALE_QUALITY='native',Q3_FRAME_INTERPOLATION='off',
+                   Q3_TELEMETRY_HOST='127.0.0.1',Q3_LAUNCH_COMMAND=launch,Q3_CAPTURE_FRAME_DIR=str(dest),
+                   Q3_CAPTURE_FRAMES='2',Q3_CAPTURE_START_FRAME='100',Q3_CAPTURE_STRIDE='10')
+    if trace:overrides.update(Q3_GPU_TRACE_FRAME='100',Q3_GPU_TRACE_PATH=str(dest/'frame100.gputrace'))
+    overrides.update(view.get('environment',{}))
+    first=int(overrides['Q3_CAPTURE_START_FRAME']);stride=int(overrides['Q3_CAPTURE_STRIDE']);count=int(overrides['Q3_CAPTURE_FRAMES'])
+    assert first >= 0 and stride > 0 and count > 0
+    expected_frames=[first+i*stride for i in range(count)]
+    last_capture=f'frame_{expected_frames[-1]:06d}.tga'
+    env=dict(os.environ,DEVELOPER_DIR='/Applications/Xcode.app/Contents/Developer',**overrides);env['Q3_CATALYST_BINARY']=str(EXE)
+    args=[str(EXE),'-ApplePersistenceIgnoreState','YES']
+    manifest=dict(name=name,view=view,mode=mode,environment=overrides,argv=args,source_id=IDENT,executable=str(EXE),executable_mtime=EXE.stat().st_mtime,start=time.time(),capture_frames=expected_frames,nominal_game_interval=stride*0.05,platform='Mac Catalyst',trace_requested=trace)
+    (out/'manifest.json').write_text(json.dumps(manifest,indent=2));print('START',name,flush=True)
+    with (out/'run.log').open('w') as log:
+        proc=subprocess.Popen(args,env=env,cwd=R,stdout=log,stderr=subprocess.STDOUT);manifest['pid']=proc.pid
+        if os.environ.get('Q3_FIXED_CAPTURE_WINDOW') == '1':
+            resized=subprocess.run([os.environ.get('Q3_RESIZE_HELPER',str(B/'resize_capture')),str(proc.pid)],capture_output=True,text=True)
+            manifest['resize']={'exit':resized.returncode,'output':resized.stdout+resized.stderr}
+            print(resized.stdout.strip(),flush=True)
+        deadline=time.monotonic()+300
+        while proc.poll() is None and time.monotonic()<deadline:
+            text=(out/'run.log').read_text(errors='replace')
+            if re.search(r'\[Q3-CAPTURE\] wrote .*'+re.escape(last_capture),text):break
+            if 'failed assertion' in text or '[RT] disabling RT' in text or re.search(r'\[MTL-FRAME\].*status=5',text):break
+            time.sleep(1)
+        text=(out/'run.log').read_text(errors='replace')
+        windows=subprocess.run([os.environ.get('Q3_WINDOW_HELPER',str(B/'windows'))],capture_output=True,text=True)
+        (out/'windows.json').write_text(windows.stdout)
+        try:
+            w=json.loads(windows.stdout)
+            own=[x for x in w['windows'] if x.get('kCGWindowOwnerPID')==proc.pid and x.get('kCGWindowLayer')==0 and x.get('kCGWindowName')=='Q3_RT' and x.get('kCGWindowBounds',{}).get('Height',0)>100]
+            manifest['own_windows']=own;manifest['screen_capture_access']=w['screenCaptureAllowed']
+            if own and w['screenCaptureAllowed']:
+                c=subprocess.run(['/usr/sbin/screencapture','-x','-l',str(own[0]['kCGWindowNumber']),str(out/'window.png')],capture_output=True,text=True)
+                manifest['window_capture_exit']=c.returncode
+                manifest['window_capture_output']=c.stdout+c.stderr
+        except Exception as error:manifest['window_error']=str(error)
+        manifest.update(frames_written=re.findall(r'\[Q3-CAPTURE\] wrote (.*?\.tga) (\d+x\d+)',text),ready_marker=bool(re.search(r'(?m)^Q3_DIAG_VIEW_READY\s*$',text)),rt_pipeline_ready='[RT] rtKernel pipeline ready' in text,rt_overlay_active='[RT] overlay active' in text,api_validation='Metal API Validation Enabled' in text,shader_validation='Metal GPU Validation Enabled' in text,trace_started='GPU trace capture started ->' in text,trace_completed='[Q3-GPU-CAPTURE-END]' in text)
+        if proc.poll() is None:
+            proc.terminate()
+            try:proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:proc.kill();proc.wait()
+        manifest['launch_exit']=proc.returncode
+    manifest['pngs']=[]
+    if dest.exists():
+        manifest['capture_files']=[{'relative':str(p.relative_to(dest)),'bytes':p.stat().st_size} for p in dest.rglob('*') if p.is_file()]
+        # Keep GPU traces on the large internal disk; record their exact paths.
+        for tga in sorted(dest.glob('*.tga')):
+            png=out/(name+'_'+IDENT+'_'+tga.stem+'.png')
+            with Image.open(tga) as im: im.convert('RGB').save(png)
+            manifest['pngs'].append(str(png))
+        for p in dest.glob('frame100.gputrace.*'):
+            if p.is_file():shutil.copy2(p,out/p.name)
+        manifest['frame_metadata']=[]
+        for p in sorted(dest.glob('frame_*.json')):
+            shutil.copy2(p,out/p.name)
+            manifest['frame_metadata'].append(str(out/p.name))
+        if (dest/'frame100.gputrace').exists():manifest['gputrace']=str(dest/'frame100.gputrace')
+    manifest['end']=time.time()
+    statuses={int(f):int(st) for f,st in re.findall(r'\[MTL-FRAME\].*?dbg=(\d+).*?status=(\d+)',text)}
+    manifest['frame_gpu_statuses']={str(f):statuses.get(f) for f in expected_frames};manifest['failed_gpu_frames']=[f for f,st in statuses.items() if st==5]
+    scales=re.findall(r'\[RT\] overlay active.*?scale=([0-9.]+)',text)
+    requested=re.findall(r'set r_rt_trace_scale\s+([0-9.]+)',launch)
+    manifest['rt_trace_scale_observed']=float(scales[-1]) if scales else None
+    manifest['rt_trace_scale_requested']=float(requested[-1]) if requested else None
+    manifest['rt_scale_matched']=(mode=='raster' or (bool(scales) and bool(requested) and abs(float(scales[-1])-float(requested[-1]))<1e-6))
+    manifest['status']='CAPTURED' if manifest['rt_scale_matched'] and len(manifest['pngs'])==count and manifest['ready_marker'] and all(statuses.get(f)==4 for f in expected_frames) and not manifest['failed_gpu_frames'] and (mode=='raster' or (manifest['rt_overlay_active'] and manifest['rt_pipeline_ready'])) else 'INCOMPLETE'
+    profile=overrides.get('Q3_MATCH_PROFILE')
+    expected_size={'metal_1280_25':(1280,960),'metal_960_25':(960,444)}.get(profile)
+    sizes=[Image.open(p).size for p in manifest['pngs']]
+    manifest['capture_scope']='final drawable readback'
+    manifest['window_capture_verified']=False  # Requires separate visual inspection of window.png.
+    manifest['fixed_geometry_verified']=bool(expected_size and sizes and all(s==expected_size for s in sizes))
+    if expected_size and not manifest['fixed_geometry_verified']:manifest['status']='INCOMPLETE'
+    if not expected_size and os.environ.get('Q3_FIXED_CAPTURE_WINDOW')=='1' and manifest.get('resize',{}).get('exit')!=0:manifest['status']='INCOMPLETE'
+    if not manifest['api_validation'] or (validation and not manifest['shader_validation']):manifest['status']='INCOMPLETE'
+    if trace:
+        expected_trace=int(overrides['Q3_GPU_TRACE_FRAME'])
+        trace_statuses=[(int(f),int(st)) for f,st in re.findall(r'\[Q3-GPU-CAPTURE-STATUS\] frame=(\d+) status=(\d+)',text)]
+        manifest['trace_frame_statuses']=trace_statuses
+        manifest['trace_frame_verified']=manifest['trace_started'] and manifest['trace_completed'] and (expected_trace,4) in trace_statuses
+        manifest['trace_motion_readback_present']=(out/'frame100.gputrace.motion.bin').exists()
+        if not manifest['trace_frame_verified'] or (mode=='rt' and not manifest['trace_motion_readback_present']):manifest['status']='INCOMPLETE'
+    if overrides.get('Q3_DIAG_RT_READBACK_FRAME'):
+        expected_readback=int(overrides['Q3_DIAG_RT_READBACK_FRAME'])
+        readback_meta=out/'frame100.gputrace.materials.json'
+        manifest['diagnostic_readback_frame_verified']=False
+        if readback_meta.exists() and (out/'frame100.gputrace.motion.bin').exists():
+            rm=json.loads(readback_meta.read_text())
+            manifest['diagnostic_readback_frame_verified']=rm.get('frame')==expected_readback
+            manifest['diagnostic_readback_reset_reason']=rm.get('motionResetReason')
+        if not manifest['diagnostic_readback_frame_verified']:manifest['status']='INCOMPLETE'
+    (out/'manifest.json').write_text(json.dumps(manifest,indent=2))
+    print('END',name,manifest['status'],round(manifest['end']-manifest['start'],1),flush=True)
+    if manifest['status']!='CAPTURED':raise SystemExit(2)
+if __name__=='__main__':
+    wanted=sys.argv[1];mode=sys.argv[2]
+    run(next(x for x in VIEWS if x['name']==wanted),mode,validation='--no-shader-validation' not in sys.argv,trace='--trace' in sys.argv,suffix='_trace' if '--trace' in sys.argv else '')

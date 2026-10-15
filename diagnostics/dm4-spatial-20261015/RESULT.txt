@@ -1,0 +1,166 @@
+q3dm4 teleporter: MetalFX Spatial and animation experiments, 2026-10-15
+
+Start: d7a824b3b992cccd77a7db01bc9fe8a1f17b4783 (clean before this increment).
+Final source: 90456f74. Full identity and source hashes: build-identity.json.
+Branch perf/tourney5-rt-20261015. Local commits; no remote push this increment.
+User took the iPhone to a meeting; all subsequent work ran on Catalyst. No phone
+install, launch, capture, or connection attempt after that instruction. A generic
+iOS Release build was performed locally, without contacting the device.
+
+Selected configuration
+Catalyst at the saved q3dm4 teleporter position, player -330.1409 1122.42126
+-231.875, yaw -45.2746582, pitch .329589844. Drawable1280x960, scene960x720
+(Q3_UPSCALE_QUALITY=high), RT326x245 (r_rt_trace_scale .34), actual MetalFX
+Spatial final upscale (Q3_SPATIAL_UPSCALER=metalfx). Legacy TAA retained;
+Q3_RT_REACTIVE_FX=0 selected on Mac because full rejection makes FX grainier.
+Height factor1, parallax.02, normals1 retained. Normal time/input/HUD restored.
+Full environment and reproduction launcher archived here. The capture profile's
+25fps limit is explicitly overridden to120 for gameplay/performance samples.
+Feature defaults remain bilinear and reactive off; this is a tested opt-in path.
+
+Implemented
+1. Cached MTLFXSpatialScaler, perceptual mode, postprocess before upscaling,
+   private BGRA8Unorm prepared input and RGBA16Float output. Existing display-
+   referred values are stored verbatim, without an added sRGB conversion. Final
+   format conversion is identity; exposure/gamma are not applied twice. Output
+   usage includes renderTarget; creation/unsupported-device failure falls back
+   to existing bilinear compute. Native-size path remains unchanged. No extra
+   sharpening after MetalFX; the old bilinear path retains its existing sharpen.
+2. Exact stock teleporter_edge shader recognition: opaque vertex-lit original
+   base plus additive inverse-saw pulse (base0,amp1,phase.2,freq1.5). It previously
+   used a static emissive PBR replacement. Reuse the bounded classic layer path
+   and correct base rgbGen vertex application. No broad blend/material heuristic.
+3. Opt-in R8 reactive mask for validated additive carriers/post-lightmap FX;
+   invalid/cull-exhausted/raster-preserved pixels clear it. Bind to MetalFX
+   temporal denoised scaler and, on Catalyst, the fallback accumulator. Legacy
+   current-frame weight becomes1 only where the enabled mask is1. Static pixels
+   retain existing temporal accumulation. Existing denoiseStrengthMask unchanged.
+
+Files: Quake3-iOS/MetalView.swift, code/ios/metal_renderer_stub.c.
+No GPU struct ABI changes, geometry/arches changes, height-search changes, global
+light settings, or motion-vector changes. Motion remains unjittered UV current-
+previous; MetalFX sign/scale and first-frame/map/cut resets preserved. Cache
+limits/algorithms were inspected but not modified in this increment.
+
+Catalyst results (M5 Max, Release, thermal0)
+Same pose,1280x960 output, real time,10sec warmup then20sec measurement, validation
+and capture disabled. Every-frame completed GPU logs / measured wall interval:
+                                fps       median GPU command ms
+medium bilinear, RT.34          69.93     2.26
+medium MetalFX Spatial, RT.34   69.68     2.43
+medium MetalFX Spatial, RT.50   69.99     2.97
+high MetalFX Spatial, RT.34     69.94     3.30
+final high, reactive off        69.82     3.31
+These are short comparisons, not general frame-rate promises. Early
+cat_bilinear_perf was capped25fps by Q3_MATCH_PROFILE; excluded from throughput
+selection. Postpass counter is rounded/rejected as0 in these logs: NOT proof of
+zero upscaler cost. Use whole-command duration, not the displayed0.
+
+Spatial is a quality option here, not a measured speed win over bilinear.
+High improves detail with essentially the same CPU-limited throughput. Raising
+trace.34 to.50 at medium has a small GPU cost on Mac. The low preset is fixed480p,
+so at1280x960 it equals medium, not quarter width/height; do not mislabel it.
+
+Actual stutter lead: the material cache stores one94,998,816-byte state under its
+128MiB bound. q3dm4 cycles through eight signatures, so each transition evicts
+the previous state. Uncapped baseline window:200 rebuilds,8,560.85ms logged CPU
+rebuild time over20sec, eight unique signatures. Diagnostic final run confirms
+states=1 repeatedly. GPU duration is only2-3ms in these tests. Next optimization:
+update/cache compact animated material records while preserving immutable
+in-flight buffers/texture routing; simply caching all eight full tables would
+consume roughly725MiB and is not an appropriate default fix for the phone.
+
+Animation findings
+Authoritative material source: original pak0.pk3 scripts/models.shader and its
+teleporter textures. Authored edge pulse is restored independently of upscaling.
+Phone captures show the previous flat glowing left edge now exposes its base
+texture and pulse. Reactive mask makes the central energy more temporally active.
+Phone center-region mean RGB temporal standard deviation,8 matched fixedtime50
+captures: oldbaseline3.52, edge/history12.62, edge/reactive29.97 (0-255). This is
+animation activity, not an error-to-truth metric. Wall mean pixel temporal std
+~1.21 vs1.19 for edge/history and edge/reactive. See animation metrics/ROIs.
+
+Catalyst full reactive rejection increases central FX temporal std6.88->13.35
+and mean pixel temporal std14.10->23.02; static wall pixel std1.18->1.17. Visually
+it exposes substantial grain on the teleporter. Retain opt-in experiment, choose
+reactive OFF for Catalyst gameplay. Mac uses its documented legacy accumulator,
+not Apple's temporal denoiser; this does not invalidate the phone result.
+Right orange/body highlights remain overbright. The body emissive mask is
+actually authored circuit traces, not a blanket mask; no speculative removal.
+Original PC truth at this exact pose was unavailable, so do not claim parity.
+
+Phone evidence collected BEFORE meeting handoff
+1434x660 scene ->2868x1320 output. Spatial + reactive, RT488x224 (.34): final
+clean20sec run39.34fps; earlier same-path run27.85fps. RT717x330 (.50):21.95fps.
+Earlier bilinear29.25fps and Spatial39.69fps are not a reliable isolated upscaler
+speedup because conditions varied (thermal2). Prefer .34 for phone balance;
+.50 visibly improves detail but costs throughput in this sample.
+spatial_perf1 and bilinear_perf2 reported GPU status5 and are REJECTED entirely.
+No assertion establishes Spatial as their cause; backend instability remains
+open. Accepted capture runs including API+shader validation had zero failures.
+The phone's MetalFX/ANE path differs from Mac; never transplant Mac FPS to iPhone.
+
+Validation and regression
+Final Catalyst and generic iOS Release builds SUCCEEDED. git diff --check clean.
+Final-source API+shader validated captures: cat_legacy_on/off (8 frames each),
+high_authored_rt_dm4_final and t5_fog_rt_dm4_final (2 each), native q3dm1 spawn
+control (2). Earlier Spatial medium/bilinear/edge and phone validation recorded
+in measurements.json. Every accepted capture frame completed GPU status4, zero
+status5; own Q3_RT window screenshots inspected, not desktop screenshots.
+Fresh binary timestamps/source hashes recorded; STALE_LOG=0. Capture harness
+window_capture_verified flags are intentionally left false (automatic tool does
+not attest human/model inspection); inspection is recorded in this report.
+
+q3tourney5 final first-frame MAE vs accepted t5cache_on,0-255:
+height .943809; fog .472638. Both visually preserve accepted height/fog appearance;
+small differences remain compatible with temporal/render variation. Sky excluded
+from Catalyst acceptance per known platform issue. Native q3dm1 also renders a
+valid spawn view without validation failures. No new debug mode; reactive A/B
+uses the same scene and fixed animation steps rather than global TAA disable.
+
+Would another engineer notice before/after? YES: previously solid bright left
+edge now has its original base and pulse; opt-in reactive makes moving energy
+more distinct, with the documented grain tradeoff. Spatial detail difference is
+modest; it is genuine MetalFX rather than the prior bilinear final upscale.
+
+Artifacts and commands
+B=build/dm4-spatial-20261015. Detailed manifests/logs under B/case, captures under
+build/saved-map-materials-20261014/frames/case. Visuals: B/reactivity-compare.png,
+B/trace-quality-compare.png, B/catalyst-reactive-compare.png,
+B/final-regression-windows.png. Binary build logs B/catalyst-legacy-reactive-build.log
+(points to complete Xcode log) and B/iphone-final-build.log.
+Build: Q3_BUILD_CONFIGURATION=Release ./script/build_and_run.sh --build-only.
+Generic iOS: xcodebuild -project Quake3-iOS.xcodeproj -scheme Quake3-iOS
+-configuration Release -destination generic/platform=iOS -derivedDataPath
+/Users/targus/Library/Developer/Xcode/DerivedData/Quake3GraphicsDiagnostics-20261013
+Q3_STAGE_SKIP_PBR_ASSETS=1 build.
+Runs: python3 B/catalyst_uncapped.py NAME BACKEND QUALITY TRACE;
+capture adds final argument capture and uses Pillow Python. Reactive fallback
+comparison: CAT_REACTIVE=0/1 python B/catalyst_legacy_reactive.py ... capture.
+Regression: python B/regression_final.py; native: python B/native_spawn_control.py.
+Phone harnesses archived for later use, not invoked after handoff.
+
+ddemby/docs
+brains_list and semantic searches performed at session start before compaction.
+Verdicts queries covered MetalFX spatial/temporal/reactive, Stage29 pixel formats,
+Catalyst fallback and animation cache. Relevant: c1d405c5 verifies medium/low
+format assertion fixed (AGENTS stale native-only warning);77be8219 disables
+Catalyst MetalFX denoiser for ANE failures;04780e7d original denoised scaler.
+Reactive/animation-specific results weak: reformulated into sources/Quake_IoS,
+then inspected local shader programs, renderer, SDK headers and Apple docs.
+https://developer.apple.com/videos/play/wwdc2022/10103/ (perceptual spatial)
+https://developer.apple.com/videos/play/wwdc2025/211/ (denoised reactive masks)
+User transcript /Users/targus/Downloads/wwdc2022-10103.txt read.
+
+Remaining ranked work
+1. Compact animated-material updates to remove recurring CPU rebuilds without
+   hundreds of MiB of extra cache; separate measured performance increment.
+2. Review remaining saturated right-side body/emissive presentation against
+   original PC/RTX truth when /Volumes/iOS/Projects/RTX_Truth is available.
+3. More phone thermal-controlled paired tests when device returns; final fallback
+   code compiles for iOS but was not installed after meeting handoff.
+4. Single temporal denoise/upscale-to-display path: NOT implemented/tested as a
+   replacement here. Current .34RT * .5scene makes trace->display roughly5.9x;
+   validated current denoiser is operating near3x to scene. A single-stage path
+   needs more RT input pixels and revised hybrid composition, not just wiring
+   the provided temporal sample into a second temporal upscale pass.

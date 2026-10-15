@@ -1,0 +1,10 @@
+{
+  "start_commit": "d7a824b3b992cccd77a7db01bc9fe8a1f17b4783",
+  "source_sha256": {
+    "Quake3-iOS/MetalView.swift": "026c7f6820c7d7bbf2134b51e7cca39e517704e5de4b1574a536c2683b89ff14",
+    "code/ios/metal_renderer_stub.c": "8c35f06469702995d3bd163ec94b296418089593d23f9965ad57b6a3ec93bb13"
+  },
+  "catalyst_build_log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/catalyst-legacy-reactive-build.log",
+  "iphone_build_log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/iphone-final-build.log",
+  "final_source_commit": "90456f742ccb6a71b4b2be4f0d666553a34aeaa7"
+}

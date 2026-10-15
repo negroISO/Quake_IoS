@@ -1,0 +1,14 @@
+from pathlib import Path
+import json,re,statistics
+import numpy as np
+from PIL import Image,ImageDraw
+R=Path(__file__).resolve().parents[2];B=R/'build/dm4-spatial-20261015';F=R/'build/saved-map-materials-20261014/frames'
+result={}
+canvas=Image.new('RGB',(1280,760));d=ImageDraw.Draw(canvas)
+for row,name in enumerate(['cat_legacy_off','cat_legacy_on']):
+ p=F/(name+'_rt_20261015');m=json.loads((p/'manifest.json').read_text());images=[Image.open(x).convert('RGB') for x in m['pngs']];a=np.array([np.array(x,dtype=np.float32) for x in images]);result[name]={}
+ for label,box in {'center_energy':[600,300,675,590],'static_wall':[150,150,330,400],'edge':[500,250,560,500]}.items():
+  x0,y0,x1,y1=box;v=a[:,y0:y1,x0:x1];result[name][label]={'box':box,'temporal_std_mean_rgb':float(v.mean((1,2,3)).std()),'mean_pixel_temporal_std':float(v.std(0).mean())}
+ for col,i in enumerate([0,2,4,6]):
+  crop=images[i].crop((430,70,870,750));crop.thumbnail((320,355));canvas.paste(crop,(col*320,row*380+20));d.text((col*320+5,row*380+5),name+' frame '+str(100+i*10),fill='white')
+canvas.save(B/'catalyst-reactive-compare.png');(B/'catalyst-animation-metrics.json').write_text(json.dumps(result,indent=2));print(json.dumps(result,indent=2))

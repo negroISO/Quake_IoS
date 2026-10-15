@@ -1,0 +1,7 @@
+from pathlib import Path
+import os,sys
+R=Path(__file__).resolve().parents[2]
+os.environ.update(Q3_CATALYST_APP=str(R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app'),Q3_TEST_SOURCE_ID='dm4-final',Q3_WINDOW_HELPER='/Users/targus/Movies/Quake3-Overnight-20261013/catalyst-motion-20261014/windows_all')
+sys.path.insert(0,str(R/'build/saved-map-materials-20261014'))
+from capture_catalyst import run
+run(dict(name='dm4_increment_dm1_control',map='q3dm1',pos=[216.0, 1328.0, 24.0, 360.0],prefix='set r_rt_denoise 1;set r_rt_taa 1',environment=dict(Q3_MATCH_PROFILE='metal_1280_25',Q3_UPSCALE_QUALITY='native',Q3_RT_REACTIVE_FX='0')),'rt',suffix='_20261015')

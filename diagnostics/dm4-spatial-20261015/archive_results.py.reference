@@ -1,0 +1,34 @@
+from pathlib import Path
+import json,re,statistics,shutil,hashlib,subprocess
+R=Path(__file__).resolve().parents[2];B=R/'build/dm4-spatial-20261015';F=R/'build/saved-map-materials-20261014/frames';D=R/'diagnostics/dm4-spatial-20261015';D.mkdir(exist_ok=True)
+summary={'start_commit':'d7a824b3b992cccd77a7db01bc9fe8a1f17b4783','phone':{},'catalyst':{},'validation':{}}
+for p in B.glob('*/manifest.json'):
+ m=json.loads(p.read_text());name=p.parent.name
+ if m.get('mode')!='perf':continue
+ lines=(p.parent/'run.log').read_text(errors='replace').splitlines();span=lines[m.get('begin_line',0):m.get('end_line',0)]
+ frames=[x for x in span if '[MTL-FRAME] frame=' in x]
+ q={'artifact':str(p.parent),'valid':bool(m.get('ready') and not m.get('bad_markers')),'bad_markers':m.get('bad_markers',[]),'environment':m['environment'],'measured_seconds':m.get('end',0)-m.get('begin',0),'frames':len(frames)}
+ if frames and q['measured_seconds']>0:
+  q['fps']=len(frames)/q['measured_seconds'];q['gpu_command_median_ms']=statistics.median(float(re.search(r' gpu=([0-9.]+)',x)[1]) for x in frames)
+  den=[float(re.search(r' gpu=([0-9.]+)',x)[1]) for x in span if '[MTL4-PERF]' in x and 'effect=denoiser' in x]
+  q['metalfx4_denoise_median_ms']=statistics.median(den) if den else None
+  rebuilds=re.findall(r'material refresh ([0-9.]+) ms sig=(\w+)','\n'.join(span))
+  q['cpu_material_rebuilds']={'count':len(rebuilds),'total_logged_ms':sum(float(x[0]) for x in rebuilds),'unique_signatures':len(set(x[1] for x in rebuilds))}
+ q['thermal_states']=sorted(set(re.findall(r'thermal=(\d+)', '\n'.join(span))))
+ if 'pass_medians_ms' in m:q['pass_medians_ms']=m['pass_medians_ms']
+ summary['catalyst' if m.get('platform')=='Mac Catalyst' else 'phone'][name]=q
+names=['cat_final_spatial_rt_20261015','cat_legacy_on_rt_20261015','cat_legacy_off_rt_20261015','high_authored_rt_dm4_final','t5_fog_rt_dm4_final','dm4_increment_dm1_control_rt_20261015','dm4_spatial_metalfx_rt_20261015','dm4_spatial_bilinear_rt_20261015','dm4_edge_metalfx_rt_20261015','dm4_reactive_metalfx_rt_20261015']
+for name in names:
+ p=F/name/'manifest.json'
+ if p.exists():summary['validation'][name]=json.loads(p.read_text())
+for name in ['spatial_validated','edge_reactive_validated','edge_history_anim','edge_trace50_anim']:
+ summary['validation'][name]=json.loads((B/name/'manifest.json').read_text())
+summary['catalyst_animation']=json.loads((B/'catalyst-animation-metrics.json').read_text())
+summary['phone_animation']=json.loads((B/'animation-metrics.json').read_text())
+(D/'measurements.json').write_text(json.dumps(summary,indent=2))
+for f in ['phone.py','phone_options.py','catalyst_uncapped.py','catalyst_legacy_reactive.py','regression_final.py','native_spawn_control.py','analyze_final.py','archive_results.py']:
+ shutil.copy2(B/f,D/(f+'.reference'))
+shutil.copy2(R/'build/saved-map-materials-20261014/capture_catalyst.py',D/'capture_catalyst.py.reference')
+identity={'start_commit':summary['start_commit'],'source_sha256':{str(p.relative_to(R)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [R/'Quake3-iOS/MetalView.swift',R/'code/ios/metal_renderer_stub.c']},'catalyst_build_log':str(B/'catalyst-legacy-reactive-build.log'),'iphone_build_log':str(B/'iphone-final-build.log')}
+(D/'build-identity.json').write_text(json.dumps(identity,indent=2))
+print('Archived',D)

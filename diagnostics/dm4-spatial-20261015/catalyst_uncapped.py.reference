@@ -1,0 +1,56 @@
+from pathlib import Path
+import os,sys,json,subprocess,time,re,statistics
+R=Path(__file__).resolve().parents[2]
+B=R/'build/dm4-spatial-20261015'
+EXE=R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT'
+HELPER='/Users/targus/Movies/Quake3-Overnight-20261013/catalyst-motion-20261014/windows_all'
+name,backend,quality,scale=sys.argv[1:5]
+mode=sys.argv[5] if len(sys.argv)>5 else 'perf'
+base=json.loads((B/'final_spatial_perf/manifest.json').read_text())['environment']
+cmd=base['Q3_LAUNCH_COMMAND'].replace('set r_rt_trace_scale .34','set r_rt_trace_scale '+scale).replace('set r_rt_perf_hud 0','set r_rt_perf_hud 1').replace('DM4_READY','CATALYST_DM4_READY')
+if mode=='perf':cmd+=';com_maxfps 120;com_maxfpsUnfocused 120'
+assert len((cmd+'\n').encode())<=1022
+env=dict(base,Q3_MATCH_PROFILE='metal_1280_25',Q3_SPATIAL_UPSCALER=backend,Q3_UPSCALE_QUALITY=quality,Q3_LAUNCH_COMMAND=cmd,Q3_TELEMETRY_HOST='127.0.0.1')
+if mode=='capture':
+ sys.path.insert(0,str(R/'build/saved-map-materials-20261014'))
+ os.environ.update(Q3_CATALYST_APP=str(EXE.parents[2]),Q3_TEST_SOURCE_ID='dm4-final',Q3_WINDOW_HELPER=HELPER)
+ from capture_catalyst import run
+ prefix=cmd.split(';developer')[0].replace('set r_rt_perf_hud 1','set r_rt_perf_hud 0')
+ v=dict(name=name,map='q3dm4',pos=[-330.1409,1122.42126,-231.875,-45.2746582],prefix=prefix,extra='cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown',environment=dict(Q3_MATCH_PROFILE='metal_1280_25',Q3_UPSCALE_QUALITY=quality,Q3_SPATIAL_UPSCALER=backend,Q3_RT_REACTIVE_FX='1',Q3_CAPTURE_FRAMES='4'))
+ run(v,'rt',suffix='_20261015');sys.exit()
+out=B/name;out.mkdir(exist_ok=False)
+m=dict(environment=env,platform='Mac Catalyst',executable=str(EXE),mtime=EXE.stat().st_mtime,start=time.time(),mode=mode)
+with (out/'run.log').open('w') as log:
+ p=subprocess.Popen([str(EXE),'-ApplePersistenceIgnoreState','YES'],env=dict(os.environ,**env),cwd=R,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+ m['pid']=p.pid
+ try:
+  deadline=time.monotonic()+120
+  while p.poll() is None and time.monotonic()<deadline:
+   text=(out/'run.log').read_text(errors='replace')
+   if re.search(r'(?m)^CATALYST_DM4_READY\s*$',text):break
+   if 'failed assertion' in text or re.search(r'\[MTL-FRAME\].*status=5',text):raise RuntimeError('GPU failure')
+   time.sleep(.5)
+  else:raise RuntimeError('Not ready')
+  m['ready']=True;time.sleep(10)
+  m['begin_line']=len((out/'run.log').read_text().splitlines());m['begin']=time.time()
+  time.sleep(20)
+  m['end']=time.time();text=(out/'run.log').read_text();m['end_line']=len(text.splitlines())
+  windows=json.loads(subprocess.check_output([HELPER],text=True));m['own_windows']=[x for x in windows['windows'] if x.get('kCGWindowOwnerPID')==p.pid and x.get('kCGWindowName')=='Q3_RT' and x.get('kCGWindowLayer')==0]
+  if windows['screenCaptureAllowed'] and m['own_windows']:
+   subprocess.run(['/usr/sbin/screencapture','-x','-l',str(m['own_windows'][0]['kCGWindowNumber']),str(out/'window.png')],check=True)
+ finally:
+  p.terminate()
+  try:p.wait(timeout=10)
+  except subprocess.TimeoutExpired:p.kill();p.wait()
+text=(out/'run.log').read_text()
+m['bad_markers']=[x for x in text.splitlines() if 'failed assertion' in x or '[RT] disabling RT' in x or re.search(r'\[MTL-FRAME\].*status=5',x)]
+lines=text.splitlines()[m['begin_line']:m['end_line']]
+frames=[x for x in lines if '[MTL-FRAME] frame=' in x]
+m['fps']=len(frames)/(m['end']-m['begin'])
+m['median_gpu_ms']=statistics.median(float(re.search(r' gpu=([0-9.]+)',x)[1]) for x in frames)
+passes=[dict((k,float(v)) for k,v in re.findall(r'(\w+)=([0-9.]+)ms',x)) for x in lines if '[RT-PERF] trace=' in x]
+m['pass_medians_ms']={k:statistics.median(x[k] for x in passes if k in x) for k in passes[0]} if passes else {}
+m['thermal_states']=sorted(set(re.findall(r'thermal=(\d+)', '\n'.join(lines))))
+m['backend_logs']=[x for x in text.splitlines() if '[Q3-SPATIAL]' in x or '[Q3-UPSCALE] targets' in x or '[RT-DENOISE]' in x or '[RT] overlay active' in x]
+(out/'manifest.json').write_text(json.dumps(m,indent=2));print(json.dumps({k:m[k] for k in ['fps','median_gpu_ms','pass_medians_ms','thermal_states','bad_markers']},indent=2))
+if m['bad_markers']:sys.exit(2)

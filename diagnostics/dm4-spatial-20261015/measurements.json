@@ -1,0 +1,2464 @@
+{
+  "start_commit": "d7a824b3b992cccd77a7db01bc9fe8a1f17b4783",
+  "phone": {
+    "bilinear_perf2": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/bilinear_perf2",
+      "valid": false,
+      "bad_markers": [
+        "[MTL-FRAME] frame=975 dbg=971 slot=1 inflight=0/1/0 sem=0.00ms drawable=0.02ms q3=0.59ms cpuCommit=5.74ms gpu=0.00ms completeWall=0.06ms world=156 entity=18 rt=1.00 envFace=- spike=- status=5",
+        "[MTL-FRAME] frame=976 dbg=972 slot=2 inflight=0/1/0 sem=0.00ms drawable=0.01ms q3=0.52ms cpuCommit=46.63ms gpu=0.00ms completeWall=0.04ms world=156 entity=18 rt=1.00 envFace=- spike=- status=5",
+        "[MTL-FRAME] frame=977 dbg=973 slot=0 inflight=0/1/0 sem=0.00ms drawable=0.01ms q3=0.68ms cpuCommit=5.78ms gpu=0.00ms completeWall=0.04ms world=156 entity=18 rt=1.00 envFace=- spike=- status=5",
+        "[MTL-FRAME] frame=978 dbg=974 slot=1 inflight=0/1/0 sem=0.00ms drawable=0.03ms q3=0.40ms cpuCommit=35.44ms gpu=0.00ms completeWall=0.04ms world=156 entity=18 rt=1.00 envFace=- spike=- status=5",
+        "[MTL-FRAME] frame=979 dbg=975 slot=2 inflight=0/1/0 sem=0.00ms drawable=0.01ms q3=0.43ms cpuCommit=4.79ms gpu=0.00ms completeWall=0.04ms world=156 entity=18 rt=1.00 envFace=- spike=- status=5",
+        "[MTL-FRAME] frame=980 dbg=976 slot=0 inflight=0/1/0 sem=0.00ms drawable=0.03ms q3=0.44ms cpuCommit=5.35ms gpu=0.00ms completeWall=0.04ms world=156 entity=18 rt=1.00 envFace=- spike=- status=5",
+        "[MTL-FRAME] frame=981 dbg=977 slot=1 inflight=0/1/0 sem=0.00ms drawable=0.01ms q3=0.25ms cpuCommit=5.21ms gpu=0.00ms completeWall=0.04ms world=156 entity=18 rt=1.00 envFace=- spike=- status=5",
+        "[MTL-FRAME] frame=982 dbg=978 slot=2 inflight=0/1/0 sem=0.00ms drawable=0.02ms q3=0.32ms cpuCommit=41.04ms gpu=0.00ms completeWall=0.04ms world=156 entity=18 rt=1.00 envFace=- spike=- status=5"
+      ],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "bilinear",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1"
+      },
+      "measured_seconds": 20.00207805633545,
+      "frames": 516,
+      "fps": 25.797319585829854,
+      "gpu_command_median_ms": 23.295,
+      "metalfx4_denoise_median_ms": 4.637,
+      "cpu_material_rebuilds": {
+        "count": 171,
+        "total_logged_ms": 4935.27,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "2"
+      ]
+    },
+    "final_spatial_perf": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/final_spatial_perf",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_RT_REACTIVE_FX": "1"
+      },
+      "measured_seconds": 20.00436782836914,
+      "frames": 787,
+      "fps": 39.34140817406477,
+      "gpu_command_median_ms": 10.82,
+      "metalfx4_denoise_median_ms": 2.2345,
+      "cpu_material_rebuilds": {
+        "count": 200,
+        "total_logged_ms": 5295.97,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "2"
+      ]
+    },
+    "spatial_perf1": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/spatial_perf1",
+      "valid": false,
+      "bad_markers": [
+        "[MTL-FRAME] frame=12 dbg=8 slot=1 inflight=3/3/2 sem=2953.31ms drawable=0.65ms q3=0.82ms cpuCommit=2958.89ms gpu=16.01ms completeWall=6038.15ms world=495 entity=31 rt=1.00 envFace=- spike=cpu+sem status=5"
+      ],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1"
+      },
+      "measured_seconds": 0,
+      "frames": 0,
+      "thermal_states": []
+    },
+    "edge_reactive_perf1": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/edge_reactive_perf1",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_RT_REACTIVE_FX": "1"
+      },
+      "measured_seconds": 20.001631021499634,
+      "frames": 557,
+      "fps": 27.847728987765247,
+      "gpu_command_median_ms": 25.26,
+      "metalfx4_denoise_median_ms": 4.585,
+      "cpu_material_rebuilds": {
+        "count": 200,
+        "total_logged_ms": 5983.54,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "2"
+      ]
+    },
+    "bilinear_perf1": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/bilinear_perf1",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "bilinear",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1"
+      },
+      "measured_seconds": 20.002158164978027,
+      "frames": 585,
+      "fps": 29.24684402427545,
+      "gpu_command_median_ms": 27.93,
+      "metalfx4_denoise_median_ms": 4.507,
+      "cpu_material_rebuilds": {
+        "count": 200,
+        "total_logged_ms": 5604.11,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "2"
+      ]
+    },
+    "spatial_perf2": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/spatial_perf2",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1"
+      },
+      "measured_seconds": 20.002679109573364,
+      "frames": 794,
+      "fps": 39.694682679781046,
+      "gpu_command_median_ms": 10.69,
+      "metalfx4_denoise_median_ms": 2.2255000000000003,
+      "cpu_material_rebuilds": {
+        "count": 200,
+        "total_logged_ms": 5115.61,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "2"
+      ]
+    },
+    "edge_trace50_perf": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/edge_trace50_perf",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .5;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_RT_REACTIVE_FX": "1"
+      },
+      "measured_seconds": 20.00148892402649,
+      "frames": 439,
+      "fps": 21.94836602752397,
+      "gpu_command_median_ms": 46.83,
+      "metalfx4_denoise_median_ms": 7.3614999999999995,
+      "cpu_material_rebuilds": {
+        "count": 199,
+        "total_logged_ms": 6044.7,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "2"
+      ]
+    }
+  },
+  "catalyst": {
+    "cat_bilinear_perf": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/cat_bilinear_perf",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo CATALYST_DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "bilinear",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_RT_REACTIVE_FX": "1",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_TELEMETRY_HOST": "127.0.0.1"
+      },
+      "measured_seconds": 20.00427508354187,
+      "frames": 500,
+      "fps": 24.994657287599754,
+      "gpu_command_median_ms": 3.86,
+      "metalfx4_denoise_median_ms": null,
+      "cpu_material_rebuilds": {
+        "count": 200,
+        "total_logged_ms": 8903.75,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "0"
+      ],
+      "pass_medians_ms": {
+        "trace": 2.1,
+        "entityAS": 0.0,
+        "denoise": 0.0,
+        "blend": 0.1,
+        "raster": 1.8,
+        "entity": 0.0,
+        "post": 0.0,
+        "ui": 0.0,
+        "total": 5.2,
+        "cpuUpload": 0.0,
+        "cpuASEncode": 0.0,
+        "cpuMaterials": 0.0
+      }
+    },
+    "cat_bilinear_uncapped": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/cat_bilinear_uncapped",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo CATALYST_DM4_READY;cg_drawFPS 1;com_maxfps 120;com_maxfpsUnfocused 120",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "bilinear",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_RT_REACTIVE_FX": "1",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_TELEMETRY_HOST": "127.0.0.1"
+      },
+      "measured_seconds": 20.00511407852173,
+      "frames": 1399,
+      "fps": 69.93211808284667,
+      "gpu_command_median_ms": 2.26,
+      "metalfx4_denoise_median_ms": null,
+      "cpu_material_rebuilds": {
+        "count": 200,
+        "total_logged_ms": 8560.85,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "0"
+      ],
+      "pass_medians_ms": {
+        "trace": 0.8,
+        "entityAS": 0.0,
+        "denoise": 0.0,
+        "blend": 0.0,
+        "raster": 0.7,
+        "entity": 0.0,
+        "post": 0.0,
+        "ui": 0.0,
+        "total": 2.0,
+        "cpuUpload": 0.0,
+        "cpuASEncode": 0.0,
+        "cpuMaterials": 0.0
+      }
+    },
+    "cat_trace50_uncapped": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/cat_trace50_uncapped",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .5;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo CATALYST_DM4_READY;cg_drawFPS 1;com_maxfps 120;com_maxfpsUnfocused 120",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_RT_REACTIVE_FX": "1",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_TELEMETRY_HOST": "127.0.0.1"
+      },
+      "measured_seconds": 20.002948999404907,
+      "frames": 1400,
+      "fps": 69.98968002376301,
+      "gpu_command_median_ms": 2.97,
+      "metalfx4_denoise_median_ms": null,
+      "cpu_material_rebuilds": {
+        "count": 200,
+        "total_logged_ms": 8676.47,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "0"
+      ],
+      "pass_medians_ms": {
+        "trace": 1.4,
+        "entityAS": 0.0,
+        "denoise": 0.0,
+        "blend": 0.0,
+        "raster": 0.8,
+        "entity": 0.0,
+        "post": 0.0,
+        "ui": 0.0,
+        "total": 2.6,
+        "cpuUpload": 0.0,
+        "cpuASEncode": 0.0,
+        "cpuMaterials": 0.0
+      }
+    },
+    "cat_spatial_uncapped": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/cat_spatial_uncapped",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo CATALYST_DM4_READY;cg_drawFPS 1;com_maxfps 120;com_maxfpsUnfocused 120",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_RT_REACTIVE_FX": "1",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_TELEMETRY_HOST": "127.0.0.1"
+      },
+      "measured_seconds": 20.005115032196045,
+      "frames": 1394,
+      "fps": 69.68217867063046,
+      "gpu_command_median_ms": 2.43,
+      "metalfx4_denoise_median_ms": null,
+      "cpu_material_rebuilds": {
+        "count": 200,
+        "total_logged_ms": 8685.6,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "0"
+      ],
+      "pass_medians_ms": {
+        "trace": 0.9,
+        "entityAS": 0.0,
+        "denoise": 0.0,
+        "blend": 0.0,
+        "raster": 0.7,
+        "entity": 0.0,
+        "post": 0.0,
+        "ui": 0.0,
+        "total": 2.0,
+        "cpuUpload": 0.0,
+        "cpuASEncode": 0.0,
+        "cpuMaterials": 0.0
+      }
+    },
+    "cat_high_uncapped": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/cat_high_uncapped",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo CATALYST_DM4_READY;cg_drawFPS 1;com_maxfps 120;com_maxfpsUnfocused 120",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "high",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_RT_REACTIVE_FX": "1",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_TELEMETRY_HOST": "127.0.0.1"
+      },
+      "measured_seconds": 20.003511905670166,
+      "frames": 1399,
+      "fps": 69.9377192663575,
+      "gpu_command_median_ms": 3.3,
+      "metalfx4_denoise_median_ms": null,
+      "cpu_material_rebuilds": {
+        "count": 200,
+        "total_logged_ms": 8703.8,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "0"
+      ],
+      "pass_medians_ms": {
+        "trace": 1.35,
+        "entityAS": 0.0,
+        "denoise": 0.0,
+        "blend": 0.0,
+        "raster": 0.75,
+        "entity": 0.0,
+        "post": 0.0,
+        "ui": 0.0,
+        "total": 2.5,
+        "cpuUpload": 0.0,
+        "cpuASEncode": 0.0,
+        "cpuMaterials": 0.0
+      }
+    },
+    "cat_selected_perf": {
+      "artifact": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/dm4-spatial-20261015/cat_selected_perf",
+      "valid": true,
+      "bad_markers": [],
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 1;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo CATALYST_DM4_READY;cg_drawFPS 1;com_maxfps 120;com_maxfpsUnfocused 120",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "high",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_RT_REACTIVE_FX": "0",
+        "Q3_RT_ANIM_MATERIAL_CACHE_DIAG": "1",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_TELEMETRY_HOST": "127.0.0.1"
+      },
+      "measured_seconds": 20.009742736816406,
+      "frames": 1397,
+      "fps": 69.81599005916384,
+      "gpu_command_median_ms": 3.31,
+      "metalfx4_denoise_median_ms": null,
+      "cpu_material_rebuilds": {
+        "count": 200,
+        "total_logged_ms": 8807.66,
+        "unique_signatures": 8
+      },
+      "thermal_states": [
+        "0"
+      ],
+      "pass_medians_ms": {
+        "trace": 1.7,
+        "entityAS": 0.0,
+        "denoise": 0.0,
+        "blend": 0.0,
+        "raster": 0.9,
+        "entity": 0.0,
+        "post": 0.0,
+        "ui": 0.0,
+        "total": 3.1,
+        "cpuUpload": 0.0,
+        "cpuASEncode": 0.0,
+        "cpuMaterials": 0.0
+      }
+    }
+  },
+  "validation": {
+    "cat_final_spatial_rt_20261015": {
+      "name": "cat_final_spatial_rt_20261015",
+      "view": {
+        "name": "cat_final_spatial",
+        "map": "q3dm4",
+        "pos": [
+          -330.1409,
+          1122.42126,
+          -231.875,
+          -45.2746582
+        ],
+        "prefix": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2",
+        "extra": "cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown",
+        "environment": {
+          "Q3_MATCH_PROFILE": "metal_1280_25",
+          "Q3_UPSCALE_QUALITY": "medium",
+          "Q3_SPATIAL_UPSCALER": "metalfx",
+          "Q3_RT_REACTIVE_FX": "1",
+          "Q3_CAPTURE_FRAMES": "4"
+        }
+      },
+      "mode": "rt",
+      "environment": {
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "Q3_DISABLE_PSO_ARCHIVE": "1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; set bot_minplayers 0;set r_pbrMaterials 1;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;devmap q3dm4; wait 20; noclip; wait 2; setviewpos -330.1409 1122.42126 -231.875 -45.2746582; cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist",
+        "Q3_CAPTURE_FRAME_DIR": "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_final_spatial_rt_20261015",
+        "Q3_CAPTURE_FRAMES": "4",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_RT_REACTIVE_FX": "1"
+      },
+      "argv": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+        "-ApplePersistenceIgnoreState",
+        "YES"
+      ],
+      "source_id": "dm4-final",
+      "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "executable_mtime": 1792087006.262962,
+      "start": 1792087304.924408,
+      "capture_frames": [
+        100,
+        110,
+        120,
+        130
+      ],
+      "nominal_game_interval": 0.5,
+      "platform": "Mac Catalyst",
+      "trace_requested": false,
+      "pid": 93072,
+      "own_windows": [
+        {
+          "kCGWindowAlpha": 1,
+          "kCGWindowBounds": {
+            "Height": 768,
+            "Width": 1024,
+            "X": 556,
+            "Y": 186
+          },
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowName": "Q3_RT",
+          "kCGWindowNumber": 7091,
+          "kCGWindowOwnerName": "Q3_RT",
+          "kCGWindowOwnerPID": 93072,
+          "kCGWindowSharingState": 1,
+          "kCGWindowStoreType": 1
+        }
+      ],
+      "screen_capture_access": true,
+      "window_capture_exit": 0,
+      "window_capture_output": "",
+      "frames_written": [
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_final_spatial_rt_20261015/frame_000100.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_final_spatial_rt_20261015/frame_000110.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_final_spatial_rt_20261015/frame_000120.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_final_spatial_rt_20261015/frame_000130.tga",
+          "1280x960"
+        ]
+      ],
+      "ready_marker": true,
+      "rt_pipeline_ready": true,
+      "rt_overlay_active": true,
+      "api_validation": true,
+      "shader_validation": true,
+      "trace_started": false,
+      "trace_completed": false,
+      "launch_exit": -15,
+      "pngs": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_final_spatial_rt_20261015/cat_final_spatial_rt_20261015_dm4-final_frame_000100.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_final_spatial_rt_20261015/cat_final_spatial_rt_20261015_dm4-final_frame_000110.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_final_spatial_rt_20261015/cat_final_spatial_rt_20261015_dm4-final_frame_000120.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_final_spatial_rt_20261015/cat_final_spatial_rt_20261015_dm4-final_frame_000130.png"
+      ],
+      "capture_files": [
+        {
+          "relative": "frame_000100.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000110.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000120.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000130.tga",
+          "bytes": 4915218
+        }
+      ],
+      "frame_metadata": [],
+      "end": 1792087313.395382,
+      "frame_gpu_statuses": {
+        "100": 4,
+        "110": 4,
+        "120": 4,
+        "130": 4
+      },
+      "failed_gpu_frames": [],
+      "rt_trace_scale_observed": 0.34,
+      "rt_trace_scale_requested": 0.34,
+      "rt_scale_matched": true,
+      "status": "CAPTURED",
+      "capture_scope": "final drawable readback",
+      "window_capture_verified": false,
+      "fixed_geometry_verified": true
+    },
+    "cat_legacy_on_rt_20261015": {
+      "name": "cat_legacy_on_rt_20261015",
+      "view": {
+        "name": "cat_legacy_on",
+        "map": "q3dm4",
+        "pos": [
+          -330.1409,
+          1122.42126,
+          -231.875,
+          -45.2746582
+        ],
+        "prefix": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2",
+        "extra": "cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown",
+        "environment": {
+          "Q3_MATCH_PROFILE": "metal_1280_25",
+          "Q3_UPSCALE_QUALITY": "high",
+          "Q3_SPATIAL_UPSCALER": "metalfx",
+          "Q3_RT_REACTIVE_FX": "1",
+          "Q3_CAPTURE_FRAMES": "8"
+        }
+      },
+      "mode": "rt",
+      "environment": {
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "Q3_DISABLE_PSO_ARCHIVE": "1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "high",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; set bot_minplayers 0;set r_pbrMaterials 1;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;devmap q3dm4; wait 20; noclip; wait 2; setviewpos -330.1409 1122.42126 -231.875 -45.2746582; cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist",
+        "Q3_CAPTURE_FRAME_DIR": "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_on_rt_20261015",
+        "Q3_CAPTURE_FRAMES": "8",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_RT_REACTIVE_FX": "1"
+      },
+      "argv": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+        "-ApplePersistenceIgnoreState",
+        "YES"
+      ],
+      "source_id": "dm4-final",
+      "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "executable_mtime": 1792087427.3584492,
+      "start": 1792087441.7781508,
+      "capture_frames": [
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160,
+        170
+      ],
+      "nominal_game_interval": 0.5,
+      "platform": "Mac Catalyst",
+      "trace_requested": false,
+      "pid": 93612,
+      "own_windows": [
+        {
+          "kCGWindowAlpha": 1,
+          "kCGWindowBounds": {
+            "Height": 768,
+            "Width": 1024,
+            "X": 556,
+            "Y": 186
+          },
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowName": "Q3_RT",
+          "kCGWindowNumber": 7111,
+          "kCGWindowOwnerName": "Q3_RT",
+          "kCGWindowOwnerPID": 93612,
+          "kCGWindowSharingState": 1,
+          "kCGWindowStoreType": 1
+        }
+      ],
+      "screen_capture_access": true,
+      "window_capture_exit": 0,
+      "window_capture_output": "",
+      "frames_written": [
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_on_rt_20261015/frame_000100.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_on_rt_20261015/frame_000110.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_on_rt_20261015/frame_000120.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_on_rt_20261015/frame_000130.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_on_rt_20261015/frame_000140.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_on_rt_20261015/frame_000150.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_on_rt_20261015/frame_000160.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_on_rt_20261015/frame_000170.tga",
+          "1280x960"
+        ]
+      ],
+      "ready_marker": true,
+      "rt_pipeline_ready": true,
+      "rt_overlay_active": true,
+      "api_validation": true,
+      "shader_validation": true,
+      "trace_started": false,
+      "trace_completed": false,
+      "launch_exit": -15,
+      "pngs": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_on_rt_20261015/cat_legacy_on_rt_20261015_dm4-final_frame_000100.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_on_rt_20261015/cat_legacy_on_rt_20261015_dm4-final_frame_000110.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_on_rt_20261015/cat_legacy_on_rt_20261015_dm4-final_frame_000120.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_on_rt_20261015/cat_legacy_on_rt_20261015_dm4-final_frame_000130.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_on_rt_20261015/cat_legacy_on_rt_20261015_dm4-final_frame_000140.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_on_rt_20261015/cat_legacy_on_rt_20261015_dm4-final_frame_000150.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_on_rt_20261015/cat_legacy_on_rt_20261015_dm4-final_frame_000160.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_on_rt_20261015/cat_legacy_on_rt_20261015_dm4-final_frame_000170.png"
+      ],
+      "capture_files": [
+        {
+          "relative": "frame_000100.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000110.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000160.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000170.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000140.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000150.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000120.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000130.tga",
+          "bytes": 4915218
+        }
+      ],
+      "frame_metadata": [],
+      "end": 1792087451.462943,
+      "frame_gpu_statuses": {
+        "100": 4,
+        "110": 4,
+        "120": 4,
+        "130": 4,
+        "140": 4,
+        "150": 4,
+        "160": 4,
+        "170": 4
+      },
+      "failed_gpu_frames": [],
+      "rt_trace_scale_observed": 0.34,
+      "rt_trace_scale_requested": 0.34,
+      "rt_scale_matched": true,
+      "status": "CAPTURED",
+      "capture_scope": "final drawable readback",
+      "window_capture_verified": false,
+      "fixed_geometry_verified": true
+    },
+    "cat_legacy_off_rt_20261015": {
+      "name": "cat_legacy_off_rt_20261015",
+      "view": {
+        "name": "cat_legacy_off",
+        "map": "q3dm4",
+        "pos": [
+          -330.1409,
+          1122.42126,
+          -231.875,
+          -45.2746582
+        ],
+        "prefix": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2",
+        "extra": "cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown",
+        "environment": {
+          "Q3_MATCH_PROFILE": "metal_1280_25",
+          "Q3_UPSCALE_QUALITY": "high",
+          "Q3_SPATIAL_UPSCALER": "metalfx",
+          "Q3_RT_REACTIVE_FX": "0",
+          "Q3_CAPTURE_FRAMES": "8"
+        }
+      },
+      "mode": "rt",
+      "environment": {
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "Q3_DISABLE_PSO_ARCHIVE": "1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "high",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; set bot_minplayers 0;set r_pbrMaterials 1;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;devmap q3dm4; wait 20; noclip; wait 2; setviewpos -330.1409 1122.42126 -231.875 -45.2746582; cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist",
+        "Q3_CAPTURE_FRAME_DIR": "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_off_rt_20261015",
+        "Q3_CAPTURE_FRAMES": "8",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_RT_REACTIVE_FX": "0"
+      },
+      "argv": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+        "-ApplePersistenceIgnoreState",
+        "YES"
+      ],
+      "source_id": "dm4-final",
+      "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "executable_mtime": 1792087427.3584492,
+      "start": 1792087477.604458,
+      "capture_frames": [
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160,
+        170
+      ],
+      "nominal_game_interval": 0.5,
+      "platform": "Mac Catalyst",
+      "trace_requested": false,
+      "pid": 93733,
+      "own_windows": [
+        {
+          "kCGWindowAlpha": 1,
+          "kCGWindowBounds": {
+            "Height": 768,
+            "Width": 1024,
+            "X": 556,
+            "Y": 186
+          },
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowName": "Q3_RT",
+          "kCGWindowNumber": 7121,
+          "kCGWindowOwnerName": "Q3_RT",
+          "kCGWindowOwnerPID": 93733,
+          "kCGWindowSharingState": 1,
+          "kCGWindowStoreType": 1
+        }
+      ],
+      "screen_capture_access": true,
+      "window_capture_exit": 0,
+      "window_capture_output": "",
+      "frames_written": [
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_off_rt_20261015/frame_000100.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_off_rt_20261015/frame_000110.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_off_rt_20261015/frame_000120.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_off_rt_20261015/frame_000130.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_off_rt_20261015/frame_000140.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_off_rt_20261015/frame_000150.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_off_rt_20261015/frame_000160.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/cat_legacy_off_rt_20261015/frame_000170.tga",
+          "1280x960"
+        ]
+      ],
+      "ready_marker": true,
+      "rt_pipeline_ready": true,
+      "rt_overlay_active": true,
+      "api_validation": true,
+      "shader_validation": true,
+      "trace_started": false,
+      "trace_completed": false,
+      "launch_exit": -15,
+      "pngs": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_off_rt_20261015/cat_legacy_off_rt_20261015_dm4-final_frame_000100.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_off_rt_20261015/cat_legacy_off_rt_20261015_dm4-final_frame_000110.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_off_rt_20261015/cat_legacy_off_rt_20261015_dm4-final_frame_000120.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_off_rt_20261015/cat_legacy_off_rt_20261015_dm4-final_frame_000130.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_off_rt_20261015/cat_legacy_off_rt_20261015_dm4-final_frame_000140.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_off_rt_20261015/cat_legacy_off_rt_20261015_dm4-final_frame_000150.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_off_rt_20261015/cat_legacy_off_rt_20261015_dm4-final_frame_000160.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/cat_legacy_off_rt_20261015/cat_legacy_off_rt_20261015_dm4-final_frame_000170.png"
+      ],
+      "capture_files": [
+        {
+          "relative": "frame_000100.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000110.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000160.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000170.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000140.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000150.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000120.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000130.tga",
+          "bytes": 4915218
+        }
+      ],
+      "frame_metadata": [],
+      "end": 1792087487.2574122,
+      "frame_gpu_statuses": {
+        "100": 4,
+        "110": 4,
+        "120": 4,
+        "130": 4,
+        "140": 4,
+        "150": 4,
+        "160": 4,
+        "170": 4
+      },
+      "failed_gpu_frames": [],
+      "rt_trace_scale_observed": 0.34,
+      "rt_trace_scale_requested": 0.34,
+      "rt_scale_matched": true,
+      "status": "CAPTURED",
+      "capture_scope": "final drawable readback",
+      "window_capture_verified": false,
+      "fixed_geometry_verified": true
+    },
+    "high_authored_rt_dm4_final": {
+      "name": "high_authored_rt_dm4_final",
+      "view": {
+        "name": "high_authored",
+        "map": "q3tourney5",
+        "pos": [
+          2042.4167,
+          2220.2683,
+          124.125,
+          170.812
+        ],
+        "extra": "cl_pitchspeed 10.557;+lookup;wait 10;-lookup",
+        "prefix": "set r_pbr_displacement_factor 1;set r_rt_trace_scale 1;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1",
+        "environment": {
+          "Q3_DIAG_SHADER_TIME": "0.35",
+          "Q3_DIAG_GPU_ERRORS": "1",
+          "Q3_MATCH_PROFILE": "metal_1280_25",
+          "Q3_CAPTURE_FRAMES": "2"
+        }
+      },
+      "mode": "rt",
+      "environment": {
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "Q3_DISABLE_PSO_ARCHIVE": "1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "native",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale 1;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; set bot_minplayers 0;set r_pbrMaterials 1;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;devmap q3tourney5; wait 20; noclip; wait 2; setviewpos 2042.4167 2220.2683 124.125 170.812; cl_pitchspeed 10.557;+lookup;wait 10;-lookup; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist",
+        "Q3_CAPTURE_FRAME_DIR": "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/high_authored_rt_dm4_final",
+        "Q3_CAPTURE_FRAMES": "2",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_DIAG_SHADER_TIME": "0.35",
+        "Q3_DIAG_GPU_ERRORS": "1",
+        "Q3_MATCH_PROFILE": "metal_1280_25"
+      },
+      "argv": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+        "-ApplePersistenceIgnoreState",
+        "YES"
+      ],
+      "source_id": "dm4-increment-regression",
+      "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "executable_mtime": 1792087427.3584492,
+      "start": 1792087508.535403,
+      "capture_frames": [
+        100,
+        110
+      ],
+      "nominal_game_interval": 0.5,
+      "platform": "Mac Catalyst",
+      "trace_requested": false,
+      "pid": 93819,
+      "own_windows": [
+        {
+          "kCGWindowAlpha": 1,
+          "kCGWindowBounds": {
+            "Height": 768,
+            "Width": 1024,
+            "X": 556,
+            "Y": 186
+          },
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowName": "Q3_RT",
+          "kCGWindowNumber": 7130,
+          "kCGWindowOwnerName": "Q3_RT",
+          "kCGWindowOwnerPID": 93819,
+          "kCGWindowSharingState": 1,
+          "kCGWindowStoreType": 1
+        }
+      ],
+      "screen_capture_access": true,
+      "window_capture_exit": 0,
+      "window_capture_output": "",
+      "frames_written": [
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/high_authored_rt_dm4_final/frame_000100.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/high_authored_rt_dm4_final/frame_000110.tga",
+          "1280x960"
+        ]
+      ],
+      "ready_marker": true,
+      "rt_pipeline_ready": true,
+      "rt_overlay_active": true,
+      "api_validation": true,
+      "shader_validation": true,
+      "trace_started": false,
+      "trace_completed": false,
+      "launch_exit": -15,
+      "pngs": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/high_authored_rt_dm4_final/high_authored_rt_dm4_final_dm4-increment-regression_frame_000100.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/high_authored_rt_dm4_final/high_authored_rt_dm4_final_dm4-increment-regression_frame_000110.png"
+      ],
+      "capture_files": [
+        {
+          "relative": "frame_000100.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000110.tga",
+          "bytes": 4915218
+        }
+      ],
+      "frame_metadata": [],
+      "end": 1792087514.897544,
+      "frame_gpu_statuses": {
+        "100": 4,
+        "110": 4
+      },
+      "failed_gpu_frames": [],
+      "rt_trace_scale_observed": 1.0,
+      "rt_trace_scale_requested": 1.0,
+      "rt_scale_matched": true,
+      "status": "CAPTURED",
+      "capture_scope": "final drawable readback",
+      "window_capture_verified": false,
+      "fixed_geometry_verified": true
+    },
+    "t5_fog_rt_dm4_final": {
+      "name": "t5_fog_rt_dm4_final",
+      "view": {
+        "name": "t5_fog",
+        "map": "q3tourney5",
+        "pos": [
+          2272,
+          1404,
+          20,
+          180
+        ],
+        "extra": "",
+        "prefix": "set r_pbr_displacement_factor 1;set r_rt_trace_scale 1;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1",
+        "environment": {
+          "Q3_DIAG_SHADER_TIME": "0.35",
+          "Q3_DIAG_GPU_ERRORS": "1",
+          "Q3_MATCH_PROFILE": "metal_1280_25",
+          "Q3_CAPTURE_FRAMES": "2"
+        }
+      },
+      "mode": "rt",
+      "environment": {
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "Q3_DISABLE_PSO_ARCHIVE": "1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "native",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale 1;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; set bot_minplayers 0;set r_pbrMaterials 1;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;devmap q3tourney5; wait 20; noclip; wait 2; setviewpos 2272 1404 20 180; ; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist",
+        "Q3_CAPTURE_FRAME_DIR": "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/t5_fog_rt_dm4_final",
+        "Q3_CAPTURE_FRAMES": "2",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_DIAG_SHADER_TIME": "0.35",
+        "Q3_DIAG_GPU_ERRORS": "1",
+        "Q3_MATCH_PROFILE": "metal_1280_25"
+      },
+      "argv": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+        "-ApplePersistenceIgnoreState",
+        "YES"
+      ],
+      "source_id": "dm4-increment-regression",
+      "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "executable_mtime": 1792087427.3584492,
+      "start": 1792087514.898924,
+      "capture_frames": [
+        100,
+        110
+      ],
+      "nominal_game_interval": 0.5,
+      "platform": "Mac Catalyst",
+      "trace_requested": false,
+      "pid": 93844,
+      "own_windows": [
+        {
+          "kCGWindowAlpha": 1,
+          "kCGWindowBounds": {
+            "Height": 768,
+            "Width": 1024,
+            "X": 556,
+            "Y": 186
+          },
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowName": "Q3_RT",
+          "kCGWindowNumber": 7138,
+          "kCGWindowOwnerName": "Q3_RT",
+          "kCGWindowOwnerPID": 93844,
+          "kCGWindowSharingState": 1,
+          "kCGWindowStoreType": 1
+        }
+      ],
+      "screen_capture_access": true,
+      "window_capture_exit": 0,
+      "window_capture_output": "",
+      "frames_written": [
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/t5_fog_rt_dm4_final/frame_000100.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/t5_fog_rt_dm4_final/frame_000110.tga",
+          "1280x960"
+        ]
+      ],
+      "ready_marker": true,
+      "rt_pipeline_ready": true,
+      "rt_overlay_active": true,
+      "api_validation": true,
+      "shader_validation": true,
+      "trace_started": false,
+      "trace_completed": false,
+      "launch_exit": -15,
+      "pngs": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/t5_fog_rt_dm4_final/t5_fog_rt_dm4_final_dm4-increment-regression_frame_000100.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/t5_fog_rt_dm4_final/t5_fog_rt_dm4_final_dm4-increment-regression_frame_000110.png"
+      ],
+      "capture_files": [
+        {
+          "relative": "frame_000100.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000110.tga",
+          "bytes": 4915218
+        }
+      ],
+      "frame_metadata": [],
+      "end": 1792087521.207063,
+      "frame_gpu_statuses": {
+        "100": 4,
+        "110": 4
+      },
+      "failed_gpu_frames": [],
+      "rt_trace_scale_observed": 1.0,
+      "rt_trace_scale_requested": 1.0,
+      "rt_scale_matched": true,
+      "status": "CAPTURED",
+      "capture_scope": "final drawable readback",
+      "window_capture_verified": false,
+      "fixed_geometry_verified": true
+    },
+    "dm4_increment_dm1_control_rt_20261015": {
+      "name": "dm4_increment_dm1_control_rt_20261015",
+      "view": {
+        "name": "dm4_increment_dm1_control",
+        "map": "q3dm1",
+        "pos": [
+          216.0,
+          1328.0,
+          24.0,
+          360.0
+        ],
+        "prefix": "set r_rt_denoise 1;set r_rt_taa 1",
+        "environment": {
+          "Q3_MATCH_PROFILE": "metal_1280_25",
+          "Q3_UPSCALE_QUALITY": "native",
+          "Q3_RT_REACTIVE_FX": "0"
+        }
+      },
+      "mode": "rt",
+      "environment": {
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "Q3_DISABLE_PSO_ARCHIVE": "1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "native",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set r_rt_trace_scale 0.34;set r_rt_denoise 1;set r_rt_taa 1; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; set bot_minplayers 0;set r_pbrMaterials 1;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;devmap q3dm1; wait 20; noclip; wait 2; setviewpos 216.0 1328.0 24.0 360.0; ; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist",
+        "Q3_CAPTURE_FRAME_DIR": "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_increment_dm1_control_rt_20261015",
+        "Q3_CAPTURE_FRAMES": "2",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_RT_REACTIVE_FX": "0"
+      },
+      "argv": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+        "-ApplePersistenceIgnoreState",
+        "YES"
+      ],
+      "source_id": "dm4-final",
+      "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "executable_mtime": 1792087427.3584492,
+      "start": 1792087644.677739,
+      "capture_frames": [
+        100,
+        110
+      ],
+      "nominal_game_interval": 0.5,
+      "platform": "Mac Catalyst",
+      "trace_requested": false,
+      "pid": 94350,
+      "own_windows": [
+        {
+          "kCGWindowAlpha": 1,
+          "kCGWindowBounds": {
+            "Height": 768,
+            "Width": 1024,
+            "X": 556,
+            "Y": 186
+          },
+          "kCGWindowIsOnscreen": true,
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowName": "Q3_RT",
+          "kCGWindowNumber": 7160,
+          "kCGWindowOwnerName": "Q3_RT",
+          "kCGWindowOwnerPID": 94350,
+          "kCGWindowSharingState": 1,
+          "kCGWindowStoreType": 1
+        }
+      ],
+      "screen_capture_access": true,
+      "window_capture_exit": 0,
+      "window_capture_output": "",
+      "frames_written": [
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_increment_dm1_control_rt_20261015/frame_000100.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_increment_dm1_control_rt_20261015/frame_000110.tga",
+          "1280x960"
+        ]
+      ],
+      "ready_marker": true,
+      "rt_pipeline_ready": true,
+      "rt_overlay_active": true,
+      "api_validation": true,
+      "shader_validation": true,
+      "trace_started": false,
+      "trace_completed": false,
+      "launch_exit": -15,
+      "pngs": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_increment_dm1_control_rt_20261015/dm4_increment_dm1_control_rt_20261015_dm4-final_frame_000100.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_increment_dm1_control_rt_20261015/dm4_increment_dm1_control_rt_20261015_dm4-final_frame_000110.png"
+      ],
+      "capture_files": [
+        {
+          "relative": "frame_000100.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000110.tga",
+          "bytes": 4915218
+        }
+      ],
+      "frame_metadata": [],
+      "end": 1792087652.0367072,
+      "frame_gpu_statuses": {
+        "100": 4,
+        "110": 4
+      },
+      "failed_gpu_frames": [],
+      "rt_trace_scale_observed": 0.34,
+      "rt_trace_scale_requested": 0.34,
+      "rt_scale_matched": true,
+      "status": "CAPTURED",
+      "capture_scope": "final drawable readback",
+      "window_capture_verified": false,
+      "fixed_geometry_verified": true
+    },
+    "dm4_spatial_metalfx_rt_20261015": {
+      "name": "dm4_spatial_metalfx_rt_20261015",
+      "view": {
+        "name": "dm4_spatial_metalfx",
+        "map": "q3dm4",
+        "pos": [
+          -330.1409,
+          1122.42126,
+          -231.875,
+          -45.2746582
+        ],
+        "prefix": "set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_denoise 1;set r_rt_taa 1;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1",
+        "extra": "cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown",
+        "environment": {
+          "Q3_MATCH_PROFILE": "metal_1280_25",
+          "Q3_UPSCALE_QUALITY": "medium",
+          "Q3_SPATIAL_UPSCALER": "metalfx",
+          "Q3_CAPTURE_FRAMES": "4"
+        }
+      },
+      "mode": "rt",
+      "environment": {
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "Q3_DISABLE_PSO_ARCHIVE": "1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set r_rt_trace_scale 0.34;set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_denoise 1;set r_rt_taa 1;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; set bot_minplayers 0;set r_pbrMaterials 1;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;devmap q3dm4; wait 20; noclip; wait 2; setviewpos -330.1409 1122.42126 -231.875 -45.2746582; cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist",
+        "Q3_CAPTURE_FRAME_DIR": "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_spatial_metalfx_rt_20261015",
+        "Q3_CAPTURE_FRAMES": "4",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_SPATIAL_UPSCALER": "metalfx"
+      },
+      "argv": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+        "-ApplePersistenceIgnoreState",
+        "YES"
+      ],
+      "source_id": "dm4-spatial-metalfx",
+      "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "executable_mtime": 1792085788.1931758,
+      "start": 1792085823.4274292,
+      "capture_frames": [
+        100,
+        110,
+        120,
+        130
+      ],
+      "nominal_game_interval": 0.5,
+      "platform": "Mac Catalyst",
+      "trace_requested": false,
+      "pid": 88236,
+      "own_windows": [
+        {
+          "kCGWindowAlpha": 1,
+          "kCGWindowBounds": {
+            "Height": 768,
+            "Width": 1024,
+            "X": 556,
+            "Y": 186
+          },
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowName": "Q3_RT",
+          "kCGWindowNumber": 6880,
+          "kCGWindowOwnerName": "Q3_RT",
+          "kCGWindowOwnerPID": 88236,
+          "kCGWindowSharingState": 1,
+          "kCGWindowStoreType": 1
+        }
+      ],
+      "screen_capture_access": true,
+      "window_capture_exit": 0,
+      "window_capture_output": "",
+      "frames_written": [
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_spatial_metalfx_rt_20261015/frame_000100.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_spatial_metalfx_rt_20261015/frame_000110.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_spatial_metalfx_rt_20261015/frame_000120.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_spatial_metalfx_rt_20261015/frame_000130.tga",
+          "1280x960"
+        ]
+      ],
+      "ready_marker": true,
+      "rt_pipeline_ready": true,
+      "rt_overlay_active": true,
+      "api_validation": true,
+      "shader_validation": true,
+      "trace_started": false,
+      "trace_completed": false,
+      "launch_exit": -15,
+      "pngs": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_spatial_metalfx_rt_20261015/dm4_spatial_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000100.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_spatial_metalfx_rt_20261015/dm4_spatial_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000110.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_spatial_metalfx_rt_20261015/dm4_spatial_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000120.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_spatial_metalfx_rt_20261015/dm4_spatial_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000130.png"
+      ],
+      "capture_files": [
+        {
+          "relative": "frame_000100.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000110.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000120.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000130.tga",
+          "bytes": 4915218
+        }
+      ],
+      "frame_metadata": [],
+      "end": 1792085831.897598,
+      "frame_gpu_statuses": {
+        "100": 4,
+        "110": 4,
+        "120": 4,
+        "130": 4
+      },
+      "failed_gpu_frames": [],
+      "rt_trace_scale_observed": 0.34,
+      "rt_trace_scale_requested": 0.34,
+      "rt_scale_matched": true,
+      "status": "CAPTURED",
+      "capture_scope": "final drawable readback",
+      "window_capture_verified": false,
+      "fixed_geometry_verified": true
+    },
+    "dm4_spatial_bilinear_rt_20261015": {
+      "name": "dm4_spatial_bilinear_rt_20261015",
+      "view": {
+        "name": "dm4_spatial_bilinear",
+        "map": "q3dm4",
+        "pos": [
+          -330.1409,
+          1122.42126,
+          -231.875,
+          -45.2746582
+        ],
+        "prefix": "set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_denoise 1;set r_rt_taa 1;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1",
+        "extra": "cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown",
+        "environment": {
+          "Q3_MATCH_PROFILE": "metal_1280_25",
+          "Q3_UPSCALE_QUALITY": "medium",
+          "Q3_SPATIAL_UPSCALER": "bilinear",
+          "Q3_CAPTURE_FRAMES": "4"
+        }
+      },
+      "mode": "rt",
+      "environment": {
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "Q3_DISABLE_PSO_ARCHIVE": "1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set r_rt_trace_scale 0.34;set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_denoise 1;set r_rt_taa 1;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; set bot_minplayers 0;set r_pbrMaterials 1;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;devmap q3dm4; wait 20; noclip; wait 2; setviewpos -330.1409 1122.42126 -231.875 -45.2746582; cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist",
+        "Q3_CAPTURE_FRAME_DIR": "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_spatial_bilinear_rt_20261015",
+        "Q3_CAPTURE_FRAMES": "4",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_SPATIAL_UPSCALER": "bilinear"
+      },
+      "argv": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+        "-ApplePersistenceIgnoreState",
+        "YES"
+      ],
+      "source_id": "dm4-spatial-bilinear",
+      "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "executable_mtime": 1792085788.1931758,
+      "start": 1792085855.8257349,
+      "capture_frames": [
+        100,
+        110,
+        120,
+        130
+      ],
+      "nominal_game_interval": 0.5,
+      "platform": "Mac Catalyst",
+      "trace_requested": false,
+      "pid": 88609,
+      "own_windows": [
+        {
+          "kCGWindowAlpha": 1,
+          "kCGWindowBounds": {
+            "Height": 768,
+            "Width": 1024,
+            "X": 556,
+            "Y": 186
+          },
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowName": "Q3_RT",
+          "kCGWindowNumber": 6886,
+          "kCGWindowOwnerName": "Q3_RT",
+          "kCGWindowOwnerPID": 88609,
+          "kCGWindowSharingState": 1,
+          "kCGWindowStoreType": 1
+        }
+      ],
+      "screen_capture_access": true,
+      "window_capture_exit": 0,
+      "window_capture_output": "",
+      "frames_written": [
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_spatial_bilinear_rt_20261015/frame_000100.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_spatial_bilinear_rt_20261015/frame_000110.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_spatial_bilinear_rt_20261015/frame_000120.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_spatial_bilinear_rt_20261015/frame_000130.tga",
+          "1280x960"
+        ]
+      ],
+      "ready_marker": true,
+      "rt_pipeline_ready": true,
+      "rt_overlay_active": true,
+      "api_validation": true,
+      "shader_validation": true,
+      "trace_started": false,
+      "trace_completed": false,
+      "launch_exit": -15,
+      "pngs": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_spatial_bilinear_rt_20261015/dm4_spatial_bilinear_rt_20261015_dm4-spatial-bilinear_frame_000100.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_spatial_bilinear_rt_20261015/dm4_spatial_bilinear_rt_20261015_dm4-spatial-bilinear_frame_000110.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_spatial_bilinear_rt_20261015/dm4_spatial_bilinear_rt_20261015_dm4-spatial-bilinear_frame_000120.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_spatial_bilinear_rt_20261015/dm4_spatial_bilinear_rt_20261015_dm4-spatial-bilinear_frame_000130.png"
+      ],
+      "capture_files": [
+        {
+          "relative": "frame_000100.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000110.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000120.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000130.tga",
+          "bytes": 4915218
+        }
+      ],
+      "frame_metadata": [],
+      "end": 1792085864.280643,
+      "frame_gpu_statuses": {
+        "100": 4,
+        "110": 4,
+        "120": 4,
+        "130": 4
+      },
+      "failed_gpu_frames": [],
+      "rt_trace_scale_observed": 0.34,
+      "rt_trace_scale_requested": 0.34,
+      "rt_scale_matched": true,
+      "status": "CAPTURED",
+      "capture_scope": "final drawable readback",
+      "window_capture_verified": false,
+      "fixed_geometry_verified": true
+    },
+    "dm4_edge_metalfx_rt_20261015": {
+      "name": "dm4_edge_metalfx_rt_20261015",
+      "view": {
+        "name": "dm4_edge_metalfx",
+        "map": "q3dm4",
+        "pos": [
+          -330.1409,
+          1122.42126,
+          -231.875,
+          -45.2746582
+        ],
+        "prefix": "set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_denoise 1;set r_rt_taa 1;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1",
+        "extra": "cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown",
+        "environment": {
+          "Q3_MATCH_PROFILE": "metal_1280_25",
+          "Q3_UPSCALE_QUALITY": "medium",
+          "Q3_SPATIAL_UPSCALER": "metalfx",
+          "Q3_CAPTURE_FRAMES": "8"
+        }
+      },
+      "mode": "rt",
+      "environment": {
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "Q3_DISABLE_PSO_ARCHIVE": "1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set r_rt_trace_scale 0.34;set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_denoise 1;set r_rt_taa 1;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; set bot_minplayers 0;set r_pbrMaterials 1;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;devmap q3dm4; wait 20; noclip; wait 2; setviewpos -330.1409 1122.42126 -231.875 -45.2746582; cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist",
+        "Q3_CAPTURE_FRAME_DIR": "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_edge_metalfx_rt_20261015",
+        "Q3_CAPTURE_FRAMES": "8",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_SPATIAL_UPSCALER": "metalfx"
+      },
+      "argv": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+        "-ApplePersistenceIgnoreState",
+        "YES"
+      ],
+      "source_id": "dm4-spatial-metalfx",
+      "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "executable_mtime": 1792086216.4864302,
+      "start": 1792086254.1276119,
+      "capture_frames": [
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160,
+        170
+      ],
+      "nominal_game_interval": 0.5,
+      "platform": "Mac Catalyst",
+      "trace_requested": false,
+      "pid": 89839,
+      "own_windows": [
+        {
+          "kCGWindowAlpha": 1,
+          "kCGWindowBounds": {
+            "Height": 768,
+            "Width": 1024,
+            "X": 556,
+            "Y": 186
+          },
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowName": "Q3_RT",
+          "kCGWindowNumber": 6949,
+          "kCGWindowOwnerName": "Q3_RT",
+          "kCGWindowOwnerPID": 89839,
+          "kCGWindowSharingState": 1,
+          "kCGWindowStoreType": 1
+        }
+      ],
+      "screen_capture_access": true,
+      "window_capture_exit": 0,
+      "window_capture_output": "",
+      "frames_written": [
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_edge_metalfx_rt_20261015/frame_000100.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_edge_metalfx_rt_20261015/frame_000110.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_edge_metalfx_rt_20261015/frame_000120.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_edge_metalfx_rt_20261015/frame_000130.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_edge_metalfx_rt_20261015/frame_000140.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_edge_metalfx_rt_20261015/frame_000150.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_edge_metalfx_rt_20261015/frame_000160.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_edge_metalfx_rt_20261015/frame_000170.tga",
+          "1280x960"
+        ]
+      ],
+      "ready_marker": true,
+      "rt_pipeline_ready": true,
+      "rt_overlay_active": true,
+      "api_validation": true,
+      "shader_validation": true,
+      "trace_started": false,
+      "trace_completed": false,
+      "launch_exit": -15,
+      "pngs": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_edge_metalfx_rt_20261015/dm4_edge_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000100.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_edge_metalfx_rt_20261015/dm4_edge_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000110.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_edge_metalfx_rt_20261015/dm4_edge_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000120.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_edge_metalfx_rt_20261015/dm4_edge_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000130.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_edge_metalfx_rt_20261015/dm4_edge_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000140.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_edge_metalfx_rt_20261015/dm4_edge_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000150.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_edge_metalfx_rt_20261015/dm4_edge_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000160.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_edge_metalfx_rt_20261015/dm4_edge_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000170.png"
+      ],
+      "capture_files": [
+        {
+          "relative": "frame_000100.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000110.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000160.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000170.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000140.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000150.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000120.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000130.tga",
+          "bytes": 4915218
+        }
+      ],
+      "frame_metadata": [],
+      "end": 1792086268.816378,
+      "frame_gpu_statuses": {
+        "100": 4,
+        "110": 4,
+        "120": 4,
+        "130": 4,
+        "140": 4,
+        "150": 4,
+        "160": 4,
+        "170": 4
+      },
+      "failed_gpu_frames": [],
+      "rt_trace_scale_observed": 0.34,
+      "rt_trace_scale_requested": 0.34,
+      "rt_scale_matched": true,
+      "status": "CAPTURED",
+      "capture_scope": "final drawable readback",
+      "window_capture_verified": false,
+      "fixed_geometry_verified": true
+    },
+    "dm4_reactive_metalfx_rt_20261015": {
+      "name": "dm4_reactive_metalfx_rt_20261015",
+      "view": {
+        "name": "dm4_reactive_metalfx",
+        "map": "q3dm4",
+        "pos": [
+          -330.1409,
+          1122.42126,
+          -231.875,
+          -45.2746582
+        ],
+        "prefix": "set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_denoise 1;set r_rt_taa 1;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1",
+        "extra": "cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown",
+        "environment": {
+          "Q3_MATCH_PROFILE": "metal_1280_25",
+          "Q3_UPSCALE_QUALITY": "medium",
+          "Q3_SPATIAL_UPSCALER": "metalfx",
+          "Q3_CAPTURE_FRAMES": "8",
+          "Q3_RT_REACTIVE_FX": "1"
+        }
+      },
+      "mode": "rt",
+      "environment": {
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "Q3_DISABLE_PSO_ARCHIVE": "1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "Q3_TELEMETRY_HOST": "127.0.0.1",
+        "Q3_LAUNCH_COMMAND": "set r_rt_trace_scale 0.34;set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_denoise 1;set r_rt_taa 1;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1; set developer 1; set r_metal_frame_diag 2; sensitivity 0; in_joystick 0; fixedtime 50; timescale 1; set bot_minplayers 0;set r_pbrMaterials 1;cg_draw2D 0;cg_drawGun 0;con_notifytime 0;cg_fov 90;devmap q3dm4; wait 20; noclip; wait 2; setviewpos -330.1409 1122.42126 -231.875 -45.2746582; cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown; viewpos; echo Q3_DIAG_VIEW_READY; wait 40; viewpos; cvarlist",
+        "Q3_CAPTURE_FRAME_DIR": "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_reactive_metalfx_rt_20261015",
+        "Q3_CAPTURE_FRAMES": "8",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_MATCH_PROFILE": "metal_1280_25",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_RT_REACTIVE_FX": "1"
+      },
+      "argv": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+        "-ApplePersistenceIgnoreState",
+        "YES"
+      ],
+      "source_id": "dm4-spatial-metalfx",
+      "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+      "executable_mtime": 1792086427.3251727,
+      "start": 1792086460.103331,
+      "capture_frames": [
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160,
+        170
+      ],
+      "nominal_game_interval": 0.5,
+      "platform": "Mac Catalyst",
+      "trace_requested": false,
+      "pid": 90441,
+      "own_windows": [
+        {
+          "kCGWindowAlpha": 1,
+          "kCGWindowBounds": {
+            "Height": 768,
+            "Width": 1024,
+            "X": 556,
+            "Y": 186
+          },
+          "kCGWindowLayer": 0,
+          "kCGWindowMemoryUsage": 2432,
+          "kCGWindowName": "Q3_RT",
+          "kCGWindowNumber": 6970,
+          "kCGWindowOwnerName": "Q3_RT",
+          "kCGWindowOwnerPID": 90441,
+          "kCGWindowSharingState": 1,
+          "kCGWindowStoreType": 1
+        }
+      ],
+      "screen_capture_access": true,
+      "window_capture_exit": 0,
+      "window_capture_output": "",
+      "frames_written": [
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_reactive_metalfx_rt_20261015/frame_000100.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_reactive_metalfx_rt_20261015/frame_000110.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_reactive_metalfx_rt_20261015/frame_000120.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_reactive_metalfx_rt_20261015/frame_000130.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_reactive_metalfx_rt_20261015/frame_000140.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_reactive_metalfx_rt_20261015/frame_000150.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_reactive_metalfx_rt_20261015/frame_000160.tga",
+          "1280x960"
+        ],
+        [
+          "/Users/targus/Library/Containers/com.quake3ios.rt/Data/Documents/diag/20261014-saved-map-materials/dm4_reactive_metalfx_rt_20261015/frame_000170.tga",
+          "1280x960"
+        ]
+      ],
+      "ready_marker": true,
+      "rt_pipeline_ready": true,
+      "rt_overlay_active": true,
+      "api_validation": true,
+      "shader_validation": true,
+      "trace_started": false,
+      "trace_completed": false,
+      "launch_exit": -15,
+      "pngs": [
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_reactive_metalfx_rt_20261015/dm4_reactive_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000100.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_reactive_metalfx_rt_20261015/dm4_reactive_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000110.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_reactive_metalfx_rt_20261015/dm4_reactive_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000120.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_reactive_metalfx_rt_20261015/dm4_reactive_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000130.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_reactive_metalfx_rt_20261015/dm4_reactive_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000140.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_reactive_metalfx_rt_20261015/dm4_reactive_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000150.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_reactive_metalfx_rt_20261015/dm4_reactive_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000160.png",
+        "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_reactive_metalfx_rt_20261015/dm4_reactive_metalfx_rt_20261015_dm4-spatial-metalfx_frame_000170.png"
+      ],
+      "capture_files": [
+        {
+          "relative": "frame_000100.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000110.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000160.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000170.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000140.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000150.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000120.tga",
+          "bytes": 4915218
+        },
+        {
+          "relative": "frame_000130.tga",
+          "bytes": 4915218
+        }
+      ],
+      "frame_metadata": [],
+      "end": 1792086473.781282,
+      "frame_gpu_statuses": {
+        "100": 4,
+        "110": 4,
+        "120": 4,
+        "130": 4,
+        "140": 4,
+        "150": 4,
+        "160": 4,
+        "170": 4
+      },
+      "failed_gpu_frames": [],
+      "rt_trace_scale_observed": 0.34,
+      "rt_trace_scale_requested": 0.34,
+      "rt_scale_matched": true,
+      "status": "CAPTURED",
+      "capture_scope": "final drawable readback",
+      "window_capture_verified": false,
+      "fixed_geometry_verified": true
+    },
+    "spatial_validated": {
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 0;cg_drawGun 0;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 50;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_CAPTURE_FRAME_DIR": "/var/mobile/Containers/Data/Application/4EB6DAC4-F256-4A19-BAD2-87E65DD682DB/Documents/diag/dm4spatial/spatial_validated",
+        "Q3_CAPTURE_FRAMES": "8",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10"
+      },
+      "mode": "capture",
+      "start": 1792085983.097915,
+      "ready": true,
+      "capture_complete": true,
+      "exit": 1,
+      "copy_exit": 0,
+      "bad_markers": [],
+      "upscale_logs": [
+        "[Q3-UPSCALE] using env var Q3_UPSCALE_QUALITY=medium",
+        "[Q3-UPSCALE] backend=compute input=1434x660 output=2868x1320 sceneFormat=MTLPixelFormat(rawValue: 80) resolveFormat=MTLPixelFormat(rawValue: 115) postprocessOutputFormat=drawable(MTLPixelFormat(rawValue: 80)) quality=Medium",
+        "[Q3-SPATIAL] backend=metalfx input=1434x660 output=2868x1320 mode=perceptual postprocess=before-upscale",
+        "[Q3-UPSCALE] using env var Q3_UPSCALE_QUALITY=medium",
+        "[Q3-UPSCALE] render res = 1434x660"
+      ],
+      "denoise_logs": [
+        "[Q3-METALFX4] denoiser backend=mtl4fx reason=device-supported input=488x224 output=1434x660 mask=r8Unorm"
+      ]
+    },
+    "edge_reactive_validated": {
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 0;cg_drawGun 0;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 50;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "1",
+        "MTL_SHADER_VALIDATION": "1",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_CAPTURE_FRAME_DIR": "/var/mobile/Containers/Data/Application/8B7B0733-56DF-445F-81B7-FFA18CC891E8/Documents/diag/dm4spatial/edge_reactive_validated",
+        "Q3_CAPTURE_FRAMES": "8",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_RT_REACTIVE_FX": "1"
+      },
+      "mode": "capture",
+      "start": 1792086519.561394,
+      "ready": true,
+      "capture_complete": true,
+      "exit": 1,
+      "copy_exit": 0,
+      "bad_markers": [],
+      "upscale_logs": [
+        "[Q3-UPSCALE] using env var Q3_UPSCALE_QUALITY=medium",
+        "[Q3-UPSCALE] backend=compute input=1434x660 output=2868x1320 sceneFormat=MTLPixelFormat(rawValue: 80) resolveFormat=MTLPixelFormat(rawValue: 115) postprocessOutputFormat=drawable(MTLPixelFormat(rawValue: 80)) quality=Medium",
+        "[Q3-SPATIAL] backend=metalfx input=1434x660 output=2868x1320 mode=perceptual postprocess=before-upscale",
+        "[Q3-UPSCALE] using env var Q3_UPSCALE_QUALITY=medium",
+        "[Q3-UPSCALE] render res = 1434x660"
+      ],
+      "denoise_logs": [
+        "[Q3-METALFX4] denoiser backend=mtl4fx reason=device-supported input=488x224 output=1434x660 mask=r8Unorm"
+      ]
+    },
+    "edge_history_anim": {
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .34;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 0;cg_drawGun 0;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 50;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_CAPTURE_FRAME_DIR": "/var/mobile/Containers/Data/Application/8B7B0733-56DF-445F-81B7-FFA18CC891E8/Documents/diag/dm4spatial/edge_history_anim",
+        "Q3_CAPTURE_FRAMES": "8",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10"
+      },
+      "mode": "capture",
+      "start": 1792086560.86254,
+      "ready": true,
+      "capture_complete": true,
+      "exit": 1,
+      "copy_exit": 0,
+      "bad_markers": [],
+      "upscale_logs": [
+        "[Q3-UPSCALE] using env var Q3_UPSCALE_QUALITY=medium",
+        "[Q3-UPSCALE] backend=compute input=1434x660 output=2868x1320 sceneFormat=MTLPixelFormat(rawValue: 80) resolveFormat=MTLPixelFormat(rawValue: 115) postprocessOutputFormat=drawable(MTLPixelFormat(rawValue: 80)) quality=Medium",
+        "[Q3-SPATIAL] backend=metalfx input=1434x660 output=2868x1320 mode=perceptual postprocess=before-upscale",
+        "[Q3-UPSCALE] using env var Q3_UPSCALE_QUALITY=medium",
+        "[Q3-UPSCALE] render res = 1434x660"
+      ],
+      "denoise_logs": [
+        "[Q3-METALFX4] denoiser backend=mtl4fx reason=device-supported input=488x224 output=1434x660 mask=r8Unorm"
+      ]
+    },
+    "edge_trace50_anim": {
+      "environment": {
+        "Q3_LAUNCH_COMMAND": "set r_pbr_displacement_factor 1;set r_rt_trace_scale .5;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_direct_scale 1;set r_rt_gamma 1.15;set r_rt_bloom 0.35;set r_rt_ambient 0.08;set r_rt_lightmap_scale 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_postprocess_autoexposure 0;set r_postprocess_intensity 1;set r_postprocess_tonemap 0;set r_postprocess_gamma 1;set r_rt_taa 1;set r_rt_denoise 1;set r_rt_perf_hud 0;set r_metal_frame_diag 2;developer 0;con_notifytime 0;cg_draw2D 0;cg_drawGun 0;cg_fov 90;fixedtime 50;timescale 1;devmap q3dm4;wait 20;noclip;wait 2;setviewpos -330.1409 1122.42126 -231.875 -45.2746582;cl_pitchspeed 0.659179688;+lookdown;wait 10;-lookdown;fixedtime 50;cl_pitchspeed 120;sensitivity 0;in_joystick 0;viewpos;echo DM4_READY;cg_drawFPS 1",
+        "Q3_RT_MIX": "1",
+        "Q3_UPSCALE_QUALITY": "medium",
+        "Q3_FRAME_INTERPOLATION": "off",
+        "MTL_DEBUG_LAYER": "0",
+        "MTL_SHADER_VALIDATION": "0",
+        "MTL_CAPTURE_ENABLED": "0",
+        "Q3_SPATIAL_UPSCALER": "metalfx",
+        "Q3_METAL4_TIMING": "1",
+        "Q3_PERF_RAW_TIMESTAMPS": "1",
+        "Q3_CAPTURE_FRAME_DIR": "/var/mobile/Containers/Data/Application/8B7B0733-56DF-445F-81B7-FFA18CC891E8/Documents/diag/dm4spatial/edge_trace50_anim",
+        "Q3_CAPTURE_FRAMES": "8",
+        "Q3_CAPTURE_START_FRAME": "100",
+        "Q3_CAPTURE_STRIDE": "10",
+        "Q3_RT_REACTIVE_FX": "1"
+      },
+      "mode": "capture",
+      "start": 1792086598.9822001,
+      "ready": true,
+      "capture_complete": true,
+      "exit": 1,
+      "copy_exit": 0,
+      "bad_markers": [],
+      "upscale_logs": [
+        "[Q3-UPSCALE] using env var Q3_UPSCALE_QUALITY=medium",
+        "[Q3-UPSCALE] backend=compute input=1434x660 output=2868x1320 sceneFormat=MTLPixelFormat(rawValue: 80) resolveFormat=MTLPixelFormat(rawValue: 115) postprocessOutputFormat=drawable(MTLPixelFormat(rawValue: 80)) quality=Medium",
+        "[Q3-SPATIAL] backend=metalfx input=1434x660 output=2868x1320 mode=perceptual postprocess=before-upscale",
+        "[Q3-UPSCALE] using env var Q3_UPSCALE_QUALITY=medium",
+        "[Q3-UPSCALE] render res = 1434x660"
+      ],
+      "denoise_logs": [
+        "[Q3-METALFX4] denoiser backend=mtl4fx reason=device-supported input=717x330 output=1434x660 mask=r8Unorm"
+      ]
+    }
+  },
+  "catalyst_animation": {
+    "cat_legacy_off": {
+      "center_energy": {
+        "box": [
+          600,
+          300,
+          675,
+          590
+        ],
+        "temporal_std_mean_rgb": 6.8816752433776855,
+        "mean_pixel_temporal_std": 14.099296569824219
+      },
+      "static_wall": {
+        "box": [
+          150,
+          150,
+          330,
+          400
+        ],
+        "temporal_std_mean_rgb": 0.030175374820828438,
+        "mean_pixel_temporal_std": 1.1837356090545654
+      },
+      "edge": {
+        "box": [
+          500,
+          250,
+          560,
+          500
+        ],
+        "temporal_std_mean_rgb": 18.022478103637695,
+        "mean_pixel_temporal_std": 34.11142349243164
+      }
+    },
+    "cat_legacy_on": {
+      "center_energy": {
+        "box": [
+          600,
+          300,
+          675,
+          590
+        ],
+        "temporal_std_mean_rgb": 13.348872184753418,
+        "mean_pixel_temporal_std": 23.020998001098633
+      },
+      "static_wall": {
+        "box": [
+          150,
+          150,
+          330,
+          400
+        ],
+        "temporal_std_mean_rgb": 0.057084619998931885,
+        "mean_pixel_temporal_std": 1.1674164533615112
+      },
+      "edge": {
+        "box": [
+          500,
+          250,
+          560,
+          500
+        ],
+        "temporal_std_mean_rgb": 29.906848907470703,
+        "mean_pixel_temporal_std": 51.50126647949219
+      }
+    }
+  },
+  "phone_animation": {
+    "baseline_anim": {
+      "left_pulse": {
+        "means": [
+          118.25826263427734,
+          117.97023010253906,
+          118.50353240966797,
+          118.82615661621094,
+          118.6847915649414,
+          118.523193359375,
+          118.83780670166016,
+          119.13927459716797
+        ],
+        "std_temporal_mean": 0.3416692018508911,
+        "mean_pixel_temporal_std": 3.2402431964874268
+      },
+      "center_energy": {
+        "means": [
+          144.6209716796875,
+          139.9677734375,
+          148.7665252685547,
+          146.90005493164062,
+          139.29322814941406,
+          143.23777770996094,
+          149.5970458984375,
+          145.0467071533203
+        ],
+        "std_temporal_mean": 3.5221800804138184,
+        "mean_pixel_temporal_std": 6.366642951965332
+      },
+      "right_orange": {
+        "means": [
+          185.21682739257812,
+          185.2036590576172,
+          185.27642822265625,
+          185.4966583251953,
+          185.58047485351562,
+          185.76708984375,
+          185.78611755371094,
+          185.7571563720703
+        ],
+        "std_temporal_mean": 0.23529645800590515,
+        "mean_pixel_temporal_std": 2.2282817363739014
+      },
+      "static_wall": {
+        "means": [
+          25.47449493408203,
+          25.47910499572754,
+          25.533618927001953,
+          25.564224243164062,
+          25.550186157226562,
+          25.566633224487305,
+          25.60909080505371,
+          25.593570709228516
+        ],
+        "std_temporal_mean": 0.045769717544317245,
+        "mean_pixel_temporal_std": 0.6871857047080994
+      }
+    },
+    "edge_history_anim": {
+      "left_pulse": {
+        "means": [
+          82.03898620605469,
+          82.04411315917969,
+          82.63643646240234,
+          82.91111755371094,
+          82.89331817626953,
+          82.8517074584961,
+          83.03022766113281,
+          83.20680236816406
+        ],
+        "std_temporal_mean": 0.409573495388031,
+        "mean_pixel_temporal_std": 4.247417449951172
+      },
+      "center_energy": {
+        "means": [
+          116.25797271728516,
+          98.44886016845703,
+          117.15567016601562,
+          123.48406219482422,
+          99.54497528076172,
+          109.31755828857422,
+          137.4150848388672,
+          101.41080474853516
+        ],
+        "std_temporal_mean": 12.621521949768066,
+        "mean_pixel_temporal_std": 17.883689880371094
+      },
+      "right_orange": {
+        "means": [
+          184.33905029296875,
+          184.27621459960938,
+          184.41738891601562,
+          184.629638671875,
+          184.71754455566406,
+          184.83692932128906,
+          184.86712646484375,
+          184.8262481689453
+        ],
+        "std_temporal_mean": 0.22308564186096191,
+        "mean_pixel_temporal_std": 3.19823956489563
+      },
+      "static_wall": {
+        "means": [
+          25.464885711669922,
+          25.513748168945312,
+          25.514270782470703,
+          25.52630043029785,
+          25.53850555419922,
+          25.554885864257812,
+          25.57773780822754,
+          25.5856990814209
+        ],
+        "std_temporal_mean": 0.03653033450245857,
+        "mean_pixel_temporal_std": 1.2076271772384644
+      }
+    },
+    "edge_reactive_validated": {
+      "left_pulse": {
+        "means": [
+          81.7416000366211,
+          80.41619110107422,
+          81.44853973388672,
+          81.2093276977539,
+          79.66006469726562,
+          82.38373565673828,
+          83.83932495117188,
+          79.24984741210938
+        ],
+        "std_temporal_mean": 1.3917666673660278,
+        "mean_pixel_temporal_std": 6.794301509857178
+      },
+      "center_energy": {
+        "means": [
+          131.2357635498047,
+          97.65222930908203,
+          106.5950698852539,
+          137.01922607421875,
+          78.647705078125,
+          106.93272399902344,
+          172.87440490722656,
+          78.34454345703125
+        ],
+        "std_temporal_mean": 29.969499588012695,
+        "mean_pixel_temporal_std": 37.67632293701172
+      },
+      "right_orange": {
+        "means": [
+          182.53256225585938,
+          182.67311096191406,
+          182.50535583496094,
+          182.7986297607422,
+          183.4743194580078,
+          183.684814453125,
+          182.1010284423828,
+          183.697998046875
+        ],
+        "std_temporal_mean": 0.5661797523498535,
+        "mean_pixel_temporal_std": 8.21896743774414
+      },
+      "static_wall": {
+        "means": [
+          25.482900619506836,
+          25.526395797729492,
+          25.561176300048828,
+          25.553905487060547,
+          25.55218505859375,
+          25.508562088012695,
+          25.521413803100586,
+          25.551443099975586
+        ],
+        "std_temporal_mean": 0.025543212890625,
+        "mean_pixel_temporal_std": 1.1942570209503174
+      }
+    }
+  }
+}

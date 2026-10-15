@@ -1,0 +1,8 @@
+from pathlib import Path
+import json,os,subprocess
+R=Path(__file__).resolve().parents[2];B=R/'build/dm4-spatial-20261015'
+e=json.loads((B/'cat_selected_perf/manifest.json').read_text())['environment']
+c=e['Q3_LAUNCH_COMMAND'].replace('set r_metal_frame_diag 2','set r_metal_frame_diag 0').replace('set r_rt_perf_hud 1','set r_rt_perf_hud 0').replace('sensitivity 0','sensitivity 5').replace('in_joystick 0','in_joystick 1').replace('CATALYST_DM4_READY','Q3_DM4_SELECTED_READY')
+e.update(Q3_LAUNCH_COMMAND=c,Q3_BUILD_CONFIGURATION='Release',Q3_RT_REACTIVE_FX='0',Q3_RT_ANIM_MATERIAL_CACHE_DIAG='0',Q3_METAL4_TIMING='0',Q3_PERF_RAW_TIMESTAMPS='0')
+(B/'selected-environment.json').write_text(json.dumps(e,indent=2))
+subprocess.run(['./script/build_and_run.sh','--verify'],cwd=R,env=dict(os.environ,**e),check=True)
