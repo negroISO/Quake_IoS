@@ -4153,7 +4153,11 @@ struct MetalView: UIViewRepresentable {
         private var upscaleDepthTarget: MTLTexture?
         #if canImport(MetalFX)
         private var spatialScaler: MTLFXSpatialScaler?
+        private var spatialToneMappedTexture: MTLTexture?
+        private var metalFXSpatialKey: [Int] = []
         #endif
+        // Opt-in until paired device captures and timings establish a winner.
+        private let spatialUpscaleBackend = ProcessInfo.processInfo.environment["Q3_SPATIAL_UPSCALER"] ?? "bilinear"
         private var spatialUpscalePipelineState: MTLComputePipelineState?
         /// Cached (inputW, inputH, outputW, outputH) the scaler was built
         /// for; rebuild lazily on any change (drawable resize, quality flip).
@@ -4222,7 +4226,7 @@ struct MetalView: UIViewRepresentable {
             let resolvedDesc = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: resolveColorFormat,
                 width: outputW, height: outputH, mipmapped: false)
-            resolvedDesc.usage = [.shaderRead, .shaderWrite]
+            resolvedDesc.usage = [.shaderRead, .shaderWrite, .renderTarget]
             resolvedDesc.storageMode = .private
             resolvedDesc.textureType = .type2D
             guard let resolved = device.makeTexture(descriptor: resolvedDesc) else {
@@ -4247,10 +4251,7 @@ struct MetalView: UIViewRepresentable {
             upscaleDepthTarget = depth
 
             spatialScalerKey = key
-            #if canImport(MetalFX)
-            spatialScaler = nil
-            #endif
-            let logMessage = "[Q3-UPSCALE] backend=compute input=\(inputW)x\(inputH) output=\(outputW)x\(outputH) sceneFormat=\(sceneColorFormat) resolveFormat=\(resolveColorFormat) postprocessOutputFormat=drawable(\(colorFormat)) quality=\(upscaleQuality.label)"
+            let logMessage = "[Q3-UPSCALE] targets input=\(inputW)x\(inputH) output=\(outputW)x\(outputH) requestedBackend=\(spatialUpscaleBackend) sceneFormat=\(sceneColorFormat) resolveFormat=\(resolveColorFormat) postprocessOutputFormat=drawable(\(colorFormat)) quality=\(upscaleQuality.label)"
             print(logMessage)
             pbrLog(logMessage)
             return true
@@ -4964,6 +4965,8 @@ struct MetalView: UIViewRepresentable {
         private var rtGAlbedoTexture: MTLTexture?
         private var rtGRoughnessTexture: MTLTexture?
         private var rtDenoiseMaskTexture: MTLTexture?
+        private var rtReactiveMaskTexture: MTLTexture?
+        private let rtReactiveFXEnabled = ProcessInfo.processInfo.environment["Q3_RT_REACTIVE_FX"] == "1"
         private var rtMotionTexture: MTLTexture?
         private var rtDenoiseFence: MTLFence?
         #if canImport(MetalFX) && !os(visionOS)
@@ -6099,13 +6102,23 @@ struct MetalView: UIViewRepresentable {
                                        sourceTexture: MTLTexture,
                                        outputTexture: MTLTexture,
                                        measureExposure: Bool = true,
-                                       applyPostUpscaleSharpen: Bool = false) {
+                                       applyPostUpscaleSharpen: Bool = false,
+                                       colorAlreadyProcessed: Bool = false) {
             if sourceTexture === outputTexture && Q3_PostprocessEnabled() == 0 { return }
             guard let device = commandBuffer.device as MTLDevice?,
                   let pso = ensurePostprocessPipeline(device: device) else {
                 return
             }
             var u = makePostprocessUniforms()
+            if colorAlreadyProcessed {
+                // MetalFX Spatial consumes the already tone-mapped image.
+                // This final format conversion must not apply exposure twice.
+                u.intensity = 1
+                u.gamma = 1
+                u.tonemap = 0
+                u.autoExposure = 0
+                u.taaSharpen = 0
+            }
             if applyPostUpscaleSharpen,
                Q3_RTMix() > 0.001,
                Q3_RTTAA() > 0.5 {
@@ -6186,6 +6199,69 @@ struct MetalView: UIViewRepresentable {
             if let spatialUpscalePipelineState { return spatialUpscalePipelineState }
             _ = ensurePostprocessPipeline(device: device)
             return spatialUpscalePipelineState
+        }
+
+        @MainActor
+        private func encodeUpscaleAndPostprocess(commandBuffer: MTLCommandBuffer,
+                                                 source: MTLTexture,
+                                                 resolved: MTLTexture,
+                                                 output: MTLTexture) {
+            #if canImport(MetalFX)
+            if spatialUpscaleBackend == "metalfx" {
+                let device = commandBuffer.device
+                let key = [source.width, source.height, resolved.width, resolved.height,
+                           Int(resolved.pixelFormat.rawValue)]
+                if metalFXSpatialKey != key {
+                    metalFXSpatialKey = key
+                    spatialScaler = nil
+                    spatialToneMappedTexture = nil
+                    if MTLFXSpatialScalerDescriptor.supportsDevice(device) {
+                        let desc = MTLFXSpatialScalerDescriptor()
+                        desc.inputWidth = source.width
+                        desc.inputHeight = source.height
+                        desc.outputWidth = resolved.width
+                        desc.outputHeight = resolved.height
+                        // Existing postprocess writes display-referred values.
+                        // UNORM stores those values verbatim; do not add an
+                        // sRGB encode/decode to the existing color pipeline.
+                        desc.colorTextureFormat = .bgra8Unorm
+                        desc.outputTextureFormat = resolved.pixelFormat
+                        desc.colorProcessingMode = .perceptual
+                        if let scaler = desc.makeSpatialScaler(device: device),
+                           resolved.usage.isSuperset(of: scaler.outputTextureUsage) {
+                            let textureDesc = MTLTextureDescriptor.texture2DDescriptor(
+                                pixelFormat: desc.colorTextureFormat, width: source.width,
+                                height: source.height, mipmapped: false)
+                            textureDesc.usage = scaler.colorTextureUsage.union([.shaderRead, .shaderWrite])
+                            textureDesc.storageMode = .private
+                            if let prepared = device.makeTexture(descriptor: textureDesc) {
+                                prepared.label = "Q3.upscale.tonemapped"
+                                spatialToneMappedTexture = prepared
+                                spatialScaler = scaler
+                            }
+                        }
+                    }
+                    print("[Q3-SPATIAL] backend=\(spatialScaler == nil ? "bilinear-fallback" : "metalfx") input=\(source.width)x\(source.height) output=\(resolved.width)x\(resolved.height) mode=perceptual postprocess=before-upscale")
+                }
+                if let scaler = spatialScaler, let prepared = spatialToneMappedTexture {
+                    encodePostprocess(commandBuffer: commandBuffer, sourceTexture: source,
+                                      outputTexture: prepared)
+                    scaler.colorTexture = prepared
+                    scaler.inputContentWidth = source.width
+                    scaler.inputContentHeight = source.height
+                    scaler.outputTexture = resolved
+                    scaler.encode(commandBuffer: commandBuffer)
+                    encodePostprocess(commandBuffer: commandBuffer, sourceTexture: resolved,
+                                      outputTexture: output, measureExposure: false,
+                                      colorAlreadyProcessed: true)
+                    return
+                }
+            }
+            #endif
+            encodeSpatialUpscale(commandBuffer: commandBuffer, source: source, output: resolved)
+            encodePostprocess(commandBuffer: commandBuffer, sourceTexture: resolved,
+                              outputTexture: output, measureExposure: false,
+                              applyPostUpscaleSharpen: true)
         }
 
         @MainActor
@@ -6832,9 +6908,10 @@ struct MetalView: UIViewRepresentable {
                 uint nextLayer,
                 const device RTPrimitiveMaterial* materials,
                 const device RTTexTable& texTable,
-                sampler textureSampler, float2 heightViewTS, float3 vertexColor)
+                sampler textureSampler, float2 heightViewTS, float3 vertexColor, float baseRGBGen)
             {
                 float4 result = base;
+                if (baseRGBGen == 1.0) result.rgb *= vertexColor;
 
                 for (uint i = 0; i < 3; i++) {
                     if (nextLayer == 0xffffffffu) break;
@@ -7046,6 +7123,7 @@ struct MetalView: UIViewRepresentable {
                                  texture2d<float, access::write> gMotion [[texture(5)]],
                                  texture2d<float, access::write> gRoughness [[texture(6)]],
                                  texture2d<float, access::write> gDenoiseMask [[texture(7)]],
+                                 texture2d<float, access::write> gReactiveMask [[texture(8)]],
                                  const device RTTexTable& texTable [[buffer(8)]],
                                  constant RayTracingUniforms &uniforms [[buffer(0)]],
                                  acceleration_structure<> worldAS [[buffer(1)]],
@@ -7117,6 +7195,9 @@ struct MetalView: UIViewRepresentable {
                 float2 gMotionValue = float2(0.0);
                 float gRoughnessValue = 0.55;
                 float gDenoiseMaskValue = 0.0;
+                // UV scroll and authored wave changes have no geometric
+                // motion vector. Mark only the validated animated FX paths.
+                float gReactiveValue = any(primaryAdditive > float3(0.0001)) ? 1.0 : 0.0;
                 uint gMaterialSlotValue = 0xFFFFFFFFu;
                 float rtDebugViewMode = round(uniforms.rtBudgetParams.w);
                 bool gHasPrimaryHit = false;
@@ -7238,7 +7319,7 @@ struct MetalView: UIViewRepresentable {
                         uv = rtParallaxOcclusionUV(mat, uv, texTable, repeatSampler,
                                                   rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir));
                         float4 albedoSample = texTable.albedo[mat.albedoSlot].sample(repeatSampler, uv);
-                        albedoSample = rtCompositeClassicLayers(albedoSample, uvForLayers, hitPos, uniforms.sceneAnimationTime.x, mat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir), rtVertexColor(vertices, indices, hit.primitive_id, hit.triangle_barycentric_coord));
+                        albedoSample = rtCompositeClassicLayers(albedoSample, uvForLayers, hitPos, uniforms.sceneAnimationTime.x, mat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir), rtVertexColor(vertices, indices, hit.primitive_id, hit.triangle_barycentric_coord), mat.alphaTcModControl.z);
                         gAlbedoValue = albedoSample.rgb;
                         float rough = rtMaterialRoughness(texTable, mat, repeatSampler, uv);
                         float metal = rtMaterialMetallic(texTable, mat, repeatSampler, uv);
@@ -7457,7 +7538,7 @@ struct MetalView: UIViewRepresentable {
                                         buv = rtParallaxOcclusionUV(bounceMat, buv, texTable, repeatSampler,
                                                                    rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir));
                                         float4 bAlbedoSample = texTable.albedo[bounceMat.albedoSlot].sample(repeatSampler, buv);
-                                        bAlbedoSample = rtCompositeClassicLayers(bAlbedoSample, buvForLayers, bHitPos, uniforms.sceneAnimationTime.x, bounceMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir), rtVertexColor(vertices, indices, bounceHit.primitive_id, bounceHit.triangle_barycentric_coord));
+                                        bAlbedoSample = rtCompositeClassicLayers(bAlbedoSample, buvForLayers, bHitPos, uniforms.sceneAnimationTime.x, bounceMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir), rtVertexColor(vertices, indices, bounceHit.primitive_id, bounceHit.triangle_barycentric_coord), bounceMat.alphaTcModControl.z);
                                         float bBlendMode = bounceMat.materialParams.y;
                                         bool bAdditive = (abs(bBlendMode - 1.0) < 0.5 || abs(bBlendMode - 5.0) < 0.5);
                                         bool bAlphaSensitive = (bounceMat.materialFlags.z != 0 || bounceMat.materialFlags.w != 0 || bAdditive);
@@ -7617,7 +7698,7 @@ struct MetalView: UIViewRepresentable {
                                                             suv = rtParallaxOcclusionUV(secondMat, suv, texTable, repeatSampler,
                                                                                        rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir));
                                                             float4 sAlbedoSample = texTable.albedo[secondMat.albedoSlot].sample(repeatSampler, suv);
-                                                            sAlbedoSample = rtCompositeClassicLayers(sAlbedoSample, suvForLayers, sHitPos, uniforms.sceneAnimationTime.x, secondMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir), rtVertexColor(vertices, indices, secondHit.primitive_id, secondHit.triangle_barycentric_coord));
+                                                            sAlbedoSample = rtCompositeClassicLayers(sAlbedoSample, suvForLayers, sHitPos, uniforms.sceneAnimationTime.x, secondMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir), rtVertexColor(vertices, indices, secondHit.primitive_id, secondHit.triangle_barycentric_coord), secondMat.alphaTcModControl.z);
                                                             float sBlendMode = secondMat.materialParams.y;
                                                             bool sAdditive = (abs(sBlendMode - 1.0) < 0.5 || abs(sBlendMode - 5.0) < 0.5);
                                                             bool sAlphaSensitive = (secondMat.materialFlags.z != 0 || secondMat.materialFlags.w != 0 || sAdditive);
@@ -8206,7 +8287,7 @@ struct MetalView: UIViewRepresentable {
                                                 ruv = rtParallaxOcclusionUV(rmat, ruv, texTable, repeatSampler,
                                                                            rtHeightViewTS(vertices, indices, rh.primitive_id, -R));
                                                 float4 rSample = texTable.albedo[rmat.albedoSlot].sample(repeatSampler, ruv);
-                                                float3 ralb = rtCompositeClassicLayers(rSample, ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x, rmat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, rh.primitive_id, -R), rtVertexColor(vertices, indices, rh.primitive_id, rh.triangle_barycentric_coord)).rgb;
+                                                float3 ralb = rtCompositeClassicLayers(rSample, ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x, rmat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, rh.primitive_id, -R), rtVertexColor(vertices, indices, rh.primitive_id, rh.triangle_barycentric_coord), rmat.alphaTcModControl.z).rgb;
                                                 // Stage77: keep the Stage73 reflection-hit shading path
                                                 // on the same map-derived material inputs as primary hits.
                                                 // Current reflected-hit math only consumes albedo/light/emissive;
@@ -8316,7 +8397,13 @@ struct MetalView: UIViewRepresentable {
                 gAlbedo.write(float4(gAlbedoValue, outputAlpha), tid);
                 gMotion.write(float4(gMotionValue, 0.0, 1.0), tid);
                 gRoughness.write(float4(gRoughnessValue, 0.0, 0.0, 1.0), tid);
+                if (!useEntityHit && hit.type == intersection_type::triangle && !primaryCullUnresolved &&
+                    primitiveMaterials[hit.primitive_id].postLightmapLayer.x != 0xffffffffu) {
+                    gReactiveValue = 1.0;
+                }
+                if (primaryCullUnresolved || outputAlpha < 0.5) gReactiveValue = 0.0;
                 gDenoiseMask.write(float4(gDenoiseMaskValue, 0.0, 0.0, 1.0), tid);
+                gReactiveMask.write(float4(gReactiveValue, 0.0, 0.0, 1.0), tid);
 
                 if (rtDebugViewMode > 0.5) {
                     float3 debugColor = float3(0.0);
@@ -8380,11 +8467,17 @@ struct MetalView: UIViewRepresentable {
                                      texture2d<float, access::sample> history [[texture(1)]],
                                      texture2d<float, access::write> output [[texture(2)]],
                                      texture2d<float, access::read> motion [[texture(3)]],
+                                     texture2d<float, access::read> reactiveMask [[texture(4)]],
                                      constant float &alpha [[buffer(0)]],
+                                     constant uint &reactiveEnabled [[buffer(1)]],
                                      uint2 tid [[thread_position_in_grid]]) {
                 if (tid.x >= output.get_width() || tid.y >= output.get_height()) return;
                 float4 c = current.read(tid);
                 float a = saturate(alpha);
+                // Shader animation has no geometric motion vector. The same
+                // opt-in mask used by MetalFX also rejects stale FX history
+                // in the Catalyst/legacy accumulator; static pixels retain TAA.
+                if (reactiveEnabled != 0) a = max(a, reactiveMask.read(tid).r);
                 float2 dims = float2(output.get_width(), output.get_height());
                 float2 uv = (float2(tid) + 0.5) / dims;
                 // Stage 17 motion is UV-space cur-prev, so previous history lives at cur-motion.
@@ -9262,7 +9355,7 @@ struct MetalView: UIViewRepresentable {
                     lightmapSlot: lSlot,
                     tcModCount: tcCount,
                     _pad0: invalid,
-                    alphaTcModControl: SIMD4<Float>(alphaThreshold, Float(tcCount), isClassicLayer ? Float(stage.rgbGen) : 0, 0),
+                    alphaTcModControl: SIMD4<Float>(alphaThreshold, Float(tcCount), (isClassicLayer || isClassicAnimMap) ? Float(stage.rgbGen) : 0, 0),
                     // flags: x=sky, y=emissive, z=alpha-test, w=1 translucent / 2 raster water.
                     // RT shades blended/translucent world surfaces with partial alpha
                     // so grates/flames/portals preserve raster behind them.
@@ -10014,7 +10107,7 @@ struct MetalView: UIViewRepresentable {
             if rtTexture != nil && rtAccumTexture != nil && rtHistoryTexture != nil && denoisedTextureReady &&
                 rtCompositeTexture != nil &&
                 rtGNormalTexture != nil && rtGDepthTexture != nil && rtGAlbedoTexture != nil &&
-                rtGRoughnessTexture != nil && rtDenoiseMaskTexture != nil && rtMotionTexture != nil &&
+                rtGRoughnessTexture != nil && rtDenoiseMaskTexture != nil && rtReactiveMaskTexture != nil && rtMotionTexture != nil &&
                 rtTextureSize.width == tw && rtTextureSize.height == th &&
                 rtCompositeTextureSize.width == cw && rtCompositeTextureSize.height == ch &&
                 rtTexturePixelFormat == rtPixelFormat {
@@ -10048,6 +10141,7 @@ struct MetalView: UIViewRepresentable {
             rtGAlbedoTexture = device.makeTexture(descriptor: gAlbedoDesc)
             rtGRoughnessTexture = device.makeTexture(descriptor: gRoughnessDesc)
             rtDenoiseMaskTexture = device.makeTexture(descriptor: denoiseMaskDesc)
+            rtReactiveMaskTexture = device.makeTexture(descriptor: denoiseMaskDesc)
             rtMotionTexture = device.makeTexture(descriptor: motionDesc)
             rtTexture?.label = "Q3.RT.output.halfres"
             rtAccumTexture?.label = "Q3.RT.accum.halfres"
@@ -10059,6 +10153,7 @@ struct MetalView: UIViewRepresentable {
             rtGAlbedoTexture?.label = "Q3.RT.gbuffer.albedo"
             rtGRoughnessTexture?.label = "Q3.RT.gbuffer.roughness"
             rtDenoiseMaskTexture?.label = "Q3.RT.denoise.mask"
+            rtReactiveMaskTexture?.label = "Q3.RT.reactive.mask"
             rtMotionTexture?.label = "Q3.RT.gbuffer.motion"
             rtTextureSize = MTLSize(width: tw, height: th, depth: 1)
             rtCompositeTextureSize = MTLSize(width: cw, height: ch, depth: 1)
@@ -10085,7 +10180,8 @@ struct MetalView: UIViewRepresentable {
             return rtTexture != nil && rtAccumTexture != nil && rtHistoryTexture != nil && denoisedTextureReady &&
                 rtCompositeTexture != nil &&
                 rtGNormalTexture != nil && rtGDepthTexture != nil && rtGAlbedoTexture != nil &&
-                rtGRoughnessTexture != nil && rtDenoiseMaskTexture != nil && rtMotionTexture != nil
+                rtGRoughnessTexture != nil && rtDenoiseMaskTexture != nil &&
+                rtReactiveMaskTexture != nil && rtMotionTexture != nil
         }
 
         #if canImport(MetalFX) && !os(visionOS)
@@ -10126,7 +10222,7 @@ struct MetalView: UIViewRepresentable {
             desc.denoiseStrengthMaskTextureFormat = .r8Unorm
             desc.isTransparencyOverlayTextureEnabled = false
             desc.transparencyOverlayTextureFormat = .rgba16Float
-            desc.isReactiveMaskTextureEnabled = false
+            desc.isReactiveMaskTextureEnabled = rtReactiveFXEnabled
             desc.reactiveMaskTextureFormat = .r8Unorm
             desc.outputTextureFormat = colorFormat
             desc.inputWidth = inputW
@@ -10284,7 +10380,7 @@ struct MetalView: UIViewRepresentable {
             scaler.outputTexture = denoisedTex
             scaler.exposureTexture = nil
             scaler.preExposure = 1.0
-            scaler.reactiveMaskTexture = nil
+            scaler.reactiveMaskTexture = rtReactiveFXEnabled ? rtReactiveMaskTexture : nil
             scaler.jitterOffsetX = jitter.x * Float(max(traceW, 1))
             scaler.jitterOffsetY = jitter.y * Float(max(traceH, 1))
             // Stage 17 MV is UV-space cur-prev. MetalFX wants a vector
@@ -10733,6 +10829,7 @@ struct MetalView: UIViewRepresentable {
                   let gAlbedoTex = rtGAlbedoTexture,
                   let gRoughnessTex = rtGRoughnessTexture,
                   let denoiseMaskTex = rtDenoiseMaskTexture,
+                  let reactiveMaskTex = rtReactiveMaskTexture,
                   let motionTex = rtMotionTexture else { return nil }
 
             func halton(_ index: UInt32, _ base: UInt32) -> Float {
@@ -10984,6 +11081,7 @@ struct MetalView: UIViewRepresentable {
                 enc.setTexture(motionTex, index: 5)
                 enc.setTexture(gRoughnessTex, index: 6)
                 enc.setTexture(denoiseMaskTex, index: 7)
+                enc.setTexture(reactiveMaskTex, index: 8)
                 let envLabel = envCube?.label ?? "<nil>"
                 if rtLastEnvCubeLabel != envLabel {
                     print("[RT] skybox env source=\(envLabel) stem=\(currentPBRSkyboxStem() ?? "<procedural>")")
@@ -11194,7 +11292,7 @@ struct MetalView: UIViewRepresentable {
                                                           commandBuffer: commandBuffer,
                                                           resources: [rtTex, gDepthTex, gNormalTex,
                                                                       gAlbedoTex, gRoughnessTex,
-                                                                      denoiseMaskTex, motionTex, denoisedTex],
+                                                                      denoiseMaskTex, reactiveMaskTex, motionTex, denoisedTex],
                                                           encode: { scaler4.encode(commandBuffer: $0) })
                 if rtDenoiseMTL4Encoded {
                     rtColorForBlend = denoisedTex
@@ -11237,6 +11335,7 @@ struct MetalView: UIViewRepresentable {
                 rtHistoryValid = true
             } else if !rtDenoiseMTL4Encoded {
                 var accumAlpha: Float = (!rtTAAEnabled || !rtHistoryValid) ? 1.0 : rtTAAAlpha
+                var reactiveEnabled: UInt32 = rtReactiveFXEnabled ? 1 : 0
                 if let enc = commandBuffer.makeComputeCommandEncoder() {
                     enc.label = "Q3.RT.accumulate"
                     enc.setComputePipelineState(accumPSO)
@@ -11244,7 +11343,9 @@ struct MetalView: UIViewRepresentable {
                     enc.setTexture(historyTex, index: 1)
                     enc.setTexture(accumTex, index: 2)
                     enc.setTexture(motionTex, index: 3)
+                    enc.setTexture(reactiveMaskTex, index: 4)
                     enc.setBytes(&accumAlpha, length: MemoryLayout<Float>.stride, index: 0)
+                    enc.setBytes(&reactiveEnabled, length: MemoryLayout<UInt32>.stride, index: 1)
                     enc.dispatchThreadgroups(traceGroups, threadsPerThreadgroup: tg)
                     enc.endEncoding()
                 }
@@ -11261,6 +11362,7 @@ struct MetalView: UIViewRepresentable {
             }
             #else
             var accumAlpha: Float = (!rtTAAEnabled || !rtHistoryValid) ? 1.0 : rtTAAAlpha
+            var reactiveEnabled: UInt32 = rtReactiveFXEnabled ? 1 : 0
             if let enc = commandBuffer.makeComputeCommandEncoder() {
                 enc.label = "Q3.RT.accumulate"
                 enc.setComputePipelineState(accumPSO)
@@ -11268,7 +11370,9 @@ struct MetalView: UIViewRepresentable {
                 enc.setTexture(historyTex, index: 1)
                 enc.setTexture(accumTex, index: 2)
                 enc.setTexture(motionTex, index: 3)
+                enc.setTexture(reactiveMaskTex, index: 4)
                 enc.setBytes(&accumAlpha, length: MemoryLayout<Float>.stride, index: 0)
+                enc.setBytes(&reactiveEnabled, length: MemoryLayout<UInt32>.stride, index: 1)
                 enc.dispatchThreadgroups(traceGroups, threadsPerThreadgroup: tg)
                 enc.endEncoding()
             }
@@ -17535,14 +17639,10 @@ struct MetalView: UIViewRepresentable {
                 if upscaleActive,
                    let colorRT = (rtCompositeForUpscale ?? upscaleColorTarget),
                    let resolveRT = upscaleResolvedColorTarget {
-                    encodeSpatialUpscale(commandBuffer: commandBuffer,
-                                         source: colorRT,
-                                         output: resolveRT)
-                    encodePostprocess(commandBuffer: commandBuffer,
-                                      sourceTexture: resolveRT,
-                                      outputTexture: drawable.texture,
-                                      measureExposure: false,
-                                      applyPostUpscaleSharpen: true)
+                    encodeUpscaleAndPostprocess(commandBuffer: commandBuffer,
+                                                source: colorRT,
+                                                resolved: resolveRT,
+                                                output: drawable.texture)
                     entityColorTexture = drawable.texture
                     entityDepthTexture = view.device.flatMap {
                         ensureSceneDepthTexture(device: $0,
@@ -17827,14 +17927,10 @@ struct MetalView: UIViewRepresentable {
                 if upscaleActive,
                    let colorRT = (rtCompositeForUpscale ?? upscaleColorTarget),
                    let resolveRT = upscaleResolvedColorTarget {
-                    encodeSpatialUpscale(commandBuffer: commandBuffer,
-                                         source: colorRT,
-                                         output: resolveRT)
-                    encodePostprocess(commandBuffer: commandBuffer,
-                                      sourceTexture: resolveRT,
-                                      outputTexture: drawable.texture,
-                                      measureExposure: false,
-                                      applyPostUpscaleSharpen: true)
+                    encodeUpscaleAndPostprocess(commandBuffer: commandBuffer,
+                                                source: colorRT,
+                                                resolved: resolveRT,
+                                                output: drawable.texture)
                 } else if upscaleActive {
                     encodePostprocess(commandBuffer: commandBuffer,
                                       sourceTexture: drawable.texture,

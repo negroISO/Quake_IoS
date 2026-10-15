@@ -6383,6 +6383,33 @@ static qboolean MetalWorldHasClassicFlameCarrier(const char *shaderName,
     return qtrue;
 }
 
+/* The edge is an opaque vertex-lit base plus a pulsing additive overlay,
+ * not a transparent carrier. Its captured PBR replacement bakes in the
+ * glow and loses the original 1.5 Hz pulse. Admit only this exact program. */
+static qboolean MetalWorldHasClassicTeleporterEdge(const char *name,
+                                                   const metalShaderMap_t *entry) {
+    if (name == NULL || Q_stricmp(name, "models/mapobjects/teleporter/teleporter_edge") ||
+        entry == NULL || entry->stageCount != 2 || entry->hasFog ||
+        entry->isSky || entry->isPortal || entry->isNoDraw) return qfalse;
+    for (int i = 0; i < 2; ++i) {
+        const Q3MetalStage *st = &entry->stages[i];
+        if (st->useLightmap || st->cullMode != METAL_SHADER_CULL_BACK ||
+            st->alphaGen || st->alphaFunc || st->tcGen || st->tcModCount ||
+            st->unsupportedRTStretchWave || st->wrapClampMode ||
+            st->deformWaveFunc || st->deformMoveFunc || st->deformBulgeHeight ||
+            st->autospriteMode || st->depthFunc || st->depthWrite || st->animFrameCount ||
+            st->rgbGen != (i == 0 ? 1 : 3) ||
+            st->rawSrcBlend != Q3_GL_ONE ||
+            st->rawDstBlend != (i == 0 ? Q3_GL_ZERO : Q3_GL_ONE) ||
+            Q_stricmp(st->mapPath, i == 0 ? "models/mapobjects/teleporter/teleporter_edge.tga" :
+                                         "models/mapobjects/teleporter/teleporter_edge2.tga")) return qfalse;
+    }
+    const Q3MetalStage *pulse = &entry->stages[1];
+    return pulse->rgbWaveFunc == 5 && pulse->rgbWaveBase == 0.0f &&
+           pulse->rgbWaveAmp == 1.0f && pulse->rgbWavePhase == 0.2f &&
+           pulse->rgbWaveFreq == 1.5f;
+}
+
 /* Saved views: these stock additive teleporter programs use the same
  * bounded carrier evaluator as flames, with independent scrolling UVs. */
 static qboolean MetalWorldHasClassicTeleporterCarrier(const char *name,
@@ -6596,6 +6623,10 @@ static void MetalWorldEmitSurfaceStages(const char *shaderName,
         worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS;
     }
     if (_combinedLightmapBaseStage == 0 && MetalWorldHasClassicComputerAnimation(shaderName, _e)) {
+        worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS |
+                      Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS;
+    }
+    if (MetalWorldHasClassicTeleporterEdge(shaderName, _e)) {
         worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS |
                       Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS;
     }
