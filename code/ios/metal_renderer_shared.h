@@ -305,7 +305,18 @@ enum {
      * base/lightmap pairs so multi-stage shader semantics stay intact. */
     Q3_METAL_WORLD_DRAWFLAG_COMBINED_LIGHTMAP = 1u << 12,
     /* Validated opaque base + alpha overlays; retain per-layer UVs in RT. */
-    Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS = 1u << 13
+    Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS = 1u << 13,
+    /* Exact validated shader shape: opaque/lightmap, then full-additive
+     * animated layers. RT links those layers separately from classic masks. */
+    Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS = 1u << 14,
+    /* Validated authored live animMap programs use original stage handles.
+     * The computer replacement bakes a static glyph into every channel. */
+    Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS = 1u << 15,
+    /* Exact stock three-stage flame crossfade; transparent to RT rays. */
+    Q3_METAL_WORLD_DRAWFLAG_RT_ADDITIVE_CARRIER = 1u << 16,
+    /* Exact metalfloor_wall_15ow: original floor/wave/mask/lightmap.
+     * Raster compensates its additive stage for the later authored mask. */
+    Q3_METAL_WORLD_DRAWFLAG_CLASSIC_MASKED_ADDITIVE = 1u << 17
 };
 
 enum {
@@ -481,6 +492,10 @@ typedef struct {
 void Q3MetalRenderer_UpdateDrawableSize(int width, int height);
 void Q3MetalRenderer_UpdateCaptureSize(int width, int height);
 const Q3MetalFrameSnapshot *Q3MetalRenderer_GetFrameSnapshot(void);
+/* DEBUG-only Q3_DIAG_SHADER_TIME; otherwise returns liveTime unchanged. */
+float Q3MetalRenderer_DiagnosticShaderTime(float liveTime);
+/* Changes only when an eligible live RT animMap selects a different handle. */
+uint32_t Q3MetalRenderer_GetAnimatedMaterialGeneration(void);
 const Q3MetalVertex *Q3MetalRenderer_GetVertices(void);
 const Q3MetalDrawCmd *Q3MetalRenderer_GetDrawCommands(void);
 const Q3MetalWorldVertex *Q3MetalRenderer_GetWorldVertices(void);

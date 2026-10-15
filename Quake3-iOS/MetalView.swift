@@ -527,8 +527,8 @@ struct MetalView: UIViewRepresentable {
             // yzw reserved.
             var rtGIExtraParams: SIMD4<Float> = SIMD4(1, 0, 0, 0)
             // Scene animation time for texture transforms:
-            // x = world scene shaderTime in seconds. Do not insert fields above
-            // this; Swift and MSL structs are byte-bound.
+            // x = world scene shaderTime, y = atlas animation time, in seconds.
+            // Do not insert fields above this; Swift and MSL are byte-bound.
             var sceneAnimationTime: SIMD4<Float> = SIMD4(0, 0, 0, 0)
         }
 
@@ -554,12 +554,26 @@ struct MetalView: UIViewRepresentable {
             // sidecar for that channel. The RT kernel samples rough/metal maps
             // only when y/z are valid; otherwise it keeps materialParams.z/.w.
             var pbrSlots: SIMD4<UInt32> = SIMD4(UInt32.max, UInt32.max, UInt32.max, UInt32.max)
-            // x = parallax scale (reserved), y = normal scale, z/w = pad.
+            // x = parallax scale (0 disables), y = normal scale, z = normal encoding, w = pad.
             var rtPBRParams: SIMD4<Float> = SIMD4(0, 1, 0, 0)
             // RT emissive Increment 2: xyz = authored emissive tint, w = 1 when
             // the kernel should sample texTable.emissive[albedoSlot]. w = 0 keeps
             // the legacy additive-stage albedo fallback used by r_rt_emissive 0.
             var emissiveTintMode: SIMD4<Float> = SIMD4(1, 1, 1, 0)
+            // x = raster stage cull mode: 0 none, 1 back, 2 front.
+            // Append only; matches the MSL RTPrimitiveMaterial tail.
+            var rasterCullMode: SIMD4<UInt32> = .zero
+            // Separate post-lightmap chain: x=next record (root=head),
+            // y=parser rgbGen, z=rgbWaveFunc, w=wrapClampMode. Never reuse
+            // _pad0: that exclusively owns validated pre-lightmap masks.
+            var postLightmapLayer: SIMD4<UInt32> = SIMD4(UInt32.max, 0, 0, 0)
+            var postLightmapWaveParams: SIMD4<Float> = .zero
+            // x=1 only for a validated three-stage transparent flame carrier.
+            // Full-additive carrier metadata; offset remains 256.
+            var additiveCarrier: SIMD4<UInt32> = .zero
+            // Authored height in texture-repeat units: x=in, y=out, z=enabled.
+            // Append-only Swift/MSL tail; primitive stride is now 288.
+            var displacementRange: SIMD4<Float> = .zero
         }
 
         struct RTEntityPrimitiveMaterial {
@@ -666,11 +680,49 @@ struct MetalView: UIViewRepresentable {
             var pbrRoughness: Float = 0.55
             var pbrMetallic: Float = 0.30
             var _pad0: Float = 0
-            /* Parallax (height map) params — MUST stay the LAST field and
+            /* Parallax (height map) params — keep this offset stable and
              * mirror the MSL struct tail exactly. .x = parallax scale
              * (r_pbr_parallax_scale, 0 = off / no height map bound),
              * .y/.z = pad, .w = parallax debug tint gate (r_pbr_parallax_tint). */
             var parallaxParams: SIMD4<Float> = SIMD4(0, 0, 0, 0)
+            // Append-only, matching MSL: x=0 RGB, 1 BC5 UNORM, 2 BC5 SNORM.
+            var normalDecodeParams: SIMD4<Float> = .zero
+            // Append-only Swift/MSL tail. x=1 correct stock masked additive;
+            // x=2 missing original mask (zero that contribution); 0=no-op.
+            var classicMaskedAdditiveParams: SIMD4<Float> = .zero
+        }
+
+        private var normalSourceEncodings: [ObjectIdentifier: Float] = [:]
+
+        private func recordNormalSourceEncoding(_ texture: MTLTexture, path: String) {
+            // MetalKit can expand BC5 DDS into BGRA8 without reconstructing Z.
+            // Keep the source encoding; do not change its pixels or load path.
+            let sourceFormat = pbrDDSInfo(path: path, srgb: false)?.pixelFormat
+            let filename = URL(fileURLWithPath: path).lastPathComponent.lowercased()
+            // These three sources were sampled on the GPU and compared with
+            // their white-high height fields: +V is unchanged by loading, but
+            // encoded normal Y follows +dH/dV rather than the outward -dH/dV.
+            // Mode 3 corrects only this measured source convention. Other
+            // materials retain their existing decode, including signed BC5.
+            let invertY = filename == "fd5edee1b6a7f4d5_normal_new_oth_normal.n.rtex.dds"
+                || filename == "53fcf4ae8cf3facc_normal_oth_normal.n.rtex.dds"
+                || filename == "5c1db9d950fa846e_normal_oth_normal.n.rtex.dds"
+            let mode: Float = sourceFormat == .bc5_rgUnorm ? (invertY ? 3 : 1) : 0
+            normalSourceEncodings[ObjectIdentifier(texture)] = mode
+            if mode == 3 {
+                pbrLog("[Q3-PBR-NORMAL] source=\(filename) decode=3 convention=unsigned-bc5-invert-y")
+            }
+        }
+
+        private func normalDecodeMode(_ texture: MTLTexture?) -> Float {
+            // Preserve the recorded convention for native BC5 as well as
+            // MetalKit's expanded texture; GPU format alone cannot encode it.
+            if let texture, normalSourceEncodings[ObjectIdentifier(texture)] == 3 { return 3 }
+            switch texture?.pixelFormat {
+            case .bc5_rgUnorm: return 1
+            case .bc5_rgSnorm: return 2
+            default: return texture.map { normalSourceEncodings[ObjectIdentifier($0)] ?? 0 } ?? 0
+            }
         }
 
         // Render debug: 0 = normal, 1 = base only, 2 = lightmap only,
@@ -769,6 +821,60 @@ struct MetalView: UIViewRepresentable {
             }
         }
 
+        private var loggedClassicMaskedAdditiveHandles = Set<UInt32>()
+        private var loggedClassicMaskedRejections = Set<String>()
+
+        private func bindClassicMaskedAdditive(_ draw: Q3MetalWorldDrawCmd,
+                                               stage: Q3MetalWorldStage,
+                                               device: MTLDevice?,
+                                               encoder: MTLRenderCommandEncoder,
+                                               uniforms: inout WorldDrawUniforms) {
+            guard (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_MASKED_ADDITIVE)) != 0,
+                  stage.useLightmap == 0, Self.worldBlendClass(for: stage) == 5 else { return }
+            guard uniforms.debugMode == 0, uniforms.tcGen == 0,
+                  uniforms._pad0 == 0, uniforms.stageUsesLightmap == 0,
+                  uniforms.parallaxParams.x == 0, uniforms.spriteAtlasParams.x == 0,
+                  uniforms.emissiveParams.w == 0 else {
+                uniforms.classicMaskedAdditiveParams.x = 2
+                let reason = "h=\(stage.textureHandle) debug=\(uniforms.debugMode) tcGen=\(uniforms.tcGen) combined=\(uniforms._pad0) height=\(uniforms.parallaxParams.x) atlas=\(uniforms.spriteAtlasParams.x) emissive=\(uniforms.emissiveParams.w)"
+                if loggedClassicMaskedRejections.insert(reason).inserted {
+                    print("[Q3-CLASSIC-MASK] rejected unsupported draw \(reason); waveform suppressed")
+                }
+                return
+            }
+            // C eligibility guarantees stationary base==mask, no height/atlas,
+            // original repeat sampling, and an original-mask owner handle.
+            guard stage.pbrMaterialHandle != 0,
+                  let mask = texture(for: stage.pbrMaterialHandle, device: device) else {
+                uniforms.classicMaskedAdditiveParams.x = 2
+                if loggedClassicMaskedAdditiveHandles.insert(stage.textureHandle).inserted {
+                    print("[Q3-CLASSIC-MASK] missing original mask handle=\(stage.pbrMaterialHandle); waveform suppressed")
+                }
+                return
+            }
+            // Slot6 is unused when classic-layer emission is disabled.
+            // Restore/bind it independently on every draw through existing code.
+            encoder.setFragmentTexture(mask, index: 6)
+            uniforms.classicMaskedAdditiveParams.x = 1
+            if loggedClassicMaskedAdditiveHandles.insert(stage.textureHandle).inserted {
+                print("[Q3-CLASSIC-MASK] waveform=\(stage.textureHandle) mask=\(stage.pbrMaterialHandle) originalUV=1 height=0 emissive=0 slot=6")
+            }
+        }
+
+        private func isClassicReliefStage(_ stage: Q3MetalWorldStage, drawFlags: UInt32) -> Bool {
+            // Only the stationary masks of the shader shapes checked by the C
+            // emitter own these sidecars. Fire/scrolling layers retain their UVs.
+            guard pbrMaterialsEnabled,
+                  (drawFlags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0,
+                  stage.useLightmap == 0, stage.tcGen == 0, stage.tcModCount == 0,
+                  stage.alphaFunc == 0, Self.worldBlendClass(for: stage) == 2 else { return false }
+            let name = textureNameForLog(stage.textureHandle).lowercased()
+            return name == "textures/gothic_floor/largerblock3b_ow.tga" ||
+                   name == "textures/gothic_floor/largerblock3b_ow" ||
+                   name == "textures/gothic_block/killblockgeomtrn.tga" ||
+                   name == "textures/gothic_block/killblockgeomtrn"
+        }
+
         private static func worldPBRMaterialHandle(for stage: Q3MetalWorldStage) -> UInt32 {
             (stage.pbrMaterialHandle != 0) ? stage.pbrMaterialHandle : stage.textureHandle
         }
@@ -784,6 +890,12 @@ struct MetalView: UIViewRepresentable {
                 Float((x >> 0) & 0xff) / 255.0,
                 Float((x >> 8) & 0xff) / 255.0,
                 Float((x >> 16) & 0xff) / 255.0)
+        }
+
+        private static func isRTPostLightmapLayer(_ stage: Q3MetalWorldStage,
+                                                  drawFlags: UInt32) -> Bool {
+            (drawFlags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS)) != 0 &&
+            stage.useLightmap == 0 && Self.worldBlendClass(for: stage) == 5
         }
 
         private static func rtRepresentativeStage(for draw: Q3MetalWorldDrawCmd) -> Q3MetalWorldStage? {
@@ -837,6 +949,9 @@ struct MetalView: UIViewRepresentable {
             var axis0: SIMD3<Float>
             var axis1: SIMD3<Float>
             var axis2: SIMD3<Float>
+            // World-space plane: keep dot(xyz, position) >= w in the reflected view.
+            // CPU camera state only; environment-cube cameras keep ordinary clipping.
+            var clipPlane: SIMD4<Float>? = nil
         }
 
         private var worldBatchIndexScratch: [UInt32] = []
@@ -898,6 +1013,15 @@ struct MetalView: UIViewRepresentable {
             UInt64(value.bitPattern)
         }
 
+        private func setWorldSamplerStateCached(clamp: Bool,
+                                                 encoder: MTLRenderCommandEncoder,
+                                                 lastWasClamp: inout Bool?) {
+            if lastWasClamp != clamp {
+                encoder.setFragmentSamplerState(clamp ? uiSamplerState : worldSamplerState, index: 0)
+                lastWasClamp = clamp
+            }
+        }
+
         private static func worldBatchHash(draw: Q3MetalWorldDrawCmd,
                                            stage: Q3MetalWorldStage,
                                            pass: Int) -> UInt64 {
@@ -918,6 +1042,7 @@ struct MetalView: UIViewRepresentable {
             hashCombine(&h, UInt64(stage.alphaGen))
             hashCombine(&h, UInt64(stage.alphaFunc))
             hashCombine(&h, UInt64(stage.cullMode))
+            hashCombine(&h, UInt64(stage.wrapClampMode))
             hashCombine(&h, UInt64(stage.useLightmap))
             hashCombine(&h, UInt64(stage.depthWrite))
             hashCombine(&h, UInt64(stage.rgbWaveFunc))
@@ -969,6 +1094,7 @@ struct MetalView: UIViewRepresentable {
                   a.alphaGen == b.alphaGen,
                   a.alphaFunc == b.alphaFunc,
                   a.cullMode == b.cullMode,
+                  a.wrapClampMode == b.wrapClampMode,
                   a.useLightmap == b.useLightmap,
                   a.depthWrite == b.depthWrite,
                   a.rgbWaveFunc == b.rgbWaveFunc,
@@ -1305,7 +1431,7 @@ struct MetalView: UIViewRepresentable {
             guard var resolution else { return nil }
             if resolution.spriteAtlasParams.x > 0.5,
                resolution.spriteAtlasParams.y > 0.5 {
-                resolution.spriteAtlasParams.w = Float(CACurrentMediaTime() - frameTimeOrigin)
+                resolution.spriteAtlasParams.w = Q3MetalRenderer_DiagnosticShaderTime(Float(CACurrentMediaTime() - frameTimeOrigin))
             }
             uniforms.spriteAtlasParams = resolution.spriteAtlasParams
             return resolution.atlasTexture
@@ -1642,6 +1768,8 @@ struct MetalView: UIViewRepresentable {
              * envmap / explosion FX that bleed bright through dark RT walls.
              * .y/.z/.w pad. Default (1e9, 0, 0, 0) = no clamp. */
             var additiveClampParams: SIMD4<Float> = SIMD4<Float>(1e9, 0, 0, 0)
+            // Append-only; keep texture encoding separate from normal strength.
+            var normalDecodeParams: SIMD4<Float> = .zero
         }
 
         /* Fragment-side dlight block bound at buffer(2) for both world and
@@ -1747,6 +1875,18 @@ struct MetalView: UIViewRepresentable {
         private let shaderSource = """
         #include <metal_stdlib>
         using namespace metal;
+
+        float3 q3DecodeNormal(float3 sampled, float encoding) {
+            // BC5 has no blue channel. Reconstruct the positive tangent Z;
+            // RGB textures (including flat fallbacks) retain their own Z.
+            if (encoding > 0.5) {
+                bool signedBC5 = encoding > 1.5 && encoding < 2.5;
+                float2 xy = signedBC5 ? sampled.xy : sampled.xy * 2.0 - 1.0;
+                if (encoding > 2.5 && encoding < 3.5) xy.y = -xy.y;
+                return float3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+            }
+            return sampled * 2.0 - 1.0;
+        }
 
         struct VertexIn {
             float2 position;
@@ -2109,9 +2249,11 @@ struct MetalView: UIViewRepresentable {
             float pbrRoughness;
             float pbrMetallic;
             float _pad0;
-            // Parallax params — LAST field, mirrors Swift struct tail.
+            // Parallax params — fixed offset, mirrors Swift.
             // .x = scale (0 = off), .y/.z = pad, .w = debug tint gate.
             float4 parallaxParams;
+            float4 normalDecodeParams; // x=0 RGB, 1 BC5 UNORM, 2 BC5 SNORM
+            float4 classicMaskedAdditiveParams; // matching append-only Swift tail
         };
 
         /* Shared wave-function evaluator. Mirrors ioquake3's TableForFunc
@@ -2430,6 +2572,7 @@ struct MetalView: UIViewRepresentable {
             // 2026-06-19: additive-stage brightness cap. .x = max per-channel
             // output for additive entity stages (no-op when .x is huge).
             float4 additiveClampParams;
+            float4 normalDecodeParams;
         };
 
         float2 q3EntityFogTexCoords(float3 worldPos,
@@ -2670,6 +2813,53 @@ struct MetalView: UIViewRepresentable {
             return visible * (1.0 / 9.0);
         }
 
+        // Reconstruct only the exact classic floor base/mask lighting, whose
+        // generated color is identity and whose PBR/height/atlas paths are off.
+        // The same original UV/flat normal/dlights/sun operations as the normal
+        // world path are required: raw albedo cannot predict UNorm clipping.
+        float3 q3ClassicPanelBaseLit(float3 color, WorldVertexOut in,
+                                     constant WorldUniforms &uniforms,
+                                     constant DLightBlock &dlights,
+                                     texture2d<float> normalMap,
+                                     depth2d<float> sunShadowMap,
+                                     sampler textureSampler, float normalEncoding) {
+            float3 surfaceN = in.worldNormal;
+            if (length(surfaceN) <= 1e-4) {
+                surfaceN = normalize(cross(dfdx(in.worldPos), dfdy(in.worldPos)));
+            }
+            float3 lit = applyDlights(color, in.worldPos, surfaceN, dlights);
+            float sunVis = q3SunShadowVisibility(in.worldPos, surfaceN, uniforms, sunShadowMap);
+            lit *= mix(1.0 - saturate(uniforms.sunShadowParams.y), 1.0, sunVis);
+            if (!is_null_texture(normalMap)) {
+                float3 nMap = q3DecodeNormal(normalMap.sample(textureSampler, in.texCoord).xyz, normalEncoding);
+                float3 dp1 = dfdx(in.worldPos);
+                float3 dp2 = dfdy(in.worldPos);
+                float3 N = in.worldNormal;
+                if (length(N) < 1e-4) N = normalize(cross(dp1, dp2));
+                else N = normalize(N);
+                float2 duv1 = dfdx(in.texCoord);
+                float2 duv2 = dfdy(in.texCoord);
+                float3 dp2perp = cross(dp2, N);
+                float3 dp1perp = cross(N, dp1);
+                float3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+                float3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+                float invmax = rsqrt(max(dot(T, T), dot(B, B)) + 1e-4);
+                T *= invmax;
+                B *= invmax;
+                float3 worldN = normalize(T * nMap.x + B * nMap.y + N * nMap.z);
+                float3 sunDir = uniforms.sunColor.w > 0.5
+                    ? normalize(float3(uniforms.sunDir))
+                    : normalize(float3(0.4, 0.5, 0.6));
+                float NdotL = dot(worldN, sunDir) * 0.5 + 0.5;
+                lit *= (0.65 + (NdotL * NdotL) * 0.70);
+            }
+            return lit;
+        }
+
+        float3 q3ClassicUNorm8(float3 value) {
+            return rint(saturate(value) * 255.0) * (1.0 / 255.0);
+        }
+
         fragment float4 q3_world_fragment(WorldVertexOut in [[stage_in]],
                                           constant WorldDrawUniforms &drawUniforms [[buffer(0)]],
                                           constant WorldUniforms &uniforms [[buffer(1)]],
@@ -2692,6 +2882,9 @@ struct MetalView: UIViewRepresentable {
             int alphaGen = int(drawUniforms.alphaGen + 0.5);
             int blendMode = int(drawUniforms.blendMode + 0.5);
             bool additiveStage = (blendMode == 1 || blendMode == 5);
+            if (drawUniforms.classicMaskedAdditiveParams.x > 1.5) {
+                return float4(0.0, 0.0, 0.0, 1.0);
+            }
             if (drawUniforms.forceWhiteVertColor > 0.5 && !is_null_texture(portalTexture)) {
                 float2 targetSize = max(drawUniforms.parallaxParams.yz, float2(1.0));
                 float2 portalUV = clamp(in.position.xy / targetSize, float2(0.0), float2(1.0));
@@ -2942,30 +3135,12 @@ struct MetalView: UIViewRepresentable {
                 float strength = saturate(uniforms.sunShadowParams.y);
                 lit *= mix(1.0 - strength, 1.0, sunVis);
             }
-            /* PBR Phase 3 — uniform world normal-map relief.
-             *
-             * When a normal map is bound at slot 2 (Swift binds one
-             * generic metal-plate normal for ALL world surfaces when
-             * r_pbrWorldNormal is enabled), apply tangent-space
-             * normal-mapped lighting modulation on top of the existing
-             * lightmap+vertex-color result.
-             *
-             * Goal is NOT to swap world textures (Q3's authored color
-             * variety stays intact) — only to add visible surface
-             * relief: bolt heads sink, panel seams catch rim light,
-             * brick texture shows depth. Same Mikkelsen screen-space
-             * TBN trick used by the entity shader, but the lighting
-             * multiplier is subtle (0.85..1.15) so the existing BSP
-             * lightmap remains dominant — fake sun is a small accent.
-             *
-             * Tile UV by 0.5 so the 1024² metal-plate normal at a 4x
-             * scale across the wall gives plausible texel size that
-             * roughly matches Q3's diffuse texel density. Without the
-             * tile-down the relief reads as too-coarse on tight
-             * geometry. */
+            // Each world draw now binds its own authored normal map. Sample
+            // the same UV as albedo/height; the old 0.5 factor belonged to a
+            // single generic metal-plate normal and misaligned material seams.
             if (!is_null_texture(worldNormalMap)) {
-                float2 nmUV = texCoord * 0.5;
-                float3 nMap = worldNormalMap.sample(textureSampler, nmUV).xyz * 2.0 - 1.0;
+                float2 nmUV = texCoord;
+                float3 nMap = q3DecodeNormal(worldNormalMap.sample(textureSampler, nmUV).xyz, drawUniforms.normalDecodeParams.x);
 
                 float3 dp1 = dfdx(in.worldPos);
                 float3 dp2 = dfdy(in.worldPos);
@@ -3120,6 +3295,23 @@ struct MetalView: UIViewRepresentable {
             }
             if (parallaxDebugTint) {
                 lit *= float3(0.6, 0.6, 1.4);
+            }
+            if (drawUniforms.classicMaskedAdditiveParams.x > 0.5) {
+                // Only the waveform takes this branch. The mask uses original
+                // stationary UVs, never the waveform scale/scroll or height UVs.
+                float4 mask = emissiveTexture.sample(textureSampler, in.texCoord);
+                float3 baseLit = saturate(q3ClassicPanelBaseLit(mask.rgb, in, uniforms,
+                    dlights, worldNormalMap, sunShadowMap, textureSampler,
+                    drawUniforms.normalDecodeParams.x));
+                float a = saturate(mask.a); // Validator requires alphaGen identity.
+                float3 storedBase = q3ClassicUNorm8(baseLit);
+                float3 before = q3ClassicUNorm8(storedBase * (1.0 - a) + baseLit * a);
+                float3 afterGlow = q3ClassicUNorm8(storedBase + saturate(lit));
+                float3 authored = q3ClassicUNorm8(afterGlow * (1.0 - a) + baseLit * a);
+                // Current order is base->mask->wave; add only the increment
+                // needed to obtain authored base->wave->mask, including UNorm
+                // clipping. Keep source alpha1 for identical opaque coverage.
+                lit = max(authored - before, float3(0.0));
             }
             return float4(lit, texel.a * va);
         }
@@ -3444,10 +3636,6 @@ struct MetalView: UIViewRepresentable {
                 }
                 base.rgb = applyDlights(base.rgb, in.worldPos, dlightN, dlights);
             }
-            if (uniforms.fogColorDistance.w > 0.0) {
-                float f = q3InterpolatedFogFactor(in.fogTexCoord);
-                base.rgb = mix(base.rgb, q3ResolvedFogColor(uniforms.fogColorDistance.xyz), f);
-            }
             /* PBR Phase 2 — normal-mapped lighting modulation.
              *
              * When the Swift binder has a normal map bound to slot 1
@@ -3476,7 +3664,7 @@ struct MetalView: UIViewRepresentable {
             // Negative scale explicitly disables PBR; required flat/default
             // texture bindings alone cannot advertise an authored material.
             if (pbrNormalScale >= 0.0 && !is_null_texture(normalTexture)) {
-                float3 nMap = normalTexture.sample(textureSampler, in.texCoord).xyz * 2.0 - 1.0;
+                float3 nMap = q3DecodeNormal(normalTexture.sample(textureSampler, in.texCoord).xyz, uniforms.normalDecodeParams.x);
 
                 float3 N = in.normal;
                 if (length(N) < 1e-4) {
@@ -3790,6 +3978,23 @@ struct MetalView: UIViewRepresentable {
             if (uniforms.emissiveParams.w > 0.0) {
                 float3 eSample = emissiveTexture.sample(textureSampler, in.texCoord).rgb;
                 base.rgb += eSample * uniforms.emissiveParams.xyz * uniforms.emissiveParams.w;
+            }
+            /* Entity fog must be the final material operation. Applying it
+             * before the PBR and emissive layers lets those layers punch
+             * through the fog. Additive stages attenuate source colour rather
+             * than receiving a fog-coloured rectangle. */
+            if (uniforms.fogColorDistance.w > 0.0) {
+                float f = q3InterpolatedFogFactor(in.fogTexCoord);
+                bool additiveEntity = (uniforms.additiveClampParams.y > 0.5 &&
+                                       uniforms.additiveClampParams.y < 1.5) ||
+                                      uniforms.additiveClampParams.y > 4.5;
+                if (additiveEntity) {
+                    base.rgb *= (1.0 - saturate(f));
+                } else {
+                    base.rgb = mix(base.rgb,
+                                   q3ResolvedFogColor(uniforms.fogColorDistance.xyz),
+                                   saturate(f));
+                }
             }
             // 2026-06-19: additive-stage brightness cap. Additive/additive-full
             // entity stages pass `additiveClampParams.x = r_rt_entity_additive_max`
@@ -4359,7 +4564,23 @@ struct MetalView: UIViewRepresentable {
             if value % 120 == 0 && ProcessInfo.processInfo.environment["Q3_LOGIC_TRACE"] == "1" {
                 print("[MTL4FX-MEMORY] effect=\(effect) event=\(value) allocatorBytes=\(allocator.allocatedSize()) deviceBytes=\(device.currentAllocatedSize)")
             }
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["Q3_DIAG_GPU_ERRORS"] == "1" {
+                let options = MTL4CommitOptions()
+                options.addFeedbackHandler { feedback in
+                    if let error = feedback.error as NSError? {
+                        print("[MTL4-ERROR] effect=\(effect) event=\(value) domain=\(error.domain) code=\(error.code) description=\(error.localizedDescription) info=\(error.userInfo)")
+                    } else if value <= 12 {
+                        print("[MTL4-COMPLETE] effect=\(effect) event=\(value)")
+                    }
+                }
+                queue.commit([effectCommandBuffer], options: options)
+            } else {
+                queue.commit([effectCommandBuffer])
+            }
+            #else
             queue.commit([effectCommandBuffer])
+            #endif
             queue.signalEvent(consumeEvent, value: value)
             commandBuffer.encodeWaitForEvent(consumeEvent, value: value)
             return true
@@ -4700,6 +4921,17 @@ struct MetalView: UIViewRepresentable {
         private var rtTexArgEncoder: MTLArgumentEncoder?
         private var rtBlendPipelineState: MTLComputePipelineState?
         private var rtAccumPipelineState: MTLComputePipelineState?
+        /* Negative cache for RT pipeline construction. Only SUCCESS used to be
+         * cached, so a failing build re-entered every frame, recompiling the
+         * ~1850-line RT Metal library from source each time. On iPhone 18
+         * (AGXMetalG19P) the PSO build fails with XPC_ERROR_CONNECTION_INTERRUPTED
+         * and that retry loop cost 1041 ms/frame (1.0 fps vs 8.3 ms / 120 fps with
+         * RT off). Once set, all three ensure*Pipeline calls short-circuit. */
+        /* RT kernels dispatch at 16x16; keep the PSO thread cap in lockstep. */
+        private static let rtMaxThreadsPerThreadgroup = 256
+        private var rtMSLVersionLogged = false
+        private var rtProbesRun = false
+        private var rtPipelineBuildFailed = false
         private var rtTexture: MTLTexture?
         private var rtAccumTexture: MTLTexture?
         private var rtHistoryTexture: MTLTexture?
@@ -4776,6 +5008,11 @@ struct MetalView: UIViewRepresentable {
          * albedo slots for sidecar-only maps; authored sidecars are sampled
          * from their dedicated `texTable.*[i]` arrays. */
         private var rtClassicLayerHandles = Set<UInt32>()
+        private var rtClassicReliefHandles = Set<UInt32>()
+        private var rtPostLightmapLayerHandles = Set<UInt32>()
+        private var rtClassicAnimMapHandles = Set<UInt32>()
+        private var rtHasClassicAnimMapMaterials = false
+        private var rtLastAnimatedMaterialGeneration: UInt32 = 0
         private var rtAlbedoHandles = [UInt32](repeating: 0, count: 176)
         private var rtLightmapHandles = [UInt32](repeating: 0, count: 64)
         private var rtLogPrintedOnce = false
@@ -5472,6 +5709,10 @@ struct MetalView: UIViewRepresentable {
             var pbrBakedLightmaps: UInt32
             var mirrorExclusion: Bool
             var pbrMaterialsEnabled: Bool
+            var parallaxScaleBits: UInt64
+            var displacementFactorBits: UInt64
+            var normalMapsEnabled: Bool
+            var animatedMaterialGeneration: UInt32
         }
         private var rtMaterialSignatureCacheKey: RTMaterialSignatureCacheKey?
         private var rtMaterialSignatureCacheValue: UInt64 = 0
@@ -5932,6 +6173,18 @@ struct MetalView: UIViewRepresentable {
             using namespace metal;
             using namespace raytracing;
 
+            float3 q3DecodeNormal(float3 sampled, float encoding) {
+                // BC5 has no blue channel. Reconstruct the positive tangent Z;
+                // RGB textures (including flat fallbacks) retain their own Z.
+                if (encoding > 0.5) {
+                    bool signedBC5 = encoding > 1.5 && encoding < 2.5;
+                    float2 xy = signedBC5 ? sampled.xy : sampled.xy * 2.0 - 1.0;
+                    if (encoding > 2.5 && encoding < 3.5) xy.y = -xy.y;
+                    return float3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+                }
+                return sampled * 2.0 - 1.0;
+            }
+
             struct RayTracingUniforms {
                 float4x4 viewProjection;
                 float4x4 invViewProjection;
@@ -5974,8 +6227,8 @@ struct MetalView: UIViewRepresentable {
                 // x = r_rt_gi_bounces (1=current, 2=one extra diffuse bounce).
                 float4 rtGIExtraParams;
                 // Scene animation time for texture transforms.
-                // x = world scene shaderTime in seconds. Do not insert fields above
-                // this; Swift and MSL structs are byte-bound.
+                // x = world scene shaderTime, y = atlas animation time, in seconds.
+                // Do not insert fields above this; Swift and MSL are byte-bound.
                 float4 sceneAnimationTime;
             };
 
@@ -6023,8 +6276,13 @@ struct MetalView: UIViewRepresentable {
                 float4 spriteAtlasParams; // x=cols, y=rows, z=fps, w=pad; 0 cols = not an atlas
                 // Step 1 (RT PBR sidecars) — must mirror the Swift struct exactly.
                 uint4 pbrSlots;      // x=normal y=roughness z=metallic w=height slot; 0xFFFFFFFF = none
-                float4 rtPBRParams;  // x=parallaxScale, y=normalScale, z/w=pad
+                float4 rtPBRParams;  // x=parallaxScale, y=normalScale, z=normalEncoding, w=pad
                 float4 emissiveTintMode; // xyz=tint, w=1 sample texTable.emissive[albedoSlot]
+                uint4 rasterCullMode; // x: 0 none, 1 back, 2 front; append-only tail
+                uint4 postLightmapLayer; // x=next/head, y=rgbGen, z=wave func, w=clamp
+                float4 postLightmapWaveParams; // base, amplitude, phase, frequency
+                uint4 additiveCarrier; // x=1: validated full-additive flame; offset 256
+                float4 displacementRange; // x=in, y=out, z=enabled; offset 272
             };
 
             struct RTEntityPrimitiveMaterial {
@@ -6063,6 +6321,17 @@ struct MetalView: UIViewRepresentable {
                 array<texture2d<float>, 176> roughness; // id 768..943
                 array<texture2d<float>, 176> metallic;  // id 944..1119
             };
+
+            float3 rtLightmapFactor(RTPrimitiveMaterial mat, float3 lightmap,
+                                     float scale, float ambient) {
+                float3 factor = lightmap * 2.0;
+                // Classic layer stacks finish with a destination-color/zero
+                // raster blend into BGRA8Unorm. That blend clamps its source
+                // before multiplication. Preserve float overbright for the
+                // ordinary combined-lightmap materials.
+                if (mat._pad0 != 0xffffffffu) factor = saturate(factor);
+                return max(factor * scale, float3(ambient));
+            }
 
             float3 rtEmissionSample(const device RTTexTable& texTable,
                                     RTPrimitiveMaterial mat,
@@ -6380,6 +6649,116 @@ struct MetalView: UIViewRepresentable {
                 return result;
             }
 
+            float2 rtHeightViewTS(const device RTWorldVertex* vertices,
+                                   const device uint* indices, uint primitive,
+                                   float3 viewDirection) {
+                uint i0 = indices[primitive * 3], i1 = indices[primitive * 3 + 1], i2 = indices[primitive * 3 + 2];
+                float3 e1 = float3(vertices[i1].position) - float3(vertices[i0].position);
+                float3 e2 = float3(vertices[i2].position) - float3(vertices[i0].position);
+                float2 d1 = vertices[i1].texCoord - vertices[i0].texCoord;
+                float2 d2 = vertices[i2].texCoord - vertices[i0].texCoord;
+                float det = d1.x * d2.y - d1.y * d2.x;
+                float3 N = cross(e1, e2);
+                float3 authoredN = float3(vertices[i0].normal) + float3(vertices[i1].normal) + float3(vertices[i2].normal);
+                if (abs(det) < 1.0e-8 || dot(N, N) < 1.0e-8 || dot(authoredN, authoredN) < 1.0e-8 ||
+                    !all(isfinite(N)) || !all(isfinite(authoredN)) || !all(isfinite(viewDirection))) return float2(0.0);
+                N = normalize(N);
+                // Q3's index winding is opposite its authored floor normal.
+                // Orient by the material surface, never turn a back face into relief.
+                if (dot(N, authoredN) < 0.0) N = -N;
+                float facing = dot(N, viewDirection);
+                if (facing <= 0.02) return float2(0.0);
+                float3 T = (e1 * d2.y - e2 * d1.y) / det;
+                T -= N * dot(N, T);
+                float3 rawB = (e2 * d1.x - e1 * d2.x) / det;
+                if (dot(T, T) < 1.0e-8 || dot(rawB, rawB) < 1.0e-8 ||
+                    !all(isfinite(T)) || !all(isfinite(rawB))) return float2(0.0);
+                T = normalize(T);
+                float handedness = dot(cross(N, T), rawB) < 0.0 ? -1.0 : 1.0;
+                float3 B = cross(N, T) * handedness;
+                float2 result = float2(dot(viewDirection, T), dot(viewDirection, B)) / max(facing, 0.08);
+                // Fade at the horizon where a shading-only height field cannot
+                // provide a real silhouette. Keep the existing bounded slope.
+                result = clamp(result, float2(-4.0), float2(4.0)) * smoothstep(0.02, 0.08, facing);
+                return all(isfinite(result)) ? result : float2(0.0);
+            }
+
+            float2 rtParallaxOcclusionUV(RTPrimitiveMaterial mat, float2 baseUV,
+                                          const device RTTexTable& texTable,
+                                          sampler textureSampler, float2 heightViewTS) {
+                if (mat.pbrSlots.w >= 176u || mat.rtPBRParams.x <= 0.0001 ||
+                    !isfinite(mat.rtPBRParams.x) || !all(isfinite(baseUV)) ||
+                    !all(isfinite(heightViewTS))) return baseUV;
+                // White-high height. Authored black lies `in` below the plane,
+                // white lies `out` above it; missing metadata keeps legacy POM.
+                bool authored = mat.displacementRange.z > 0.5;
+                float thickness = authored ? mat.displacementRange.x + mat.displacementRange.y
+                                           : mat.rtPBRParams.x * 0.15;
+                if (!isfinite(thickness) || thickness <= 0.0) return baseUV;
+                float topPlane = authored ? mat.displacementRange.y / thickness : 0.5;
+                float2 rayUV = heightViewTS * thickness;
+                float rayLength = length(rayUV);
+                if (!isfinite(rayLength) || rayLength < 1.0e-8) return baseUV;
+                // Bound total travel to a quarter tile even for extreme cvars.
+                // This does not clamp repeating UVs or change their wrap mode.
+                if (rayLength > 0.25) rayUV *= 0.25 / rayLength;
+                float2 topUV = baseUV + rayUV * topPlane;
+                float topHeight = texTable.height[mat.pbrSlots.w].sample(textureSampler, topUV, level(0.0)).r;
+                if (!isfinite(topHeight)) return baseUV;
+                if (saturate(topHeight) >= 1.0) return topUV;
+                float previousDepth = 0.0;
+                float previousGap = 1.0 - saturate(topHeight);
+                // Fixed bounded search favors visibility correctness over cost.
+                // Refine the FIRST crossing, so a nearer ridge hides a groove.
+                for (uint step = 1u; step <= 256u; ++step) {
+                    float depth = float(step) / 256.0;
+                    float2 sampleUV = topUV - rayUV * depth;
+                    float h = texTable.height[mat.pbrSlots.w].sample(textureSampler, sampleUV, level(0.0)).r;
+                    if (!isfinite(h)) return baseUV;
+                    float gap = 1.0 - depth - saturate(h);
+                    if (gap <= 0.0) {
+                        float lo = previousDepth;
+                        float hi = depth;
+                        float loGap = previousGap;
+                        float hiGap = gap;
+                        for (uint refine = 0u; refine < 6u; ++refine) {
+                            float mid = (lo + hi) * 0.5;
+                            float2 midUV = topUV - rayUV * mid;
+                            float midHeight = texTable.height[mat.pbrSlots.w].sample(textureSampler, midUV, level(0.0)).r;
+                            if (!isfinite(midHeight)) return baseUV;
+                            float midGap = 1.0 - mid - saturate(midHeight);
+                            if (midGap <= 0.0) { hi = mid; hiGap = midGap; }
+                            else { lo = mid; loGap = midGap; }
+                        }
+                        // Interpolate the bracket to preserve the authored
+                        // neutral plane (in / total), including asymmetric depth.
+                        float denom = loGap - hiGap;
+                        float hitDepth = denom > 1.0e-8 ? mix(lo, hi, saturate(loGap / denom)) : hi;
+                        return baseUV + rayUV * (topPlane - hitDepth);
+                    }
+                    previousDepth = depth;
+                    previousGap = gap;
+                }
+                return baseUV;
+            }
+
+            float2 rtClassicLayerUV(RTPrimitiveMaterial layer, float2 baseUV,
+                                     float3 worldPos, float sceneTime,
+                                     const device RTTexTable& texTable,
+                                     sampler textureSampler, float2 heightViewTS) {
+                float2 uv = baseUV;
+                for (uint j = 0; j < layer.tcModCount && j < 4; j++) {
+                    int type = int(layer.tcModTypes[j]);
+                    float4 params;
+                    if (j == 0) params = layer.tcModParams0;
+                    else if (j == 1) params = layer.tcModParams1;
+                    else if (j == 2) params = layer.tcModParams2;
+                    else params = layer.tcModParams3;
+                    uv = rtApplyTcMod(uv, worldPos, type, params, sceneTime);
+                }
+                return rtParallaxOcclusionUV(layer, uv, texTable, textureSampler, heightViewTS);
+            }
+
             float4 rtCompositeClassicLayers(
                 float4 base,
                 float2 baseUV,
@@ -6388,7 +6767,7 @@ struct MetalView: UIViewRepresentable {
                 uint nextLayer,
                 const device RTPrimitiveMaterial* materials,
                 const device RTTexTable& texTable,
-                sampler textureSampler)
+                sampler textureSampler, float2 heightViewTS)
             {
                 float4 result = base;
 
@@ -6399,16 +6778,8 @@ struct MetalView: UIViewRepresentable {
                     uint slot = layer.albedoSlot;
                     if (slot >= 176) break;
 
-                    float2 uv = baseUV;
-                    for (uint j = 0; j < layer.tcModCount && j < 4; j++) {
-                        int type = int(layer.tcModTypes[j]);
-                        float4 params;
-                        if (j == 0) params = layer.tcModParams0;
-                        else if (j == 1) params = layer.tcModParams1;
-                        else if (j == 2) params = layer.tcModParams2;
-                        else params = layer.tcModParams3;
-                        uv = rtApplyTcMod(uv, worldPos, type, params, sceneTime);
-                    }
+                    float2 uv = rtClassicLayerUV(layer, baseUV, worldPos, sceneTime,
+                                                texTable, textureSampler, heightViewTS);
 
                     float4 src = texTable.albedo[slot].sample(textureSampler, uv);
 
@@ -6417,12 +6788,65 @@ struct MetalView: UIViewRepresentable {
                         result.rgb = src.rgb * src.a + result.rgb * (1.0 - src.a);
                     } else if (blendClass == 3) {
                         result.rgb = src.rgb * result.rgb;
+                    } else if (blendClass == 5) {
+                        // Only the exact stock panel admits a pre-mask additive
+                        // layer. Clip its sum BEFORE the following alpha mask.
+                        result.rgb = saturate(result.rgb + src.rgb);
                     }
 
                     nextLayer = layer._pad0;
                 }
 
                 return result;
+            }
+
+            // Same parser-local wave enum and evaluation as raster evalWave.
+            float rtStageWave(uint func, float4 params, float sceneTime) {
+                float f = fract(params.z + sceneTime * params.w);
+                float wave;
+                if (func == 3u) wave = (f < 0.5) ? 1.0 : -1.0;
+                else if (func == 4u) wave = f;
+                else if (func == 5u) wave = 1.0 - f;
+                else if (func == 2u) {
+                    wave = (f < 0.25) ? 4.0 * f
+                         : (f < 0.75) ? 2.0 - 4.0 * f : 4.0 * f - 4.0;
+                } else wave = sin(2.0 * 3.14159265 * f);
+                return clamp(params.x + wave * params.y, 0.0, 1.0);
+            }
+
+            float3 rtPostLightmapAdditive(float2 baseUV, float3 worldPos,
+                                          float sceneTime, uint nextLayer,
+                                          const device RTPrimitiveMaterial* materials,
+                                          const device RTTexTable& texTable) {
+                constexpr sampler repeatStageSampler(filter::linear, address::repeat);
+                constexpr sampler clampStageSampler(filter::linear, address::clamp_to_edge);
+                float3 radiance = float3(0.0);
+                // Opaque programs start at the first overlay (up to two).
+                // A validated flame starts at its primitive root (three stages).
+                // Each stage starts with the surface UV in authored order.
+                for (uint i = 0; i < 3 && nextLayer != 0xffffffffu; ++i) {
+                    const device RTPrimitiveMaterial& layer = materials[nextLayer];
+                    if (layer.albedoSlot >= 176u) break;
+                    float2 uv = baseUV;
+                    for (uint j = 0; j < min(layer.tcModCount, 4u); ++j) {
+                        float4 params = layer.tcModParams0;
+                        if (j == 1) params = layer.tcModParams1;
+                        else if (j == 2) params = layer.tcModParams2;
+                        else if (j == 3) params = layer.tcModParams3;
+                        uv = rtApplyTcMod(uv, worldPos, int(layer.tcModTypes[j]), params, sceneTime);
+                    }
+                    float3 sampleRGB = layer.postLightmapLayer.w != 0
+                        ? texTable.albedo[layer.albedoSlot].sample(clampStageSampler, uv).rgb
+                        : texTable.albedo[layer.albedoSlot].sample(repeatStageSampler, uv).rgb;
+                    float wave = layer.postLightmapLayer.y == 3u
+                        ? rtStageWave(layer.postLightmapLayer.z, layer.postLightmapWaveParams, sceneTime)
+                        : 1.0;
+                    // GL_ONE/GL_ONE is full RGB addition: no alpha synthesis,
+                    // no lightmap multiplication, and no opaque-owner emission.
+                    radiance += sampleRGB * wave;
+                    nextLayer = layer.postLightmapLayer.x;
+                }
+                return radiance;
             }
 
             float rtGameplayLightWeight(float3 position, float3 normal, float3 lightPosition, float radius) {
@@ -6442,6 +6866,110 @@ struct MetalView: UIViewRepresentable {
                 }
 
                 return attenuation * 0.65;
+            }
+
+
+            // Preserve a function boundary around traversal to avoid the AGXMetalG19P
+            // code-emission abort on iOS 27.2; queries keep default intersector settings.
+            __attribute__((noinline)) intersection_result<triangle_data> rtIntersect(ray r, acceleration_structure<> accel) {
+                intersector<triangle_data> query;
+                return query.intersect(r, accel);
+            }
+            bool rtPrimaryRasterCulled(uint primitive, float3 rayDirection,
+                                       const device uint* indices,
+                                       const device RTWorldVertex* vertices,
+                                       const device RTPrimitiveMaterial* materials) {
+                uint cull = materials[primitive].rasterCullMode.x;
+                if (cull == 0u) return false;
+                uint i0 = indices[primitive * 3u];
+                uint i1 = indices[primitive * 3u + 1u];
+                uint i2 = indices[primitive * 3u + 2u];
+                float3 p0 = float3(vertices[i0].position);
+                float3 p1 = float3(vertices[i1].position);
+                float3 p2 = float3(vertices[i2].position);
+                // Q3's uploaded index order + makeWorldViewProjection project
+                // positive dot(cross(e1,e2), rayDirection) as clockwise, the
+                // main raster pass's front-facing winding. Use geometry rather
+                // than interpolated/PBR normals so curved lighting cannot cull.
+                float facing = dot(cross(p1 - p0, p2 - p0), rayDirection);
+                bool frontFacing = facing > 0.0;
+                return (cull == 2u) ? frontFacing : !frontFacing;
+            }
+
+            struct RTWorldTraceResult {
+                intersection_result<triangle_data> hit;
+                float3 additiveRGB;
+                bool exhausted;
+            };
+
+            // Same default rtIntersect boundary as before. Secondary queries
+            // skip only explicitly validated flame carriers; raster culling and
+            // the older generic additive skip remain primary-ray behavior only.
+            __attribute__((noinline)) RTWorldTraceResult rtTraceWorld(
+                ray r, acceleration_structure<> worldAS,
+                const device uint* indices, const device RTWorldVertex* vertices,
+                const device RTPrimitiveMaterial* materials,
+                const device RTTexTable& texTable, float sceneTime,
+                bool primaryRay, bool gatherAdditive) {
+                RTWorldTraceResult result = {};
+                result.hit.type = intersection_type::none;
+                result.hit.distance = r.max_distance;
+                if (!(r.max_distance > r.min_distance)) return result;
+                result.hit = rtIntersect(r, worldAS);
+                float minDistance = r.min_distance;
+                for (uint stepIndex = 0; stepIndex < 8u; ++stepIndex) {
+                    if (result.hit.type != intersection_type::triangle) return result;
+                    uint tri = result.hit.primitive_id;
+                    RTPrimitiveMaterial mat = materials[tri];
+                    bool carrier = mat.additiveCarrier.x != 0u;
+                    bool culled = primaryRay && rtPrimaryRasterCulled(tri, r.direction,
+                                                                      indices, vertices, materials);
+                    float blend = mat.materialParams.y;
+                    bool legacyAdditive = primaryRay &&
+                        (abs(blend - 1.0) < 0.5 || abs(blend - 5.0) < 0.5);
+                    if (!carrier && !culled && !legacyAdditive) return result;
+                    if (carrier && !culled && gatherAdditive) {
+                        uint i0 = indices[tri * 3u];
+                        uint i1 = indices[tri * 3u + 1u];
+                        uint i2 = indices[tri * 3u + 2u];
+                        float2 b = result.hit.triangle_barycentric_coord;
+                        float w = 1.0 - b.x - b.y;
+                        float2 baseUV = vertices[i0].texCoord * w +
+                                        vertices[i1].texCoord * b.x + vertices[i2].texCoord * b.y;
+                        float3 position = r.origin + r.direction * result.hit.distance;
+                        // Start at the primitive root: adjacent animMap frames
+                        // with inverse-saw/saw weights, then the flameball stage.
+                        result.additiveRGB += rtPostLightmapAdditive(baseUV, position, sceneTime,
+                                                                     tri, materials, texTable);
+                    }
+                    float step = (carrier || culled) ? max(0.001, result.hit.distance * 1.0e-6) : 0.5;
+                    float nextMin = max(result.hit.distance + step, minDistance + step);
+                    if (!isfinite(nextMin)) break;
+                    if (nextMin >= r.max_distance) {
+                        result.hit.type = intersection_type::none;
+                        result.hit.distance = r.max_distance;
+                        return result;
+                    }
+                    minDistance = nextMin;
+                    result.hit = rtIntersect(ray(r.origin, r.direction, minDistance, r.max_distance), worldAS);
+                }
+                // Preserve the old bounded primary walk. Never shade its last
+                // rejected carrier as an opaque surface or use an unresolved
+                // secondary walk as open visibility to an environment/light.
+                if (result.hit.type == intersection_type::triangle) {
+                    RTPrimitiveMaterial mat = materials[result.hit.primitive_id];
+                    float blend = mat.materialParams.y;
+                    bool rejected = mat.additiveCarrier.x != 0u || (primaryRay &&
+                        ((abs(blend - 1.0) < 0.5 || abs(blend - 5.0) < 0.5) ||
+                         rtPrimaryRasterCulled(result.hit.primitive_id, r.direction, indices, vertices, materials)));
+                    if (rejected) {
+                        result.exhausted = true;
+                        result.additiveRGB = float3(0.0);
+                        result.hit.type = intersection_type::none;
+                        result.hit.distance = r.max_distance;
+                    }
+                }
+                return result;
             }
 
             kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
@@ -6486,41 +7014,38 @@ struct MetalView: UIViewRepresentable {
                 // available on macOS Metal 3.x but not the iOS variant we
                 // build against; revisit if Apple ships them in a later
                 // iOS toolchain update.
-                intersector<triangle_data> i;
-                auto hit = i.intersect(r, worldAS);
-                // The triangle AS is opaque, but Q3 additive stages are
-                // transparent effect carriers. Walk past those intersections
-                // for primary camera rays so a beam/flare cannot replace the
-                // authored opaque surface behind it. The raster pass still
-                // composites the real GL_ONE blend when RT is mixed below 1;
-                // pure RT resolves the underlying material instead of shading
-                // the carrier as a solid slab. Eight steps cover the front/back
-                // faces of nested two-sided effect meshes without unbounded work.
-                for (uint skip = 0u; skip < 8u && hit.type == intersection_type::triangle; ++skip) {
-                    RTPrimitiveMaterial passMat = primitiveMaterials[hit.primitive_id];
-                    float passBlend = passMat.materialParams.y;
-                    bool passAdditive = (abs(passBlend - 1.0) < 0.5 || abs(passBlend - 5.0) < 0.5);
-                    if (!passAdditive) { break; }
-                    float nextMin = hit.distance + 0.5;
-                    if (nextMin >= uniforms.jitterNearFar.w) { break; }
-                    ray passRay(uniforms.cameraPos.xyz, rayDir, nextMin, uniforms.jitterNearFar.w);
-                    hit = i.intersect(passRay, worldAS);
-                }
+
+                auto primaryTrace = rtTraceWorld(r, worldAS, indices, vertices, primitiveMaterials,
+                                                 texTable, uniforms.sceneAnimationTime.x, true, true);
+                auto hit = primaryTrace.hit;
+                bool primaryCullUnresolved = primaryTrace.exhausted;
+                float3 primaryAdditive = primaryTrace.additiveRGB;
                 float entityASMode = round(uniforms.fovParams.w);
                 bool entityPrimaryEnabled = (entityASMode == 1.0 || entityASMode == 3.0);
                 bool entityReflectionEnabled = (entityASMode == 2.0 || entityASMode == 3.0);
                 auto entityHit = hit;
                 bool useEntityHit = false;
                 if (entityPrimaryEnabled) {
-                    entityHit = i.intersect(r, entityAS);
+                    entityHit = rtIntersect(r, entityAS);
                     useEntityHit = entityHit.type == intersection_type::triangle &&
                         (hit.type != intersection_type::triangle || entityHit.distance < hit.distance);
                 }
 
+                if (useEntityHit) {
+                    // Flame geometry behind an opaque entity must not shine
+                    // through it. Retain only world carriers before that hit.
+                    ray visibleRay(r.origin, r.direction, r.min_distance, entityHit.distance);
+                    auto visibleTrace = rtTraceWorld(visibleRay, worldAS, indices, vertices, primitiveMaterials,
+                                                     texTable, uniforms.sceneAnimationTime.x, true, true);
+                    primaryAdditive = visibleTrace.additiveRGB;
+                    primaryCullUnresolved = visibleTrace.exhausted;
+                }
                 float3 color;
                 float outputAlpha = 1.0;
                 float primaryDistance = uniforms.jitterNearFar.w;
                 float3 gNormalValue = float3(0.0, 0.0, 1.0);
+                // Diagnostic color only: preserve geometric gNormal for MetalFX.
+                float3 mappedNormalDebugValue = gNormalValue;
                 float3 gAlbedoValue = float3(0.0);
                 float3 gLightmapValue = float3(0.0);
                 float2 gMotionValue = float2(0.0);
@@ -6537,14 +7062,14 @@ struct MetalView: UIViewRepresentable {
                     float2 pndc = pc.xy / max(pc.w, 1.0e-6);
                     float2 pUv = float2(pndc.x, -pndc.y) * 0.5 + 0.5;
                     // Stage 17 MV convention: UV-space, cur-prev, unjittered.
-                    // curUv is the pixel-center WITHOUT jitter; Stages 18/19
-                    // must consume the same sign/space.
-                    gMotionValue = curUv - pUv;
+                    // The hit projects to the jittered ray position in the
+                    // unjittered current camera; static geometry must have zero motion.
+                    gMotionValue = curUv + uniforms.jitterNearFar.xy - pUv;
                     gAlbedoValue = float3(0.65, 0.65, 0.68);
                     gHasPrimaryHit = true;
                     float shade = 1.0 - saturate(entityHit.distance / uniforms.jitterNearFar.w);
                     color = mix(float3(0.35, 0.35, 0.38), float3(0.9, 0.9, 0.95), shade);
-                } else if (hit.type == intersection_type::triangle) {
+                } else if (hit.type == intersection_type::triangle && !primaryCullUnresolved) {
                     primaryDistance = hit.distance;
                     uint tri = hit.primitive_id;
                     uint i0 = indices[tri * 3 + 0];
@@ -6564,6 +7089,7 @@ struct MetalView: UIViewRepresentable {
                     }
                     N = normalize(N);
                     gNormalValue = N;
+                    mappedNormalDebugValue = N;
                     float3 normalColor = N * 0.5 + 0.5;
 
                     RTPrimitiveMaterial mat = primitiveMaterials[tri];
@@ -6603,8 +7129,9 @@ struct MetalView: UIViewRepresentable {
                         float2 pndc = pc.xy / max(pc.w, 1.0e-6);
                         float2 pUv = float2(pndc.x, -pndc.y) * 0.5 + 0.5;
                         // Stage 17 MV convention: UV-space, cur-prev,
-                        // unjittered. Jitter affects ray generation only.
-                        gMotionValue = curUv - pUv;
+                        // unjittered. Compare the ray's current projected hit with
+                        // the previous hit, so sampling jitter does not become motion.
+                        gMotionValue = curUv + uniforms.jitterNearFar.xy - pUv;
                         gHasPrimaryHit = true;
                         float2 uv = uv0 * w + uv1 * bary.x + uv2 * bary.y;
                         float2 uvForLayers = uv;
@@ -6630,7 +7157,7 @@ struct MetalView: UIViewRepresentable {
                             float aRows  = mat.spriteAtlasParams.y;
                             float aFps   = mat.spriteAtlasParams.z;
                             float aTotal = max(1.0, aCols * aRows);
-                            float frame  = (aFps > 0.0) ? floor(uniforms.fovParams.z * aFps) : 0.0;
+                            float frame  = (aFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * aFps) : 0.0;
                             float idx    = fmod(frame, aTotal);
                             if (idx < 0.0) { idx += aTotal; }
                             float col = fmod(idx, aCols);
@@ -6639,8 +7166,13 @@ struct MetalView: UIViewRepresentable {
                             uv = float2((localUV.x + col) / aCols,
                                         (localUV.y + row) / aRows);
                         }
+                        // One visible height-field UV drives the base color,
+                        // normal, roughness, metallic and emissive samples below.
+                        // Ray hit position/depth and the AS remain unchanged.
+                        uv = rtParallaxOcclusionUV(mat, uv, texTable, repeatSampler,
+                                                  rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir));
                         float4 albedoSample = texTable.albedo[mat.albedoSlot].sample(repeatSampler, uv);
-                        albedoSample = rtCompositeClassicLayers(albedoSample, uvForLayers, hitPos, uniforms.sceneAnimationTime.x, mat._pad0, primitiveMaterials, texTable, repeatSampler);
+                        albedoSample = rtCompositeClassicLayers(albedoSample, uvForLayers, hitPos, uniforms.sceneAnimationTime.x, mat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir));
                         gAlbedoValue = albedoSample.rgb;
                         float rough = rtMaterialRoughness(texTable, mat, repeatSampler, uv);
                         float metal = rtMaterialMetallic(texTable, mat, repeatSampler, uv);
@@ -6651,6 +7183,21 @@ struct MetalView: UIViewRepresentable {
                         // the hit triangle's positions + base UVs, and perturbs N. The
                         // existing NEE sun/light dot(N,L) terms then pick up the bump.
                         if (uniforms.rtPBRGlobal.x > 0.0) {
+                            RTPrimitiveMaterial normalMat = mat;
+                            float2 normalUV = uv;
+                            float normalWeight = 1.0;
+                            uint normalLayer = mat._pad0;
+                            for (uint ni = 0; ni < 3 && normalLayer != 0xffffffffu; ni++) {
+                                RTPrimitiveMaterial layer = primitiveMaterials[normalLayer];
+                                if (layer.pbrSlots.x < 176) {
+                                    normalMat = layer;
+                                    normalUV = rtClassicLayerUV(layer, uvForLayers, hitPos, uniforms.sceneAnimationTime.x,
+                                                               texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir));
+                                    normalWeight = texTable.albedo[layer.albedoSlot].sample(repeatSampler, normalUV).a;
+                                }
+                                normalLayer = layer._pad0;
+                            }
+                            uint normalSlot = normalMat.pbrSlots.x < 176 ? normalMat.pbrSlots.x : normalMat.albedoSlot;
                             float3 p0n = float3(vertices[i0].position);
                             float3 p1n = float3(vertices[i1].position);
                             float3 p2n = float3(vertices[i2].position);
@@ -6664,14 +7211,20 @@ struct MetalView: UIViewRepresentable {
                                 T = T - N * dot(N, T);            // Gram-Schmidt orthonormalize
                                 if (dot(T, T) > 1.0e-8) {
                                     T = normalize(T);
-                                    float3 Bn = cross(N, T);
-                                    float3 nTan = texTable.normal[mat.albedoSlot].sample(repeatSampler, uv).rgb * 2.0 - 1.0;
+                                    float3 bitangent = (e2 * du1.x - e1 * du2.x) / det;
+                                    float handedness = dot(cross(N, T), bitangent) < 0.0 ? -1.0 : 1.0;
+                                    float3 Bn = cross(N, T) * handedness;
+                                    float3 nTan = q3DecodeNormal(texTable.normal[normalSlot].sample(repeatSampler, normalUV).rgb, normalMat.rtPBRParams.z);
                                     nTan.xy *= uniforms.rtPBRGlobal.x;
                                     float3 pN = T * nTan.x + Bn * nTan.y + N * nTan.z;
-                                    if (dot(pN, pN) > 1.0e-8) { N = normalize(pN); }
+                                    if (dot(pN, pN) > 1.0e-8) { N = normalize(mix(N, normalize(pN), normalWeight)); }
                                 }
                             }
                         }
+                        // Capture the exact normal consumed by primary lighting,
+                        // after decoded sidecar, UV/TBN and classic alpha weighting.
+                        // No G-buffer or lighting input is changed by this copy.
+                        mappedNormalDebugValue = N;
                         float blendMode = mat.materialParams.y;
                         bool additiveBlend = (abs(blendMode - 1.0) < 0.5 || abs(blendMode - 5.0) < 0.5);
                         bool alphaSensitive = (mat.materialFlags.z != 0 || mat.materialFlags.w != 0 || additiveBlend);
@@ -6712,7 +7265,7 @@ struct MetalView: UIViewRepresentable {
                             float ambientFloor = uniforms.rtToneParams.z;
                             // Match the raster world's Quake 3 2x lightmap overbright.
                             // rtPBRGlobal.z remains the user scale on top of that invariant.
-                            float3 baseLight = max(lightmap * 2.0 * uniforms.rtPBRGlobal.z, float3(ambientFloor));
+                            float3 baseLight = rtLightmapFactor(mat, lightmap, uniforms.rtPBRGlobal.z, ambientFloor);
                             baseLight = rtDarkLightingChromaBlend(baseLight,
                                                                   albedoSample.rgb,
                                                                   uniforms.rtGIParams.z,
@@ -6733,7 +7286,7 @@ struct MetalView: UIViewRepresentable {
                             float ambientFloor = uniforms.rtToneParams.z;
                             // Match the raster world's Quake 3 2x lightmap overbright.
                             // rtPBRGlobal.z remains the user scale on top of that invariant.
-                            float3 baseLight = max(lightmap * 2.0 * uniforms.rtPBRGlobal.z, float3(ambientFloor));
+                            float3 baseLight = rtLightmapFactor(mat, lightmap, uniforms.rtPBRGlobal.z, ambientFloor);
                             baseLight = rtDarkLightingChromaBlend(baseLight,
                                                                   albedoSample.rgb,
                                                                   uniforms.rtGIParams.z,
@@ -6765,7 +7318,9 @@ struct MetalView: UIViewRepresentable {
                                 float3 bounceDir = rtCosineHemisphere(N, float2(rnd0, rnd1));
                                 float3 bounceOrigin = hitPos + N * 0.75;
                                 ray bounceRay(bounceOrigin, bounceDir, 0.1, 2048.0);
-                                auto bounceHit = i.intersect(bounceRay, worldAS);
+                                auto bounceTrace = rtTraceWorld(bounceRay, worldAS, indices, vertices, primitiveMaterials,
+                                                                texTable, uniforms.sceneAnimationTime.x, false, true);
+                                auto bounceHit = bounceTrace.hit;
                                 float3 bounceRadiance = float3(0.0);
                                 if (bounceHit.type == intersection_type::triangle) {
                                     uint btri = bounceHit.primitive_id;
@@ -6818,7 +7373,7 @@ struct MetalView: UIViewRepresentable {
                                             float bRows = bounceMat.spriteAtlasParams.y;
                                             float bFps = bounceMat.spriteAtlasParams.z;
                                             float bTotal = max(1.0, bCols * bRows);
-                                            float bFrame = (bFps > 0.0) ? floor(uniforms.fovParams.z * bFps) : 0.0;
+                                            float bFrame = (bFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * bFps) : 0.0;
                                             float bIdx = fmod(bFrame, bTotal);
                                             if (bIdx < 0.0) { bIdx += bTotal; }
                                             float bCol = fmod(bIdx, bCols);
@@ -6827,8 +7382,10 @@ struct MetalView: UIViewRepresentable {
                                             buv = float2((bLocalUV.x + bCol) / bCols,
                                                          (bLocalUV.y + bRow) / bRows);
                                         }
+                                        buv = rtParallaxOcclusionUV(bounceMat, buv, texTable, repeatSampler,
+                                                                   rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir));
                                         float4 bAlbedoSample = texTable.albedo[bounceMat.albedoSlot].sample(repeatSampler, buv);
-                                        bAlbedoSample = rtCompositeClassicLayers(bAlbedoSample, buvForLayers, bHitPos, uniforms.sceneAnimationTime.x, bounceMat._pad0, primitiveMaterials, texTable, repeatSampler);
+                                        bAlbedoSample = rtCompositeClassicLayers(bAlbedoSample, buvForLayers, bHitPos, uniforms.sceneAnimationTime.x, bounceMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir));
                                         float bBlendMode = bounceMat.materialParams.y;
                                         bool bAdditive = (abs(bBlendMode - 1.0) < 0.5 || abs(bBlendMode - 5.0) < 0.5);
                                         bool bAlphaSensitive = (bounceMat.materialFlags.z != 0 || bounceMat.materialFlags.w != 0 || bAdditive);
@@ -6850,8 +7407,7 @@ struct MetalView: UIViewRepresentable {
                                                  * only the live one-sample direct term below
                                                  * is an irradiance estimate that needs the
                                                  * diffuse 1/pi BRDF factor. */
-                                                float3 bLightmapExitant = max(bLightmap * 2.0 * uniforms.rtPBRGlobal.z,
-                                                                              float3(ambientFloor));
+                                                float3 bLightmapExitant = rtLightmapFactor(bounceMat, bLightmap, uniforms.rtPBRGlobal.z, ambientFloor);
                                                 float3 bDirectIncident = float3(0.0);
                                                 uint lightCountGI = (uint)uniforms.rtLightParams.x;
                                                 if (lightCountGI > 0) {
@@ -6903,9 +7459,11 @@ struct MetalView: UIViewRepresentable {
                                                         }
                                                         if (rtMax3(directGI) > 0.0) {
                                                             ray bsray(bHitPos + bN * 0.75, L, 0.1, maxDistance);
-                                                            auto bsh = i.intersect(bsray, worldAS);
-                                                            bool bShadowBlocked = bsh.type == intersection_type::triangle &&
-                                                                                  primitiveMaterials[bsh.primitive_id].materialFlags.x == 0;
+                                                            auto bShadowTrace = rtTraceWorld(bsray, worldAS, indices, vertices, primitiveMaterials,
+                                                                                            texTable, uniforms.sceneAnimationTime.x, false, false);
+                                                            auto bsh = bShadowTrace.hit;
+                                                            bool bShadowBlocked = bShadowTrace.exhausted || (bsh.type == intersection_type::triangle &&
+                                                                                  primitiveMaterials[bsh.primitive_id].materialFlags.x == 0);
                                                             if (!bShadowBlocked) {
                                                                 bDirectIncident += directGI * uniforms.rtPBRGlobal.w;
                                                             }
@@ -6920,7 +7478,9 @@ struct MetalView: UIViewRepresentable {
                                                     float rnd3 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(29.0, 83.0) + bHitPos.zy * 0.017);
                                                     float3 secondDir = rtCosineHemisphere(bN, float2(rnd2, rnd3));
                                                     ray secondRay(bHitPos + bN * 0.75, secondDir, 0.1, 2048.0);
-                                                    auto secondHit = i.intersect(secondRay, worldAS);
+                                                    auto secondTrace = rtTraceWorld(secondRay, worldAS, indices, vertices, primitiveMaterials,
+                                                                                    texTable, uniforms.sceneAnimationTime.x, false, true);
+                                                    auto secondHit = secondTrace.hit;
                                                     float3 secondRadiance = float3(0.0);
                                                     if (secondHit.type == intersection_type::triangle) {
                                                         uint stri = secondHit.primitive_id;
@@ -6973,7 +7533,7 @@ struct MetalView: UIViewRepresentable {
                                                                 float sRows = secondMat.spriteAtlasParams.y;
                                                                 float sFps = secondMat.spriteAtlasParams.z;
                                                                 float sTotal = max(1.0, sCols * sRows);
-                                                                float sFrame = (sFps > 0.0) ? floor(uniforms.fovParams.z * sFps) : 0.0;
+                                                                float sFrame = (sFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * sFps) : 0.0;
                                                                 float sIdx = fmod(sFrame, sTotal);
                                                                 if (sIdx < 0.0) { sIdx += sTotal; }
                                                                 float sCol = fmod(sIdx, sCols);
@@ -6982,8 +7542,10 @@ struct MetalView: UIViewRepresentable {
                                                                 suv = float2((sLocalUV.x + sCol) / sCols,
                                                                              (sLocalUV.y + sRow) / sRows);
                                                             }
+                                                            suv = rtParallaxOcclusionUV(secondMat, suv, texTable, repeatSampler,
+                                                                                       rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir));
                                                             float4 sAlbedoSample = texTable.albedo[secondMat.albedoSlot].sample(repeatSampler, suv);
-                                                            sAlbedoSample = rtCompositeClassicLayers(sAlbedoSample, suvForLayers, sHitPos, uniforms.sceneAnimationTime.x, secondMat._pad0, primitiveMaterials, texTable, repeatSampler);
+                                                            sAlbedoSample = rtCompositeClassicLayers(sAlbedoSample, suvForLayers, sHitPos, uniforms.sceneAnimationTime.x, secondMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir));
                                                             float sBlendMode = secondMat.materialParams.y;
                                                             bool sAdditive = (abs(sBlendMode - 1.0) < 0.5 || abs(sBlendMode - 5.0) < 0.5);
                                                             bool sAlphaSensitive = (secondMat.materialFlags.z != 0 || secondMat.materialFlags.w != 0 || sAdditive);
@@ -6998,8 +7560,7 @@ struct MetalView: UIViewRepresentable {
                                                                     if (secondMat.lightmapSlot < 64) {
                                                                         sLightmap = texTable.lightmap[secondMat.lightmapSlot].sample(clampSampler, slm).rgb;
                                                                     }
-                                                                    float3 sLightmapExitant = max(sLightmap * 2.0 * uniforms.rtPBRGlobal.z,
-                                                                                                  float3(ambientFloor));
+                                                                    float3 sLightmapExitant = rtLightmapFactor(secondMat, sLightmap, uniforms.rtPBRGlobal.z, ambientFloor);
                                                                     float3 sDirectIncident = float3(0.0);
                                                                     uint lightCountSecond = (uint)uniforms.rtLightParams.x;
                                                                     if (lightCountSecond > 0) {
@@ -7051,9 +7612,11 @@ struct MetalView: UIViewRepresentable {
                                                                             }
                                                                             if (rtMax3(sDirect) > 0.0) {
                                                                                 ray ssray(sHitPos + sN * 0.75, sL, 0.1, sMaxDistance);
-                                                                                auto ssh = i.intersect(ssray, worldAS);
-                                                                                bool sShadowBlocked = ssh.type == intersection_type::triangle &&
-                                                                                                      primitiveMaterials[ssh.primitive_id].materialFlags.x == 0;
+                                                                                auto sShadowTrace = rtTraceWorld(ssray, worldAS, indices, vertices, primitiveMaterials,
+                                                                                                                texTable, uniforms.sceneAnimationTime.x, false, false);
+                                                                                auto ssh = sShadowTrace.hit;
+                                                                                bool sShadowBlocked = sShadowTrace.exhausted || (ssh.type == intersection_type::triangle &&
+                                                                                                      primitiveMaterials[ssh.primitive_id].materialFlags.x == 0);
                                                                                 if (!sShadowBlocked) {
                                                                                     sDirectIncident += sDirect * uniforms.rtPBRGlobal.w;
                                                                                 }
@@ -7068,11 +7631,14 @@ struct MetalView: UIViewRepresentable {
                                                                     float3 sEmitSample = rtEmissionSample(texTable, secondMat, sAlbedoSample.rgb, repeatSampler, suv);
                                                                     secondRadiance += sEmitSample * secondMat.materialParams.x;
                                                                 }
+                                                                secondRadiance += rtPostLightmapAdditive(suvForLayers, sHitPos, uniforms.sceneAnimationTime.x,
+                                                                                                         secondMat.postLightmapLayer.x, primitiveMaterials, texTable);
                                                             }
                                                         }
-                                                    } else if (!is_null_texture(envCube)) {
+                                                    } else if (!secondTrace.exhausted && !is_null_texture(envCube)) {
                                                         secondRadiance = envCube.sample(envSampler, secondDir).rgb * 0.06;
                                                     }
+                                                    secondRadiance += secondTrace.additiveRGB;
                                                     float giCeilingInner = max(uniforms.rtGIParams.y, 0.05);
                                                     bounceRadiance += min(bAlbedoSample.rgb * bAlphaWeight * secondRadiance,
                                                                           float3(giCeilingInner));
@@ -7082,11 +7648,14 @@ struct MetalView: UIViewRepresentable {
                                                 float3 bEmitSample = rtEmissionSample(texTable, bounceMat, bAlbedoSample.rgb, repeatSampler, buv);
                                                 bounceRadiance += bEmitSample * bounceMat.materialParams.x;
                                             }
+                                            bounceRadiance += rtPostLightmapAdditive(buvForLayers, bHitPos, uniforms.sceneAnimationTime.x,
+                                                                                     bounceMat.postLightmapLayer.x, primitiveMaterials, texTable);
                                         }
                                     }
-                                } else if (!is_null_texture(envCube)) {
+                                } else if (!bounceTrace.exhausted && !is_null_texture(envCube)) {
                                     bounceRadiance = envCube.sample(envSampler, bounceDir).rgb * 0.06;
                                 }
+                                bounceRadiance += bounceTrace.additiveRGB;
                                 /* The bounce direction is cosine-hemisphere sampled at the
                                  * primary hit, so diffuse throughput collapses to the primary
                                  * albedo term (BRDF*cos/pdf = albedo). Clamp only the final
@@ -7100,7 +7669,9 @@ struct MetalView: UIViewRepresentable {
                                 float rnd1 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(47.0, 11.0));
                                 float3 bounceDir = rtCosineHemisphere(N, float2(rnd0, rnd1));
                                 ray bounceRay(hitPos + N * 0.75, bounceDir, 0.1, 2048.0);
-                                auto bounceHit = i.intersect(bounceRay, worldAS);
+                                auto bounceTrace = rtTraceWorld(bounceRay, worldAS, indices, vertices, primitiveMaterials,
+                                                                texTable, uniforms.sceneAnimationTime.x, false, true);
+                                auto bounceHit = bounceTrace.hit;
                                 float3 indirect = float3(0.0);
                                 if (bounceHit.type == intersection_type::triangle) {
                                     uint btri = bounceHit.primitive_id;
@@ -7123,11 +7694,23 @@ struct MetalView: UIViewRepresentable {
                                     } else {
                                         indirect = float3(0.035);
                                     }
-                                } else if (!is_null_texture(envCube)) {
+                                    if (bounceMat.postLightmapLayer.x != 0xffffffffu) {
+                                        uint bi0 = indices[btri * 3 + 0];
+                                        uint bi1 = indices[btri * 3 + 1];
+                                        uint bi2 = indices[btri * 3 + 2];
+                                        float2 bb = bounceHit.triangle_barycentric_coord;
+                                        float bw = 1.0 - bb.x - bb.y;
+                                        float2 baseUV = vertices[bi0].texCoord * bw + vertices[bi1].texCoord * bb.x + vertices[bi2].texCoord * bb.y;
+                                        float3 bouncePos = bounceRay.origin + bounceDir * bounceHit.distance;
+                                        indirect += rtPostLightmapAdditive(baseUV, bouncePos, uniforms.sceneAnimationTime.x,
+                                                                           bounceMat.postLightmapLayer.x, primitiveMaterials, texTable) * 0.22;
+                                    }
+                                } else if (!bounceTrace.exhausted && !is_null_texture(envCube)) {
                                     indirect = envCube.sample(envSampler, bounceDir).rgb * 0.06;
-                                } else {
+                                } else if (!bounceTrace.exhausted) {
                                     indirect = float3(0.01, 0.015, 0.025);
                                 }
+                                indirect += bounceTrace.additiveRGB * 0.22;
                                 color += albedoSample.rgb * indirect;
                             }
                             /* P1 — NEE direct lighting from the RTX Remix
@@ -7152,9 +7735,11 @@ struct MetalView: UIViewRepresentable {
                                     if (ndl > 0.0) {
                                         atomic_fetch_add_explicit(&rtShadowCounters[0], 1u, memory_order_relaxed);
                                         ray sray(hitPos + N * 0.75, L, 0.1, 20000.0);
-                                        auto sh = i.intersect(sray, worldAS);
-                                        bool shadowBlocked = sh.type == intersection_type::triangle &&
-                                                             primitiveMaterials[sh.primitive_id].materialFlags.x == 0;
+                                        auto shadowTrace = rtTraceWorld(sray, worldAS, indices, vertices, primitiveMaterials,
+                                                                        texTable, uniforms.sceneAnimationTime.x, false, false);
+                                        auto sh = shadowTrace.hit;
+                                        bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
+                                                             primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
                                         if (!shadowBlocked) {
                                             atomic_fetch_add_explicit(&rtShadowCounters[2], 1u, memory_order_relaxed);
                                             direct += rtLights[0].colorIntensity.rgb *
@@ -7214,9 +7799,11 @@ struct MetalView: UIViewRepresentable {
                                                   (d2 + r * r + 1.0);
                                         if (ndl > 0.0 && E * ndl > 0.004) {
                                             ray sray(hitPos + N * 0.75, L, 0.1, max(dist - r - 1.0, 0.2));
-                                            auto sh = i.intersect(sray, worldAS);
-                                            bool shadowBlocked = sh.type == intersection_type::triangle &&
-                                                                 primitiveMaterials[sh.primitive_id].materialFlags.x == 0;
+                                            auto shadowTrace = rtTraceWorld(sray, worldAS, indices, vertices, primitiveMaterials,
+                                                                            texTable, uniforms.sceneAnimationTime.x, false, false);
+                                            auto sh = shadowTrace.hit;
+                                            bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
+                                                                 primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
                                             if (!shadowBlocked) {
                                                 direct += Lgt.colorIntensity.rgb * min(E * ndl, 3.0);
                                             }
@@ -7245,9 +7832,11 @@ struct MetalView: UIViewRepresentable {
                                     bool blocked = false;
                                     if (distance > 1.0) {
                                         ray shadowRay(hitPos + N * 0.75, delta / distance, 0.1, max(distance - 1.0, 0.2));
-                                        auto shadowHit = i.intersect(shadowRay, worldAS);
-                                        blocked = shadowHit.type == intersection_type::triangle &&
-                                                  primitiveMaterials[shadowHit.primitive_id].materialFlags.x == 0;
+                                        auto gameplayShadowTrace = rtTraceWorld(shadowRay, worldAS, indices, vertices, primitiveMaterials,
+                                                                        texTable, uniforms.sceneAnimationTime.x, false, false);
+                                        auto shadowHit = gameplayShadowTrace.hit;
+                                        blocked = gameplayShadowTrace.exhausted || (shadowHit.type == intersection_type::triangle &&
+                                                  primitiveMaterials[shadowHit.primitive_id].materialFlags.x == 0);
                                     }
                                     if (!blocked) { gameplay += light.colorIntensity.rgb * weight; }
                                 }
@@ -7314,10 +7903,12 @@ struct MetalView: UIViewRepresentable {
                                         if (ndl > 0.0 && cosEmit > 0.0) {
                                             uint chosenPrim = (uint)max(chosen.edge2Primitive.w + 0.5, 0.0);
                                             ray sray(hitPos + N * 0.75, L, 0.1, max(dist - 0.05, 0.1));
-                                            auto sh = i.intersect(sray, worldAS);
-                                            bool shadowBlocked = sh.type == intersection_type::triangle &&
+                                            auto shadowTrace = rtTraceWorld(sray, worldAS, indices, vertices, primitiveMaterials,
+                                                                            texTable, uniforms.sceneAnimationTime.x, false, false);
+                                            auto sh = shadowTrace.hit;
+                                            bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
                                                                  sh.primitive_id != chosenPrim &&
-                                                                 primitiveMaterials[sh.primitive_id].materialFlags.x == 0;
+                                                                 primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
                                             if (!shadowBlocked) {
                                                 float3 emissionRadiance = chosen.colorIntensity.rgb;
                                                 if (chosen.colorIntensity.w < 0.0) {
@@ -7392,7 +7983,10 @@ struct MetalView: UIViewRepresentable {
                                     float3 jdir = rtCosineHemisphere(R, float2(rj0, rj1));
                                     R = normalize(mix(R, jdir, rough * rough));
                                     ray rray(hitPos + N * 0.75, R, 0.1, 20000.0);
-                                    auto rh = i.intersect(rray, worldAS);
+                                    auto reflectionTrace = rtTraceWorld(rray, worldAS, indices, vertices, primitiveMaterials,
+                                                                        texTable, uniforms.sceneAnimationTime.x, false, true);
+                                    auto rh = reflectionTrace.hit;
+                                    float3 worldAdditiveReflection = reflectionTrace.additiveRGB;
                                     bool entityReflCounter = uniforms.rtEntityReflectionParams.y > 0.5;
                                     bool entityReflectionRequested = entityReflectionEnabled ||
                                         uniforms.rtEntityReflectionParams.z > 0.5;
@@ -7437,7 +8031,7 @@ struct MetalView: UIViewRepresentable {
                                             }
                                         }
                                     }
-                                    if (entityReflectionEnabled && entityReflGatePass) {
+                                    if (entityReflectionEnabled && entityReflGatePass && !reflectionTrace.exhausted) {
                                         float entityMaxDistance = (rh.type == intersection_type::triangle) ? rh.distance : 20000.0;
                                         float entityMinDistance = 0.1;
                                         for (uint entityStep = 0u; entityStep < 8u && entityMinDistance < entityMaxDistance; ++entityStep) {
@@ -7445,7 +8039,7 @@ struct MetalView: UIViewRepresentable {
                                             if (entityReflCounter) {
                                                 atomic_fetch_add_explicit(&rtShadowCounters[8], 1u, memory_order_relaxed);
                                             }
-                                            auto erh = i.intersect(eray, entityAS);
+                                            auto erh = rtIntersect(eray, entityAS);
                                             if (erh.type != intersection_type::triangle) {
                                                 break;
                                             }
@@ -7484,6 +8078,13 @@ struct MetalView: UIViewRepresentable {
                                             reflectionGIAlbedo = es.albedo;
                                             reflectionGIEligible = true;
                                             useEntityReflectionHit = true;
+                                            // Accumulated world flames beyond this opaque
+                                            // entity are occluded, even though the world-AS
+                                            // background hit was farther away.
+                                            ray visibleRay(rray.origin, R, rray.min_distance, erh.distance);
+                                            auto visibleTrace = rtTraceWorld(visibleRay, worldAS, indices, vertices, primitiveMaterials,
+                                                                             texTable, uniforms.sceneAnimationTime.x, false, true);
+                                            worldAdditiveReflection = visibleTrace.additiveRGB;
                                             break;
                                         }
                                     }
@@ -7521,7 +8122,7 @@ struct MetalView: UIViewRepresentable {
                                                     float rRows = rmat.spriteAtlasParams.y;
                                                     float rFps = rmat.spriteAtlasParams.z;
                                                     float rTotal = max(1.0, rCols * rRows);
-                                                    float rFrame = (rFps > 0.0) ? floor(uniforms.fovParams.z * rFps) : 0.0;
+                                                    float rFrame = (rFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * rFps) : 0.0;
                                                     float rIdx = fmod(rFrame, rTotal);
                                                     if (rIdx < 0.0) { rIdx += rTotal; }
                                                     float rCol = fmod(rIdx, rCols);
@@ -7530,8 +8131,10 @@ struct MetalView: UIViewRepresentable {
                                                     ruv = float2((rLocalUV.x + rCol) / rCols,
                                                                  (rLocalUV.y + rRow) / rRows);
                                                 }
+                                                ruv = rtParallaxOcclusionUV(rmat, ruv, texTable, repeatSampler,
+                                                                           rtHeightViewTS(vertices, indices, rh.primitive_id, -R));
                                                 float4 rSample = texTable.albedo[rmat.albedoSlot].sample(repeatSampler, ruv);
-                                                float3 ralb = rtCompositeClassicLayers(rSample, ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x, rmat._pad0, primitiveMaterials, texTable, repeatSampler).rgb;
+                                                float3 ralb = rtCompositeClassicLayers(rSample, ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x, rmat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, rh.primitive_id, -R)).rgb;
                                                 // Stage77: keep the Stage73 reflection-hit shading path
                                                 // on the same map-derived material inputs as primary hits.
                                                 // Current reflected-hit math only consumes albedo/light/emissive;
@@ -7544,11 +8147,13 @@ struct MetalView: UIViewRepresentable {
                                                 if (rmat.lightmapSlot < 64) {
                                                     rlight = texTable.lightmap[rmat.lightmapSlot].sample(clampSampler, rlm).rgb;
                                                 }
-                                                reflColor = ralb * max(rlight * 2.0, float3(uniforms.rtToneParams.z));
+                                                reflColor = ralb * rtLightmapFactor(rmat, rlight, 1.0, uniforms.rtToneParams.z);
                                                 if (rmat.materialFlags.y != 0) {
                                                     float3 remitSample = rtEmissionSample(texTable, rmat, ralb, repeatSampler, ruv);
                                                     reflColor += remitSample * rmat.materialParams.x;
                                                 }
+                                                reflColor += rtPostLightmapAdditive(ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x,
+                                                                                   rmat.postLightmapLayer.x, primitiveMaterials, texTable);
                                                 if (rmat.materialFlags.x == 0) {
                                                     reflectionGIAlbedo = ralb;
                                                     reflectionGIEligible = true;
@@ -7558,6 +8163,8 @@ struct MetalView: UIViewRepresentable {
                                             } else {
                                                 reflColor = float3(0.03);
                                             }
+                                        } else if (reflectionTrace.exhausted) {
+                                            reflColor = float3(0.0);
                                         } else if (!is_null_texture(envCube)) {
                                             reflColor = envCube.sample(envSampler, R).rgb;
                                         } else {
@@ -7579,6 +8186,7 @@ struct MetalView: UIViewRepresentable {
                                         float3 reflGI = reflectionGIAlbedo * (ambientFloor * giStrength);
                                         reflColor += min(reflGI, float3(giCeiling));
                                     }
+                                    reflColor += worldAdditiveReflection;
                                     // Fresnel-Schlick; F0 0.04 dielectric → albedo for metal.
                                     float ndv = max(dot(N, V), 0.0);
                                     float3 F0 = mix(float3(0.04), albedoSample.rgb, metal);
@@ -7587,6 +8195,8 @@ struct MetalView: UIViewRepresentable {
                                     color = mix(color, reflColor, saturate(F * gloss));
                                 }
                             }
+                            color += rtPostLightmapAdditive(uvForLayers, hitPos, uniforms.sceneAnimationTime.x,
+                                                            mat.postLightmapLayer.x, primitiveMaterials, texTable);
                             color = mix(color, normalColor, uniforms.rtToneParams.w);
                         }
                     } else {
@@ -7608,7 +8218,8 @@ struct MetalView: UIViewRepresentable {
                     // miss overwrite the already-correct raster pixel. Real
                     // sky BSP surfaces still hit sky materials above and keep
                     // alpha=1, so this only preserves raster on true AS misses.
-                    outputAlpha = (uniforms.rtAtmosphereParams.x > 0.0)
+                    // A bounded cull-walk failure is also a raster-preserve case.
+                    outputAlpha = (!primaryCullUnresolved && uniforms.rtAtmosphereParams.x > 0.0)
                         ? saturate(uniforms.rtAtmosphereParams.z)
                         : 0.0;
                 }
@@ -7617,9 +8228,11 @@ struct MetalView: UIViewRepresentable {
                     gMotionValue = float2(0.0);
                     gAlbedoValue = float3(0.0);
                     gNormalValue = float3(0.0, 0.0, 1.0);
+                    mappedNormalDebugValue = gNormalValue;
                     gRoughnessValue = 1.0;
                     gDenoiseMaskValue = 1.0;
                 }
+                if (primaryCullUnresolved) outputAlpha = 0.0;
                 if (outputAlpha < 0.5) {
                     gDenoiseMaskValue = 1.0;
                 }
@@ -7641,8 +8254,11 @@ struct MetalView: UIViewRepresentable {
                         debugColor = gLightmapValue;
                     } else if (rtDebugViewMode < 3.5) {
                         debugColor = rtDebugSlotColor(gMaterialSlotValue);
-                    } else {
+                    } else if (rtDebugViewMode < 4.5) {
                         debugColor = gNormalValue * 0.5 + 0.5;
+                    } else {
+                        // Mode 5 is selectable only by the Debug C cvar reader.
+                        debugColor = mappedNormalDebugValue * 0.5 + 0.5;
                     }
                     output.write(float4(saturate(debugColor), 1.0), tid);
                     return;
@@ -7666,6 +8282,10 @@ struct MetalView: UIViewRepresentable {
                     output.write(float4(debugColor, 1.0), tid);
                     return;
                 }
+                // GL_ONE/ONE adds RGB over the shaded background. Black
+                // flame texels contribute zero; do not turn the carrier quad
+                // into an alpha mask or a rectangle of raster fallback.
+                if (!primaryCullUnresolved && outputAlpha > 0.0) color += primaryAdditive;
                 if (uniforms.rtAtmosphereParams.x > 0.0) {
                     float density = max(uniforms.rtAtmosphereParams.x, 0.0);
                     float fogMax = saturate(uniforms.rtAtmosphereParams.w);
@@ -7776,51 +8396,215 @@ struct MetalView: UIViewRepresentable {
             }
             """
             let opts = MTLCompileOptions()
-            opts.languageVersion = .version2_4
+            /* MSL version is env-selectable for compiler-bug triage. On iPhone 18
+             * (AGXMetalG19P, iOS 27.2) the RT compute PSO build crashes
+             * MTLCompilerService with XPC_ERROR_CONNECTION_INTERRUPTED while the
+             * IDENTICAL source builds fine under macOS 27.0 (26A428) Catalyst, so
+             * the old default (2.4, a 2021 version) on new silicon is a suspect.
+             * Q3_RT_MSL_VERSION=2_4|3_0|3_1|3_2|4_0|4_1 ; default keeps 2.4. */
+            let mslRequested = ProcessInfo.processInfo.environment["Q3_RT_MSL_VERSION"] ?? "2_4"
+            let mslVersion: MTLLanguageVersion
+            switch mslRequested {
+            case "3_0": mslVersion = .version3_0
+            case "3_1": mslVersion = .version3_1
+            case "3_2": mslVersion = .version3_2
+            case "4_0":
+                if #available(iOS 27.0, macCatalyst 27.0, *) { mslVersion = .version4_0 }
+                else { mslVersion = .version3_2 }
+            case "4_1":
+                if #available(iOS 27.0, macCatalyst 27.0, *) { mslVersion = .version4_1 }
+                else { mslVersion = .version3_2 }
+            default:    mslVersion = .version2_4
+            }
+            opts.languageVersion = mslVersion
+            /* Triage knobs for the AGXMetalG19P rtKernel PSO crash.
+             * Q3_RT_OPT=size   -> MTLLibraryOptimizationLevel.size
+             * Q3_RT_MATH=safe  -> MTLMathMode.safe   (relaxed|fast also accepted) */
+            let envRT = ProcessInfo.processInfo.environment
+            if envRT["Q3_RT_OPT"] == "size" { opts.optimizationLevel = .size }
+            if let mm = envRT["Q3_RT_MATH"] {
+                switch mm {
+                case "safe":    opts.mathMode = .safe
+                case "relaxed": opts.mathMode = .relaxed
+                case "fast":    opts.mathMode = .fast
+                default: break
+                }
+            }
+            if !rtMSLVersionLogged {
+                rtMSLVersionLogged = true
+                print("[RT] MSL languageVersion requested=\(mslRequested) applied=\(mslVersion.rawValue) opt=\(envRT["Q3_RT_OPT"] ?? "default") math=\(envRT["Q3_RT_MATH"] ?? "default")")
+            }
             do { return try device.makeLibrary(source: src, options: opts) }
             catch { print("[RT] library compile failed: \(error)"); return nil }
+        }
+
+
+        /* ---- AGXMetalG19P compute-PSO crash triage (Q3_RT_PROBE=1) ----
+         * Builds a ladder of compute pipelines in isolation, simplest first and the
+         * known-suspect rtKernel LAST, so a compiler-service crash cannot contaminate
+         * earlier results. Each probe uses its own tiny MTLLibrary and the plain
+         * makeComputePipelineState(function:) entry point - no binary archive, no
+         * thread cap - so only the shader content varies.
+         * Purpose: produce a MINIMAL REPRODUCER for an Apple Feedback report and
+         * tell traversal-codegen-is-broken apart from kernel-too-complex. */
+        @MainActor
+        private func runRTCompilerProbes(device: MTLDevice) {
+            let common = """
+            #include <metal_stdlib>
+            #include <metal_raytracing>
+            using namespace metal;
+            using namespace raytracing;
+            """
+            let trivial = common + """
+            kernel void probeTrivial(device uint *out [[buffer(0)]],
+                                     uint tid [[thread_position_in_grid]]) {
+                out[tid] = tid;
+            }
+            """
+            let atomics = common + """
+            kernel void probeAtomic(device atomic_uint *ctr [[buffer(0)]],
+                                    uint tid [[thread_position_in_grid]]) {
+                atomic_fetch_add_explicit(ctr, 1u, memory_order_relaxed);
+            }
+            """
+            let traversal = common + """
+            kernel void probeTraversal(acceleration_structure<> accel [[buffer(0)]],
+                                       device uint *out [[buffer(1)]],
+                                       uint tid [[thread_position_in_grid]]) {
+                ray r;
+                r.origin = float3(0.0, 0.0, 0.0);
+                r.direction = float3(0.0, 0.0, 1.0);
+                r.min_distance = 0.0;
+                r.max_distance = 1000.0;
+                intersector<triangle_data> isect;
+                intersection_result<triangle_data> res = isect.intersect(r, accel);
+                out[tid] = (res.type == intersection_type::triangle) ? 1u : 0u;
+            }
+            """
+            func probe(_ label: String, _ src: String, _ fnName: String) {
+                let opts = MTLCompileOptions()
+                opts.languageVersion = .version2_4
+                let lib: MTLLibrary
+                do { lib = try device.makeLibrary(source: src, options: opts) }
+                catch { print("[RT-PROBE] \(label): LIBRARY FAILED \(error)"); return }
+                guard let fn = lib.makeFunction(name: fnName) else {
+                    print("[RT-PROBE] \(label): makeFunction FAILED"); return
+                }
+                do {
+                    _ = try device.makeComputePipelineState(function: fn)
+                    print("[RT-PROBE] \(label): PSO OK")
+                } catch {
+                    print("[RT-PROBE] \(label): PSO FAILED \(error)")
+                }
+            }
+            func probeExisting(_ label: String, _ fnName: String) {
+                guard let lib = makeRTLibrary(device: device) else {
+                    print("[RT-PROBE] \(label): RT LIBRARY FAILED"); return
+                }
+                guard let fn = lib.makeFunction(name: fnName) else {
+                    print("[RT-PROBE] \(label): makeFunction FAILED"); return
+                }
+                do {
+                    _ = try device.makeComputePipelineState(function: fn)
+                    print("[RT-PROBE] \(label): PSO OK")
+                } catch {
+                    print("[RT-PROBE] \(label): PSO FAILED \(error)")
+                }
+            }
+            print("[RT-PROBE] ===== begin (simplest first, rtKernel last) =====")
+            probe("1-trivial-compute", trivial, "probeTrivial")
+            probe("2-atomics", atomics, "probeAtomic")
+            probe("3-minimal-traversal", traversal, "probeTraversal")
+            probeExisting("4-blendRT", "blendRT")
+            probeExisting("5-accumulateRT", "accumulateRT")
+            probeExisting("6-rtKernel", "rtKernel")
+            print("[RT-PROBE] ===== end =====")
         }
 
         @MainActor
         private func ensureRTPipeline(device: MTLDevice) -> MTLComputePipelineState? {
             if let rtPipelineState { return rtPipelineState }
+            if !rtProbesRun, ProcessInfo.processInfo.environment["Q3_RT_PROBE"] == "1" {
+                rtProbesRun = true
+                runRTCompilerProbes(device: device)
+            }
+            if rtPipelineBuildFailed { return nil }
             guard device.supportsRaytracing else {
                 if !rtLogPrintedOnce { print("[RT] skipped: device/simulator does not support Metal ray tracing"); rtLogPrintedOnce = true }
+                rtPipelineBuildFailed = true
                 return nil
             }
             guard let lib = makeRTLibrary(device: device), let fn = lib.makeFunction(name: "rtKernel") else {
-                print("[RT] failed to create rtKernel"); return nil
+                print("[RT] failed to create rtKernel")
+                if !rtPipelineBuildFailed {
+                    rtPipelineBuildFailed = true
+                    print("[RT] disabling RT for this session after pipeline build failure")
+                }
+                return nil
             }
             do {
-                let pso = try makeComputePipelineState(device: device, function: fn); rtPipelineState = pso
+                let pso = try makeComputePipelineState(device: device, function: fn, maxThreads: Self.rtMaxThreadsPerThreadgroup); rtPipelineState = pso
                 // Step 2a: build the argument encoder for the RTTexTable at buffer(8).
                 rtTexArgEncoder = fn.makeArgumentEncoder(bufferIndex: 8)
                 print("[RT] rtKernel pipeline ready (texArgEncoder len=\(rtTexArgEncoder?.encodedLength ?? 0))")
                 flushPSOBinaryArchive()
                 return pso
             }
-            catch { print("[RT] pipeline state error: \(error)"); return nil }
+            catch {
+                print("[RT] pipeline state error: \(error)")
+                if !rtPipelineBuildFailed {
+                    rtPipelineBuildFailed = true
+                    print("[RT] disabling RT for this session after pipeline build failure")
+                }
+                return nil
+            }
         }
 
         @MainActor
         private func ensureRTBlendPipeline(device: MTLDevice) -> MTLComputePipelineState? {
             if let rtBlendPipelineState { return rtBlendPipelineState }
+            if rtPipelineBuildFailed { return nil }
             guard let lib = makeRTLibrary(device: device), let fn = lib.makeFunction(name: "blendRT") else {
-                print("[RT] failed to create blendRT"); return nil
+                print("[RT] failed to create blendRT")
+                if !rtPipelineBuildFailed {
+                    rtPipelineBuildFailed = true
+                    print("[RT] disabling RT for this session after pipeline build failure")
+                }
+                return nil
             }
-            do { let pso = try makeComputePipelineState(device: device, function: fn); rtBlendPipelineState = pso; print("[RT] blendRT pipeline ready"); flushPSOBinaryArchive(); return pso }
-            catch { print("[RT] blend pipeline state error: \(error)"); return nil }
+            do { let pso = try makeComputePipelineState(device: device, function: fn, maxThreads: Self.rtMaxThreadsPerThreadgroup); rtBlendPipelineState = pso; print("[RT] blendRT pipeline ready"); flushPSOBinaryArchive(); return pso }
+            catch {
+                print("[RT] blend pipeline state error: \(error)")
+                if !rtPipelineBuildFailed {
+                    rtPipelineBuildFailed = true
+                    print("[RT] disabling RT for this session after pipeline build failure")
+                }
+                return nil
+            }
         }
 
 
         @MainActor
         private func ensureRTAccumPipeline(device: MTLDevice) -> MTLComputePipelineState? {
             if let rtAccumPipelineState { return rtAccumPipelineState }
+            if rtPipelineBuildFailed { return nil }
             guard let lib = makeRTLibrary(device: device), let fn = lib.makeFunction(name: "accumulateRT") else {
-                print("[RT] failed to create accumulateRT"); return nil
+                print("[RT] failed to create accumulateRT")
+                if !rtPipelineBuildFailed {
+                    rtPipelineBuildFailed = true
+                    print("[RT] disabling RT for this session after pipeline build failure")
+                }
+                return nil
             }
-            do { let pso = try makeComputePipelineState(device: device, function: fn); rtAccumPipelineState = pso; print("[RT] accumulateRT pipeline ready clamp=3x3-strict"); flushPSOBinaryArchive(); return pso }
-            catch { print("[RT] accumulate pipeline state error: \(error)"); return nil }
+            do { let pso = try makeComputePipelineState(device: device, function: fn, maxThreads: Self.rtMaxThreadsPerThreadgroup); rtAccumPipelineState = pso; print("[RT] accumulateRT pipeline ready clamp=3x3-strict"); flushPSOBinaryArchive(); return pso }
+            catch {
+                print("[RT] accumulate pipeline state error: \(error)")
+                if !rtPipelineBuildFailed {
+                    rtPipelineBuildFailed = true
+                    print("[RT] disabling RT for this session after pipeline build failure")
+                }
+                return nil
+            }
         }
 
         private static let rtEmissiveCompressionExponent: Float = 0.45
@@ -7877,7 +8661,8 @@ struct MetalView: UIViewRepresentable {
             let allDrawCount = Int(Q3MetalRenderer_GetWorldAllDrawCommandCount())
             let layerDrawCount = Q3MetalRenderer_GetWorldAllDrawCommands().map { pointer in
                 UnsafeBufferPointer(start: pointer, count: allDrawCount).reduce(0) { count, draw in
-                    count + ((draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0 ? 1 : 0)
+                    count + ((draw.flags & (UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS) |
+                                           UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS))) != 0 ? 1 : 0)
                 }
             } ?? 0
             let materialCapacity = primitiveCount + layerDrawCount
@@ -7910,6 +8695,16 @@ struct MetalView: UIViewRepresentable {
             let draws = UnsafeBufferPointer(start: drawsPtr, count: drawCount)
             let classicLayersBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)
             rtClassicLayerHandles.removeAll(keepingCapacity: true)
+            rtClassicReliefHandles.removeAll(keepingCapacity: true)
+            rtPostLightmapLayerHandles.removeAll(keepingCapacity: true)
+            rtClassicAnimMapHandles.removeAll(keepingCapacity: true)
+            let classicAnimMapBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)
+            rtHasClassicAnimMapMaterials = draws.contains { ($0.flags & classicAnimMapBit) != 0 }
+            for draw in draws where (draw.flags & classicAnimMapBit) != 0 {
+                if let stage = Self.rtRepresentativeStage(for: draw), stage.useLightmap == 0 {
+                    rtClassicAnimMapHandles.insert(stage.textureHandle)
+                }
+            }
             for draw in draws where (draw.flags & classicLayersBit) != 0 {
                 if let stage = Self.rtRepresentativeStage(for: draw), stage.useLightmap == 0 {
                     rtClassicLayerHandles.insert(stage.textureHandle)
@@ -7917,6 +8712,8 @@ struct MetalView: UIViewRepresentable {
             }
             var nextLayerRecord = primitiveCount
             var lastLayerByFirstIndex: [UInt32: Int] = [:]
+            var lastPostLightmapLayerByFirstIndex: [UInt32: Int] = [:]
+            var postLightmapRecordCount = 0
             let worldVertexCount = Int(Q3MetalRenderer_GetWorldVertexCount())
             let worldIndexCount = Int(Q3MetalRenderer_GetWorldIndexCount())
             let worldVerticesPtr = Q3MetalRenderer_GetWorldVertices()
@@ -8035,7 +8832,10 @@ struct MetalView: UIViewRepresentable {
                 guard let stage = Self.rtRepresentativeStage(for: draw) else { continue }
                 let triCount = max(1, Int(draw.indexCount / 3))
                 let isClassicLayer = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0
-                let materialHandle = pbrMaterialsEnabled && !isClassicLayer ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
+                let isPostLightmapLayer = Self.isRTPostLightmapLayer(stage, drawFlags: draw.flags)
+                let isClassicAnimMap = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0
+                let materialHandle = pbrMaterialsEnabled && !isClassicLayer && !isPostLightmapLayer && !isClassicAnimMap
+                    ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
                 if stage.useLightmap == 0 && stage.textureHandle != 0 {
                     albedoWeights[materialHandle, default: 0] += triCount
                 }
@@ -8075,6 +8875,21 @@ struct MetalView: UIViewRepresentable {
             let albedoSlots = Dictionary(uniqueKeysWithValues: topAlbedos.enumerated().map { (UInt32($0.offset), $0.element) }.map { ($0.1, $0.0) })
             let lightmapSlots = Dictionary(uniqueKeysWithValues: topLightmaps.enumerated().map { (UInt32($0.offset), $0.element) }.map { ($0.1, $0.0) })
 
+            // A carrier is transparent only when all three stage bindings
+            // are available. Never publish a partial crossfade chain.
+            let carrierBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_ADDITIVE_CARRIER)
+            var carrierHandlesByFirstIndex: [UInt32: [UInt32]] = [:]
+            for draw in draws where draw.indexCount >= 3 && (draw.flags & carrierBit) != 0 {
+                if let stage = Self.rtRepresentativeStage(for: draw), stage.useLightmap == 0 {
+                    carrierHandlesByFirstIndex[draw.firstIndex, default: []].append(stage.textureHandle)
+                }
+            }
+            let validCarrierFirstIndices: Set<UInt32> = Set(carrierHandlesByFirstIndex.compactMap { firstIndex, handles in
+                handles.count == 3 && handles.allSatisfy({ albedoSlots[$0] != nil }) ? firstIndex : nil
+            })
+            if log && validCarrierFirstIndices.count != carrierHandlesByFirstIndex.count {
+                print("[RT-FLAME] incomplete stage bindings surfaces=\(carrierHandlesByFirstIndex.count - validCarrierFirstIndices.count); raster-preserve fallback remains unverified")
+            }
             var assigned = 0
             var skippedOverwrite = 0
             for draw in draws where draw.indexCount >= 3 {
@@ -8084,7 +8899,11 @@ struct MetalView: UIViewRepresentable {
                 let skyFlagBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_SKY)
                 let isSkyDraw = (draw.flags & skyFlagBit) != 0
                 let isClassicLayer = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0
-                let materialHandle = pbrMaterialsEnabled && !isClassicLayer ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
+                let isPostLightmapLayer = Self.isRTPostLightmapLayer(stage, drawFlags: draw.flags)
+                let isClassicAnimMap = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0
+                let materialHandle = pbrMaterialsEnabled && !isClassicLayer && !isPostLightmapLayer && !isClassicAnimMap
+                    ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
+                if (draw.flags & carrierBit) != 0 && !validCarrierFirstIndices.contains(draw.firstIndex) { continue }
                 let aSlotOptional = albedoSlots[materialHandle]
                 let lSlotOptional = lightmapSlots[draw.lightmapTextureHandle]
                 guard stage.useLightmap == 0 else { continue }
@@ -8096,8 +8915,58 @@ struct MetalView: UIViewRepresentable {
                 if !isSkyDraw && aSlotOptional == nil { continue }
                 let aSlot = aSlotOptional ?? 0
                 let lSlot = lSlotOptional ?? invalid
-                let roughnessSlot = !isClassicLayer && roughnessMapSlots.contains(aSlot) ? aSlot : invalid
-                let metallicSlot = !isClassicLayer && metallicMapSlots.contains(aSlot) ? aSlot : invalid
+                if isPostLightmapLayer {
+                    let firstTri = Int(draw.firstIndex / 3)
+                    let end = min(firstTri + Int(draw.indexCount / 3), primitiveCount)
+                    let isCarrier = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_ADDITIVE_CARRIER)) != 0
+                    guard firstTri < end, (isCarrier || materials[firstTri].albedoSlot != invalid),
+                          nextLayerRecord < materialCapacity else { continue }
+                    // Additive stage textures and UVs belong to the stage, not
+                    // the opaque base's PBR owner or replacement atlas.
+                    let chain = Self.fillTcMods(stage)
+                    var layer = invalidMaterial
+                    layer.albedoSlot = aSlot
+                    layer.tcModCount = UInt32(max(0, min(Int(chain.count), 4)))
+                    layer.tcModTypes = SIMD4<UInt32>(stage.tcMods.0.type, stage.tcMods.1.type,
+                                                    stage.tcMods.2.type, stage.tcMods.3.type)
+                    layer.tcModParams0 = chain.p0
+                    layer.tcModParams1 = chain.p1
+                    layer.tcModParams2 = chain.p2
+                    layer.tcModParams3 = chain.p3
+                    layer.materialParams.y = 5
+                    layer.rasterCullMode.x = stage.cullMode
+                    layer.postLightmapLayer = SIMD4(invalid, stage.rgbGen,
+                                                    stage.rgbWaveFunc, stage.wrapClampMode)
+                    layer.postLightmapWaveParams = SIMD4(stage.rgbWaveBase, stage.rgbWaveAmp,
+                                                         stage.rgbWavePhase, stage.rgbWaveFreq)
+                    if isCarrier && materials[firstTri].albedoSlot == invalid {
+                        // The first additive stage is the carrier's primitive
+                        // root. Later stages link separately from the classic
+                        // alpha-mask chain and preserve current animMap handles.
+                        layer.additiveCarrier.x = 1
+                        layer.materialFlags.w = 1
+                        for tri in firstTri..<end { materials[tri] = layer }
+                        assigned += end - firstTri
+                        continue
+                    }
+                    let record = nextLayerRecord
+                    materials[record] = layer
+                    if let previous = lastPostLightmapLayerByFirstIndex[draw.firstIndex] {
+                        materials[previous].postLightmapLayer.x = UInt32(record)
+                    } else {
+                        for tri in firstTri..<end { materials[tri].postLightmapLayer.x = UInt32(record) }
+                    }
+                    lastPostLightmapLayerByFirstIndex[draw.firstIndex] = record
+                    rtPostLightmapLayerHandles.insert(materialHandle)
+                    nextLayerRecord += 1
+                    postLightmapRecordCount += 1
+                    if log && postLightmapRecordCount <= 8 {
+                        print("[RT-POST-LAYERS] firstIndex=\(draw.firstIndex) record=\(record) handle=\(materialHandle) name='\(textureNameForLog(materialHandle))' rgbGen=\(stage.rgbGen) waveFunc=\(stage.rgbWaveFunc) wave=\(layer.postLightmapWaveParams) tcMods=\(layer.tcModCount) clamp=\(stage.wrapClampMode)")
+                    }
+                    continue
+                }
+                let roughnessSlot = !isClassicLayer && !isClassicAnimMap && roughnessMapSlots.contains(aSlot) ? aSlot : invalid
+                let metallicSlot = !isClassicLayer && !isClassicAnimMap && metallicMapSlots.contains(aSlot) ? aSlot : invalid
                 let blendMode = Self.worldBlendClass(for: stage)
                 let isEmissive = (blendMode == 1 || blendMode == 5)
                 // P3: per-material roughness/metallic for the kernel's
@@ -8127,8 +8996,8 @@ struct MetalView: UIViewRepresentable {
                 // logEnabled: false — this 30 Hz RT prepass runs before any
                 // draw and was poisoning the one-shot world-atlas log with
                 // atlasTime=0.000 entries (dedup set is shared).
-                let rtAtlasParams = isClassicLayer ? SIMD4<Float>(repeating: 0) : pbrSpriteAtlasParams(for: materialHandle, atlasTime: 0, logEnabled: false)
-                if !isClassicLayer, !pbrAtlasRequiresClassicFallback(materialHandle),
+                let rtAtlasParams = (isClassicLayer || isClassicAnimMap) ? SIMD4<Float>(repeating: 0) : pbrSpriteAtlasParams(for: materialHandle, atlasTime: 0, logEnabled: false)
+                if !isClassicLayer, !isClassicAnimMap, !pbrAtlasRequiresClassicFallback(materialHandle),
                    let matPtr = Q3MetalRenderer_GetPBRMaterial(materialHandle) {
                     let m = matPtr.pointee
                     if m.roughness_constant >= 0 { rtRough = m.roughness_constant }
@@ -8227,6 +9096,34 @@ struct MetalView: UIViewRepresentable {
                     tcCount > 2 ? UInt32(max(0, Int(stage.tcMods.2.type))) : 0,
                     tcCount > 3 ? UInt32(max(0, Int(stage.tcMods.3.type))) : 0)
                 let alphaThreshold = Self.alphaTestThreshold(for: stage.alphaFunc)
+                // Animated/layered/alpha materials need stage-specific height UVs.
+                // Keep those unchanged until their material ownership is verified.
+                let classicRelief = isClassicReliefStage(stage, drawFlags: draw.flags)
+                if classicRelief { rtClassicReliefHandles.insert(materialHandle) }
+                let heightEligible = pbrMaterialsEnabled && !isSkyDraw && !isClassicAnimMap &&
+                    ((!isClassicLayer && blendMode == 0) || classicRelief) &&
+                    alphaThreshold == 0 && stage.tcGen == 0 && tcCount == 0 && rtAtlasParams.x <= 0.5
+                let heightScale: Float = heightEligible ? Q3_PBRParallaxScale() : 0
+                let heightSlot = heightScale > 0.0001 && pbrHeightTexture(for: materialHandle) != nil
+                    ? aSlot : invalid
+                var displacementRange = SIMD4<Float>.zero
+                let displacementFactor = Q3_PBRDisplacementFactor()
+                if heightSlot != invalid, displacementFactor > 0,
+                   let paths = Q3MetalRenderer_GetPBRMaterial(materialHandle) {
+                    let m = paths.pointee
+                    if m.displace_in >= 0 || m.displace_out >= 0 {
+                        let inward = max(0, m.displace_in) * displacementFactor
+                        let outward = max(0, m.displace_out) * displacementFactor
+                        if inward.isFinite && outward.isFinite && (inward + outward).isFinite {
+                            displacementRange = SIMD4<Float>(inward, outward, 1, 0)
+                            if ProcessInfo.processInfo.environment["Q3_DIAG_GPU_ERRORS"] == "1" {
+                                print("[RT-HEIGHT] handle=\(materialHandle) in=\(inward) out=\(outward) factor=\(displacementFactor)")
+                            }
+                        }
+                    }
+                }
+                let normalTexture = Q3_RTNormalScale() > 0 && !isClassicAnimMap && (!isClassicLayer || classicRelief)
+                    ? pbrNormalTexture(for: materialHandle, allowGenericFallback: false) : nil
                 let layerMaterial = RTPrimitiveMaterial(
                     albedoSlot: aSlot,
                     lightmapSlot: lSlot,
@@ -8248,8 +9145,11 @@ struct MetalView: UIViewRepresentable {
                     tcModParams2: chain.p2,
                     tcModParams3: chain.p3,
                     spriteAtlasParams: rtAtlasParams,
-                    pbrSlots: SIMD4<UInt32>(invalid, roughnessSlot, metallicSlot, invalid),
-                    emissiveTintMode: rtEmissiveTintMode)
+                    pbrSlots: SIMD4<UInt32>(normalTexture != nil ? aSlot : invalid, roughnessSlot, metallicSlot, heightSlot),
+                    rtPBRParams: SIMD4<Float>(heightSlot != invalid ? heightScale : 0, 1, normalDecodeMode(normalTexture), 0),
+                    emissiveTintMode: rtEmissiveTintMode,
+                    rasterCullMode: SIMD4<UInt32>(stage.cullMode, 0, 0, 0),
+                    displacementRange: displacementRange)
                 if isClassicLayer && materials[firstTri].albedoSlot != invalid {
                     // The validated stack is opaque base, then three alpha overlays.
                     // Append each overlay once, shared by all triangles in the surface.
@@ -8307,7 +9207,7 @@ struct MetalView: UIViewRepresentable {
                                                      droppedCount: droppedEmissive,
                                                      mapName: emissiveMap)
             let sigForEmissiveCache = cacheSignature
-            if sigForEmissiveCache != 0 {
+            if !rtHasClassicAnimMapMaterials && sigForEmissiveCache != 0 {
                 if rtEmissiveLightCache.count > 96 {
                     rtEmissiveLightCache.removeAll(keepingCapacity: true)
                 }
@@ -8333,6 +9233,11 @@ struct MetalView: UIViewRepresentable {
             }
             if log {
                 print("[RT-LAYERS] map=\(currentRTMapName()) classicTextures=\(rtClassicLayerHandles.count) overlayRecords=\(nextLayerRecord - primitiveCount) surfaces=\(lastLayerByFirstIndex.count)")
+                print("[RT-POST-LAYERS] map=\(currentRTMapName()) records=\(postLightmapRecordCount) surfaces=\(lastPostLightmapLayerByFirstIndex.count) stageTextures=\(rtPostLightmapLayerHandles.count)")
+                let carrierCount = (0..<primitiveCount).reduce(0) { count, tri in
+                    count + (materials[tri].additiveCarrier.x != 0 ? 1 : 0)
+                }
+                print("[RT-FLAME] carrierTriangles=\(carrierCount) materialStride=\(MemoryLayout<RTPrimitiveMaterial>.stride)")
                 var lightmapFallbacks = 0
                 for i in 0..<primitiveCount {
                     let m = materials[i]
@@ -8356,7 +9261,11 @@ struct MetalView: UIViewRepresentable {
                 rtEmitMaxEVBits: Self.floatBits(Q3_RTEmissiveMaxEV()),
                 pbrBakedLightmaps: UInt32(Q3_PBRBakedLightmaps() != 0 ? 1 : 0),
                 mirrorExclusion: rtPortalMaterialExclusionActive,
-                pbrMaterialsEnabled: pbrMaterialsEnabled)
+                pbrMaterialsEnabled: pbrMaterialsEnabled,
+                parallaxScaleBits: Self.floatBits(Q3_PBRParallaxScale()),
+                displacementFactorBits: Self.floatBits(Q3_PBRDisplacementFactor()),
+                normalMapsEnabled: Q3_RTNormalScale() > 0,
+                animatedMaterialGeneration: Q3MetalRenderer_GetAnimatedMaterialGeneration())
             if rtMaterialSignatureCacheKey == key {
                 return rtMaterialSignatureCacheValue
             }
@@ -8396,6 +9305,9 @@ struct MetalView: UIViewRepresentable {
                 mix(UInt64(max(0, min(clamp, Int((v * scale).rounded())))))
             }
             mix(pbrMaterialsEnabled ? 1 : 0)
+            mixFloat(Q3_PBRParallaxScale())
+            mixFloat(Q3_PBRDisplacementFactor())
+            mix(Q3_RTNormalScale() > 0 ? 1 : 0)
             mixScaled(Q3_PBREmissiveIntensityMax(), clamp: 16_000)
             mixScaled(Q3_RTEmissive(), clamp: 16_000)
             mixScaled(Q3_RTEmissiveMaxEV(), clamp: 8_000)
@@ -8410,7 +9322,10 @@ struct MetalView: UIViewRepresentable {
                 if skipPortalDraws && (draw.flags & portalBit) != 0 { continue }
                 guard let stage = Self.rtRepresentativeStage(for: draw) else { continue }
                 let isClassicLayer = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0
-                let materialHandle = pbrMaterialsEnabled && !isClassicLayer ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
+                let isPostLightmapLayer = Self.isRTPostLightmapLayer(stage, drawFlags: draw.flags)
+                let isClassicAnimMap = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0
+                let materialHandle = pbrMaterialsEnabled && !isClassicLayer && !isPostLightmapLayer && !isClassicAnimMap
+                    ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
                 let blendMode = Self.worldBlendClass(for: stage)
                 let alphaThreshold = Self.alphaTestThreshold(for: stage.alphaFunc)
                 let tcMods = [stage.tcMods.0, stage.tcMods.1, stage.tcMods.2, stage.tcMods.3]
@@ -8436,6 +9351,15 @@ struct MetalView: UIViewRepresentable {
                 mix(UInt64(stage.tcGen) << 12)
                 mix(UInt64(stage.alphaFunc) << 13)
                 mix(UInt64(stage.tcModCount) << 14)
+                mix(UInt64(stage.cullMode))
+                if isPostLightmapLayer {
+                    mix(UInt64(stage.textureHandle))
+                    mix(UInt64(stage.rgbGen))
+                    mix(UInt64(stage.rgbWaveFunc))
+                    mix(UInt64(stage.wrapClampMode))
+                    mixVec4(SIMD4(stage.rgbWaveBase, stage.rgbWaveAmp,
+                                  stage.rgbWavePhase, stage.rgbWaveFreq))
+                }
                 mixFloat(alphaThreshold)
                 for mod in tcMods {
                     mix(UInt64(mod.type))
@@ -8917,7 +9841,8 @@ struct MetalView: UIViewRepresentable {
             rtLastMaterialSignature = rtWorldMaterialSignature(worldGeneration: snapshot.worldGeneration)
             rtPrimitiveMaterialBufferCache.removeAll(keepingCapacity: true)
             rtEmissiveLightCache.removeAll(keepingCapacity: true)
-            if rtLastMaterialSignature != 0, let buf = rtPrimitiveMaterialBuffer {
+            rtLastAnimatedMaterialGeneration = Q3MetalRenderer_GetAnimatedMaterialGeneration()
+            if !rtHasClassicAnimMapMaterials, rtLastMaterialSignature != 0, let buf = rtPrimitiveMaterialBuffer {
                 rtPrimitiveMaterialBufferCache[rtLastMaterialSignature] = buf
                 rtEmissiveLightCache[rtLastMaterialSignature] = RTEmissiveLightCache(
                     lights: rtEmissiveLightsCPU,
@@ -9383,6 +10308,9 @@ struct MetalView: UIViewRepresentable {
                                               stageIndex: Int,
                                               stage: Q3MetalWorldStage) -> UInt32 {
             let currentHandle = stage.textureHandle
+            if (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0 {
+                return currentHandle
+            }
             guard stage.useLightmap == 0 else { return currentHandle }
 
             let explicitOwner = stage.pbrMaterialHandle
@@ -9572,10 +10500,14 @@ struct MetalView: UIViewRepresentable {
             guard worldASBuilt, let worldAS = worldAccelerationStructure else { return nil }
             guard refitRTWorldGeometry(device: device, commandBuffer: commandBuffer, accelerationStructure: worldAS) else { return nil }
             let rtNow = Float(CACurrentMediaTime() - frameTimeOrigin)
-            if rtNow - rtLastMaterialRefreshTime >= (1.0 / 30.0) {
+            let animatedMaterialGeneration = Q3MetalRenderer_GetAnimatedMaterialGeneration()
+            let animatedFrameChanged = animatedMaterialGeneration != rtLastAnimatedMaterialGeneration
+            if animatedFrameChanged || rtNow - rtLastMaterialRefreshTime >= (1.0 / 30.0) {
                 let sig = rtWorldMaterialSignature(worldGeneration: worldGeneration)
                 if sig != 0 && sig != rtLastMaterialSignature {
-                    if let cached = rtPrimitiveMaterialBufferCache[sig] {
+                    // Dynamic frame handles also change the texture-slot table.
+                    // A cached material buffer alone cannot restore that table.
+                    if !rtHasClassicAnimMapMaterials, let cached = rtPrimitiveMaterialBufferCache[sig] {
                         rtPrimitiveMaterialBuffer = cached
                         rtLastMaterialSignature = sig
                         if let lightCache = rtEmissiveLightCache[sig] {
@@ -9587,7 +10519,7 @@ struct MetalView: UIViewRepresentable {
                                                           primitiveCount: primitiveCount,
                                                           log: false,
                                                           cacheSignature: sig)
-                                if let buf = rtPrimitiveMaterialBuffer {
+                                if !rtHasClassicAnimMapMaterials, let buf = rtPrimitiveMaterialBuffer {
                                     rtPrimitiveMaterialBufferCache[sig] = buf
                                 }
                             }
@@ -9601,7 +10533,7 @@ struct MetalView: UIViewRepresentable {
                                                       log: false,
                                                       cacheSignature: sig)
                             rtLastMaterialSignature = sig
-                            if let buf = rtPrimitiveMaterialBuffer {
+                            if !rtHasClassicAnimMapMaterials, let buf = rtPrimitiveMaterialBuffer {
                                 if rtPrimitiveMaterialBufferCache.count > 96 {
                                     rtPrimitiveMaterialBufferCache.removeAll(keepingCapacity: true)
                                 }
@@ -9615,6 +10547,7 @@ struct MetalView: UIViewRepresentable {
                     }
                 }
                 rtLastMaterialRefreshTime = rtNow
+                rtLastAnimatedMaterialGeneration = animatedMaterialGeneration
             }
             guard let primitiveMaterialBuffer = rtPrimitiveMaterialBuffer else { return nil }
             guard let rtPSO = ensureRTPipeline(device: device),
@@ -9808,6 +10741,9 @@ struct MetalView: UIViewRepresentable {
                                               rtControlParams: SIMD4<Float>(rtResolutionScale, rtBounceCount, rtTAAAlpha, temporalSamplingEnabled ? 1.0 : 0.0))
             let frameSnapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee.shaderTime ?? 0
             uniforms.sceneAnimationTime.x = frameSnapshot
+            // Reuse the exact live clock already sampled above. The diagnostic
+            // freezes atlas animation without freezing RT stochastic sampling.
+            uniforms.sceneAnimationTime.y = Q3MetalRenderer_DiagnosticShaderTime(uniforms.fovParams.z)
             // P1/P3: per-map authored light set + reflection controls.
             // Light count is forced to 0 when the buffer alloc failed so
             // the kernel never reads an unbound/empty buffer(6).
@@ -9851,7 +10787,7 @@ struct MetalView: UIViewRepresentable {
                 let sig = "\(debugMap):\(worldGeneration):\(rtDebugView)"
                 if sig != rtDebugViewLogSignature {
                     rtDebugViewLogSignature = sig
-                    print("[RT-DEBUG-VIEW] map=\(debugMap) mode=\(rtDebugView) cvar=r_rt_debug_view views=1:albedo 2:lightmap 3:slot 4:normal")
+                    print("[RT-DEBUG-VIEW] map=\(debugMap) mode=\(rtDebugView) cvar=r_rt_debug_view views=1:albedo 2:lightmap 3:slot 4:geometric-normal 5:mapped-normal(Debug-only)")
                     if rtDebugView == 3 {
                         for (slot, handle) in rtAlbedoHandles.enumerated() where handle != 0 {
                             let c = Self.rtDebugSlotColor(slot: UInt32(slot))
@@ -9930,7 +10866,7 @@ struct MetalView: UIViewRepresentable {
                     // emissive(592..767), roughness(768..943), metallic(944..1119).
                     for i in 0..<rtMaxAlbedoSlots {
                         let h = rtAlbedoHandles[i]
-                        rtTexResident.append((rtClassicLayerHandles.contains(h) ? nil : pbrAlbedoTexture(for: h)) ?? texture(for: h, device: device) ?? fallbackTex)
+                        rtTexResident.append(((rtClassicLayerHandles.contains(h) || rtPostLightmapLayerHandles.contains(h) || rtClassicAnimMapHandles.contains(h)) ? nil : pbrAlbedoTexture(for: h)) ?? texture(for: h, device: device) ?? fallbackTex)
                     }
                     for i in 0..<rtMaxLightmapSlots {
                         rtTexResident.append(texture(for: rtLightmapHandles[i], device: device) ?? fallbackTex)
@@ -9944,15 +10880,20 @@ struct MetalView: UIViewRepresentable {
                     let rtNormalMapsActive = uniforms.rtPBRGlobal.x > 0
                     for i in 0..<rtMaxAlbedoSlots {
                         let h = rtAlbedoHandles[i]
-                        let normal = rtNormalMapsActive && !rtClassicLayerHandles.contains(h)
+                        // The kernel falls back from an invalid normal slot to
+                        // the albedo slot. Keep original animMap bindings flat
+                        // there too: the replacement sidecar bakes a static glyph.
+                        let normal = rtNormalMapsActive && !rtClassicAnimMapHandles.contains(h) &&
+                            (!rtClassicLayerHandles.contains(h) || rtClassicReliefHandles.contains(h))
                             ? pbrNormalTexture(for: h, allowGenericFallback: false) : nil
                         rtTexResident.append(normal ?? flatNormal)
                     }
-                    // Height slots are reserved in RTTexTable but the RT
-                    // kernel never samples them. Keep its argument layout
-                    // populated without loading unused height-map sidecars.
-                    for _ in 0..<rtMaxAlbedoSlots {
-                        rtTexResident.append(fallbackTex)
+                    // Material construction loads only eligible authored heights.
+                    // Missing/disabled heights have invalid pbrSlots.w, so the
+                    // fallback binding cannot introduce artificial relief.
+                    for i in 0..<rtMaxAlbedoSlots {
+                        let h = rtAlbedoHandles[i]
+                        rtTexResident.append(pbrHeightCache[h] ?? fallbackTex)
                     }
                     let emissiveDefault = pbrEmissiveDefault() ?? fallbackTex
                     let rtEmissiveMapActive = Q3_RTEmissive() > 0
@@ -10070,6 +11011,7 @@ struct MetalView: UIViewRepresentable {
                                           "albedoHandles": rtAlbedoHandles,
                                           "albedoNames": rtAlbedoHandles.map { textureNameForLog($0) },
                                           "sceneTime": uniforms.sceneAnimationTime.x,
+                                          "materialAtlasTime": uniforms.sceneAnimationTime.y,
                                           "samplingTime": uniforms.fovParams.z]
                 if let data = try? JSONSerialization.data(withJSONObject: meta, options: .sortedKeys) {
                     try? data.write(to: URL(fileURLWithPath: path + ".materials.json"))
@@ -10390,7 +11332,9 @@ struct MetalView: UIViewRepresentable {
                                 origin: reflectPoint(origin),
                                 axis0: reflectVector(axis0),
                                 axis1: reflectVector(axis1),
-                                axis2: reflectVector(axis2))
+                                axis2: reflectVector(axis2),
+                                clipPlane: SIMD4<Float>(normal.x, normal.y, normal.z,
+                                                        simd_dot(normal, portal.origin)))
         }
 
         private func hasVisiblePortalDraw(snapshot: Q3MetalFrameSnapshot) -> Bool {
@@ -10429,7 +11373,8 @@ struct MetalView: UIViewRepresentable {
                                                         axis1: camera.axis1,
                                                         axis2: camera.axis2,
                                                         fovX: camera.fovX,
-                                                        fovY: camera.fovY),
+                                                        fovY: camera.fovY,
+                                                        clipPlane: camera.clipPlane),
                 cameraPos: camera.origin,
                 cameraRight: -camera.axis1,
                 cameraUp: camera.axis2)
@@ -10589,6 +11534,7 @@ struct MetalView: UIViewRepresentable {
             encoder.setVertexBytes(&worldUniforms, length: MemoryLayout<WorldUniforms>.stride, index: 1)
             encoder.setFragmentBytes(&worldUniforms, length: MemoryLayout<WorldUniforms>.stride, index: 1)
             encoder.setFragmentSamplerState(worldSamplerState, index: 0)
+            var lastWorldSamplerWasClamp: Bool? = false
             encoder.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
             encoder.setFragmentTexture(sunShadowTexture, index: 8)
             encoder.setFragmentTexture(pbrEmissiveDefault(), index: 9)
@@ -10649,6 +11595,8 @@ struct MetalView: UIViewRepresentable {
                         encoder.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: device))
                     }
                     encoder.setCullMode(Self.mirroredCullMode(for: stage.cullMode))
+                    setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
+                                               lastWasClamp: &lastWorldSamplerWasClamp)
                     encoder.setFragmentTexture(baseTexture, index: 0)
                     encoder.setFragmentTexture(lightmapTexture, index: 1)
                     encoder.setFragmentTexture(pbrFlatNormalDefault(), index: 2)
@@ -10664,6 +11612,8 @@ struct MetalView: UIViewRepresentable {
                                                               combinedLightmapBit: combinedLightmapBit,
                                                               forcePortalSample: false,
                                                               renderSize: SIMD2<Float>(0, 0))
+                    bindClassicMaskedAdditive(draw, stage: stage, device: device,
+                                              encoder: encoder, uniforms: &drawUniforms)
                     encoder.setFragmentBytes(&drawUniforms,
                                              length: MemoryLayout<WorldDrawUniforms>.stride,
                                              index: 0)
@@ -10693,7 +11643,8 @@ struct MetalView: UIViewRepresentable {
                                                                    axis1: camera.axis1,
                                                                    axis2: camera.axis2,
                                                                    fovX: camera.fovX,
-                                                                   fovY: camera.fovY)
+                                                                   fovY: camera.fovY,
+                                                                   clipPlane: camera.clipPlane)
                 encodeEntityDrawRange(encoder: encoder,
                                       device: device,
                                       snapshot: snapshot,
@@ -10748,6 +11699,7 @@ struct MetalView: UIViewRepresentable {
             encoder.setVertexBytes(&worldUniforms, length: MemoryLayout<WorldUniforms>.stride, index: 1)
             encoder.setFragmentBytes(&worldUniforms, length: MemoryLayout<WorldUniforms>.stride, index: 1)
             encoder.setFragmentSamplerState(worldSamplerState, index: 0)
+            var lastWorldSamplerWasClamp: Bool? = false
             encoder.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
             encoder.setFragmentTexture(portalTexture, index: 9)
             encoder.setFragmentTexture(sunShadowTexture, index: 8)
@@ -10777,6 +11729,8 @@ struct MetalView: UIViewRepresentable {
                 encoder.setRenderPipelineState(worldPipelineState)
                 encoder.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: device))
                 encoder.setCullMode(Self.metalCullMode(for: stage.cullMode))
+                setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
+                                           lastWasClamp: &lastWorldSamplerWasClamp)
                 encoder.setFragmentTexture(baseTexture, index: 0)
                 encoder.setFragmentTexture(lightmapTexture, index: 1)
                 encoder.setFragmentTexture(pbrFlatNormalDefault(), index: 2)
@@ -11816,16 +12770,17 @@ struct MetalView: UIViewRepresentable {
                     guard pbrAlbedoTexture(for: handle) != nil else { return SIMD4<Float>(repeating: 0) }
                     let rows = mat.spriteRows > 0 ? mat.spriteRows : 1
                     let fps = mat.spriteFps > 0 ? mat.spriteFps : 1
+                    let resolvedAtlasTime = Q3MetalRenderer_DiagnosticShaderTime(atlasTime)
                     let params = SIMD4<Float>(
                         Float(mat.spriteCols),
                         Float(rows),
                         fps,
-                        atlasTime)
+                        resolvedAtlasTime)
                     if logEnabled, let cName = Q3MetalRenderer_GetTextureName(handle) {
                         let name = String(cString: cName)
                         if !Self.loggedWorldAtlasNames.contains(name) {
                             Self.loggedWorldAtlasNames.insert(name)
-                            pbrLog("[Q3-PBR-SWIFT] world-atlas params handle=\(handle) name='\(name)' cols=\(mat.spriteCols) rows=\(rows) fps=\(fps) atlasTime=\(String(format: "%.3f", atlasTime))")
+                            pbrLog("[Q3-PBR-SWIFT] world-atlas params handle=\(handle) name='\(name)' cols=\(mat.spriteCols) rows=\(rows) fps=\(fps) atlasTime=\(String(format: "%.3f", resolvedAtlasTime))")
                         }
                     }
                     return params
@@ -12043,6 +12998,7 @@ struct MetalView: UIViewRepresentable {
                                                      kind: .normal,
                                                      label: "Q3.pbr.normal.h\(handle)",
                                                      srgb: false)
+                recordNormalSourceEncoding(tex, path: path)
                 pbrNormalCache[handle] = tex
                 pbrLog("[Q3-PBR-SWIFT] loaded normal handle=\(handle) size=\(tex.width)x\(tex.height) path=\(path)")
                 return tex
@@ -12081,6 +13037,7 @@ struct MetalView: UIViewRepresentable {
                                                      kind: .normal,
                                                      label: "Q3.pbr.normal.generic.shotgun_n",
                                                      srgb: false)
+                recordNormalSourceEncoding(tex, path: path)
                 pbrGenericNormalTex = tex
                 pbrLog("[Q3-PBR-SWIFT] loaded generic-normal size=\(tex.width)x\(tex.height)")
                 return tex
@@ -12692,6 +13649,7 @@ struct MetalView: UIViewRepresentable {
             encoder.setVertexBytes(&worldUniforms, length: MemoryLayout<WorldUniforms>.stride, index: 1)
             encoder.setFragmentBytes(&worldUniforms, length: MemoryLayout<WorldUniforms>.stride, index: 1)
             encoder.setFragmentSamplerState(worldSamplerState, index: 0)
+            var lastWorldSamplerWasClamp: Bool? = false
             encoder.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
             encoder.setFragmentTexture(fallbackEnvCube, index: 3)
             encoder.setFragmentTexture(pbrFlatNormalDefault(), index: 2)
@@ -12777,6 +13735,8 @@ struct MetalView: UIViewRepresentable {
                 skyUniforms.debugMode = 0
                 skyUniforms.forceWhiteVertColor = 0
                 skyUniforms.alphaTestThreshold = 0
+                setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
+                                           lastWasClamp: &lastWorldSamplerWasClamp)
                 encoder.setFragmentTexture(skyTexture, index: 0)
                 encoder.setFragmentBytes(&skyUniforms,
                                          length: MemoryLayout<WorldDrawUniforms>.stride,
@@ -12814,6 +13774,8 @@ struct MetalView: UIViewRepresentable {
                     encoder.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: device))
                 }
                 encoder.setCullMode(Self.metalCullMode(for: stage.cullMode))
+                setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
+                                           lastWasClamp: &lastWorldSamplerWasClamp)
                 encoder.setFragmentTexture(baseTexture, index: 0)
                 encoder.setFragmentTexture(lightmapTexture, index: 1)
 
@@ -13511,6 +14473,7 @@ struct MetalView: UIViewRepresentable {
                                                      kind: .worldNormal,
                                                      label: "Q3.pbr.world.normal.metal_plate",
                                                      srgb: false)
+                recordNormalSourceEncoding(tex, path: path)
                 pbrWorldNormalTexture = tex
                 pbrLog("[Q3-PBR-SWIFT] loaded world-normal size=\(tex.width)x\(tex.height)")
                 return tex
@@ -13691,7 +14654,13 @@ struct MetalView: UIViewRepresentable {
             guard manager.supportsDestination(.gpuTraceDocument) else { print("[Q3-GPU-CAPTURE] destination unsupported"); return false }
 
             let descriptor = MTLCaptureDescriptor()
+            #if DEBUG
+            // Device-wide scope includes the separate Metal4/MetalFX queue.
+            descriptor.captureObject = ProcessInfo.processInfo.environment["Q3_GPU_TRACE_ALL_QUEUES"] == "1"
+                ? queue.device : queue
+            #else
             descriptor.captureObject = queue
+            #endif
             descriptor.destination = .gpuTraceDocument
             descriptor.outputURL = URL(fileURLWithPath: path)
 
@@ -13746,6 +14715,11 @@ struct MetalView: UIViewRepresentable {
         private func frameSpikeDiagLogIfNeeded(record: FrameSpikeDiagRecord,
                                                commandBuffer: MTLCommandBuffer,
                                                inFlightAfterComplete: Int) {
+            #if DEBUG
+            if commandBuffer.status == .error, let error = commandBuffer.error as NSError? {
+                print("[MTL-ERROR] frame=\(record.frameCounter) label=\(commandBuffer.label ?? "<nil>") domain=\(error.domain) code=\(error.code) description=\(error.localizedDescription) info=\(error.userInfo)")
+            }
+            #endif
             let gpuMs = (commandBuffer.gpuEndTime > commandBuffer.gpuStartTime)
                 ? (commandBuffer.gpuEndTime - commandBuffer.gpuStartTime) * 1000.0
                 : 0.0
@@ -13780,6 +14754,17 @@ struct MetalView: UIViewRepresentable {
                          envFaceText,
                          spikeText,
                          Int(commandBuffer.status.rawValue)))
+        }
+
+        private func makeDiagnosticFrameCommandBuffer(queue: MTLCommandQueue) -> MTLCommandBuffer? {
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["Q3_DIAG_GPU_ERRORS"] == "1" {
+                let descriptor = MTLCommandBufferDescriptor()
+                descriptor.errorOptions = .encoderExecutionStatus
+                return queue.makeCommandBuffer(descriptor: descriptor)
+            }
+            #endif
+            return queue.makeCommandBuffer()
         }
 
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
@@ -14117,7 +15102,10 @@ struct MetalView: UIViewRepresentable {
                         let entityAdditiveStage = isEntityAdditive || isEntityAdditiveFull
                         entityUniforms.additiveClampParams = SIMD4<Float>(
                             (Q3_RTMix() > 0 && entityAdditiveStage) ? Q3_RTEntityAdditiveMax() : 1e9,
-                            0, 0, 0)
+                            isEntityAdditiveFull ? 5 : (isEntityAdditive ? 1 : 0), 0, 0)
+                        let authoredEntityNormal = preferClassicFX ? nil : pbrNormalTexture(for: draw.textureHandle)
+                        let entityNormalTex = authoredEntityNormal ?? pbrFlatNormalDefault()
+                        entityUniforms.normalDecodeParams.x = normalDecodeMode(entityNormalTex)
                         encoder.setVertexBytes(&entityUniforms, length: MemoryLayout<EntityUniforms>.stride, index: 1)
                         encoder.setFragmentBytes(&entityUniforms, length: MemoryLayout<EntityUniforms>.stride, index: 1)
                         if (preferClassicFX || (draw.flags & aTestGT0Bit) != 0),
@@ -14148,8 +15136,6 @@ struct MetalView: UIViewRepresentable {
                         // entity draws (yellow/red health, quad shell). Fall
                         // back to a 1×1 flat normal so the binding stays valid
                         // while behaving as identity for PBR-off draws.
-                        let authoredEntityNormal = preferClassicFX ? nil : pbrNormalTexture(for: draw.textureHandle)
-                        let entityNormalTex = authoredEntityNormal ?? pbrFlatNormalDefault()
                         encoder.setFragmentTexture(entityNormalTex, index: 1)
                         // PBR Phase 4 — viewmodel-vs-world entity gating.
                         // Viewmodels (RF_DEPTHHACK) get the wide
@@ -14294,6 +15280,8 @@ struct MetalView: UIViewRepresentable {
                             record["flags"] = Int(draw.flags)
                             record["fogIndex"] = Int(draw.fogIndex)
                             record["time"] = entityUniforms.timeSeconds
+                            let atlas = entityUniforms.spriteAtlasParams
+                            record["spriteAtlasParams"] = [atlas.x, atlas.y, atlas.z, atlas.w]
                             record["rgbGen"] = Int(entityUniforms.rgbGenMode)
                             record["alphaGen"] = Int(entityUniforms.alphaGenMode)
                             record["forceLuminanceAlpha"] = Int(entityUniforms.forceLuminanceAlpha)
@@ -14434,6 +15422,8 @@ struct MetalView: UIViewRepresentable {
                         let authoredSubNormal = preferClassicFX ? nil : pbrNormalTexture(for: draw.textureHandle)
                         let entityNormalTexSub = authoredSubNormal ?? pbrFlatNormalDefault()
                         encoder.setFragmentTexture(entityNormalTexSub, index: 1)
+                        subUniforms.normalDecodeParams.x = normalDecodeMode(entityNormalTexSub)
+                        encoder.setFragmentBytes(&subUniforms, length: MemoryLayout<EntityUniforms>.stride, index: 1)
                         // Roughness@3 + metallic@4 — same correctness rule as
                         // the primary bind site. Q3.entity pipeline declares
                         // them as required slots; an unbound texture there is
@@ -14591,7 +15581,7 @@ struct MetalView: UIViewRepresentable {
                   let commandQueue,
                   let uiSamplerState,
                   let worldSamplerState,
-                  let commandBuffer = commandQueue.makeCommandBuffer()
+                  let commandBuffer = makeDiagnosticFrameCommandBuffer(queue: commandQueue)
             else { return }
             let drawableAcquireMs = (CACurrentMediaTime() - drawableAcquireStart) * 1000.0
             let outputW = drawable.texture.width
@@ -14795,12 +15785,7 @@ struct MetalView: UIViewRepresentable {
 
                 passEncoder.setFrontFacing(.clockwise)
                 passEncoder.setRenderPipelineState(worldAlphaPipelineState)
-                // Depth source: the same raster scene depth attachment that
-                // world pass 0 filled before the RT color composite. RT blend
-                // changes color only, so this LEQUAL/read-only state preserves
-                // stock BSP occlusion for the replayed fog sheets.
-                passEncoder.setDepthStencilState(ensuredDepthStencilState(additiveDepthStencilState,
-                                                                           device: device))
+                // RT blending changes color only; fog reuses raster scene depth.
                 passEncoder.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
                 passEncoder.setVertexBytes(&passWorldUniforms,
                                            length: MemoryLayout<WorldUniforms>.stride,
@@ -14908,6 +15893,10 @@ struct MetalView: UIViewRepresentable {
                         drawHasLightmapStage: 0,
                         _pad0: fogOverlayDraw ? 1.0 : 0.0)
 
+                    // Stock FP_EQUAL for surface fog, FP_LE for volume boundaries.
+                    passEncoder.setDepthStencilState(ensuredDepthStencilState(
+                        fogOverlayDraw ? additiveDepthStencilState : fogEqualDepthStencilState,
+                        device: device))
                     passEncoder.setCullMode(fogOverlayDraw ? .none : Self.metalCullMode(for: stage.cullMode))
                     passEncoder.setFragmentTexture(lightmapTexture, index: 0)
                     passEncoder.setFragmentTexture(lightmapTexture, index: 1)
@@ -14917,11 +15906,15 @@ struct MetalView: UIViewRepresentable {
                     passEncoder.setVertexBytes(&fogUniforms,
                                                length: MemoryLayout<WorldDrawUniforms>.stride,
                                                index: 2)
+                    if auditCaptureActive {
+                        passEncoder.pushDebugGroup("Q3.audit.fog late firstIndex=\(draw.firstIndex) boundary=\(fogOverlayDraw) depth=\(fogOverlayDraw ? "lessEqual" : "equal")")
+                    }
                     passEncoder.drawIndexedPrimitives(type: .triangle,
                                                       indexCount: Int(draw.indexCount),
                                                       indexType: .uint32,
                                                       indexBuffer: indexBuffer,
                                                       indexBufferOffset: Int(draw.firstIndex) * MemoryLayout<UInt32>.stride)
+                    if auditCaptureActive { passEncoder.popDebugGroup() }
                     encoded += 1
                 }
                 return encoded
@@ -14970,7 +15963,7 @@ struct MetalView: UIViewRepresentable {
                     activePortalTexture = portalTargets.color
                     if !portalActiveLogged {
                         portalActiveLogged = true
-                        let msg = String(format: "[Q3-PORTAL] portal view active plane=(origin %.1f %.1f %.1f normal %.3f %.3f %.3f) mirror=1 rt=%dx%d clip=none",
+                        let msg = String(format: "[Q3-PORTAL] portal view active plane=(origin %.1f %.1f %.1f normal %.3f %.3f %.3f) mirror=1 rt=%dx%d clip=oblique",
                                          portalSurface.origin.x,
                                          portalSurface.origin.y,
                                          portalSurface.origin.z,
@@ -15194,6 +16187,9 @@ struct MetalView: UIViewRepresentable {
                     var lastWorldCullMode: MTLCullMode?
                     var lastWorldFragmentTexture0: MTLTexture?
                     var lastWorldFragmentTexture1: MTLTexture?
+                    // The encoder starts with repeat. A clampmap stage must
+                    // restore repeat for the next ordinary map stage.
+                    var lastWorldSamplerWasClamp: Bool? = false
 
                     func invalidateWorldStateCache() {
                         lastWorldPipelineState = nil
@@ -15201,6 +16197,7 @@ struct MetalView: UIViewRepresentable {
                         lastWorldCullMode = nil
                         lastWorldFragmentTexture0 = nil
                         lastWorldFragmentTexture1 = nil
+                        lastWorldSamplerWasClamp = nil
                     }
 
                     func setWorldPipelineStateCached(_ state: MTLRenderPipelineState) {
@@ -15303,6 +16300,8 @@ struct MetalView: UIViewRepresentable {
                             encoder.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: view.device))
                         }
                         encoder.setCullMode(Self.metalCullMode(for: stage.cullMode))
+                        setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
+                                                   lastWasClamp: &lastWorldSamplerWasClamp)
                         let alphaTest = Self.alphaTestThreshold(for: stage.alphaFunc)
                         // RING-DIAG (non-cached path): one-shot per
                         // (handle, drawPass) for any stage whose texture name
@@ -15390,7 +16389,8 @@ struct MetalView: UIViewRepresentable {
                             _pad0: (draw.flags & combinedLightmapBit) != 0 ? 1.0 : 0.0
                         )
                         let materialHandle = worldOwnerMaterialHandle(for: draw, stageIndex: stageIndex, stage: stage)
-                        let worldSelection = (stage.useLightmap == 0 && (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) == 0)
+                        let classicRelief = isClassicReliefStage(stage, drawFlags: draw.flags)
+                        let worldSelection = (stage.useLightmap == 0 && (draw.flags & (UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS) | UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS))) == 0)
                             ? worldTextureSelectionForPBRDebug(handle: stage.textureHandle, fallback: baseTexture, stage: stage, materialHandle: materialHandle)
                             : WorldTextureSelection(texture: baseTexture, useWorldPBR: false, classicFX: false, atlasParams: nil, materialHandle: stage.textureHandle)
                         encoder.setFragmentTexture(worldSelection.texture, index: 0)
@@ -15406,10 +16406,11 @@ struct MetalView: UIViewRepresentable {
                         // validation doesn't flag "missing binding" and MSL
                         // sees defined data. envCube falls back to the
                         // procedural cube via ensurePBREnvCube().
-                        let worldNormalTex = worldSelection.useWorldPBR
+                        let worldNormalTex = (worldSelection.useWorldPBR || classicRelief)
                             ? (pbrNormalTexture(for: worldSelection.materialHandle, allowGenericFallback: false) ?? pbrFlatNormalDefault())
                             : pbrFlatNormalDefault()
                         encoder.setFragmentTexture(worldNormalTex, index: 2)
+                        drawUniforms.normalDecodeParams.x = normalDecodeMode(worldNormalTex)
                         if worldSelection.useWorldPBR && Q3_PBRIBLEnabled() != 0 && Q3_PBRWorldEnabled() != 0 {
                             encoder.setFragmentTexture(ensurePBREnvCube(), index: 3)
                             encoder.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
@@ -15427,12 +16428,12 @@ struct MetalView: UIViewRepresentable {
                         // gates the sample + add on intensity > 0.
                         let worldEmissiveTex = pbrEmissiveTexture(for: worldSelection.materialHandle) ?? pbrEmissiveDefault()
                         encoder.setFragmentTexture(worldEmissiveTex, index: 6)
-                        drawUniforms.emissiveParams = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) == 0 ? emissiveParamsForPBRMaterial(handle: worldSelection.materialHandle) : SIMD4<Float>(repeating: 0)
+                        drawUniforms.emissiveParams = (draw.flags & (UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS) | UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS))) == 0 ? emissiveParamsForPBRMaterial(handle: worldSelection.materialHandle) : SIMD4<Float>(repeating: 0)
                         // Height/parallax slot @ 7 — only active (scale > 0)
                         // when the material ships a real height DDS. Log both
                         // the active and fallthrough paths so q3_diag shows
                         // exactly where authored height data drops out.
-                        let heightTex = worldSelection.useWorldPBR ? pbrHeightTexture(for: worldSelection.materialHandle) : nil
+                        let heightTex = (worldSelection.useWorldPBR || classicRelief) ? pbrHeightTexture(for: worldSelection.materialHandle) : nil
                         let parallaxScale: Float = (heightTex == nil) ? 0.0 : Q3_PBRParallaxScale()
                         let parallaxTint: Float = (heightTex == nil || Q3_PBRParallaxTint() == 0) ? 0.0 : 1.0
                         logParallaxBind(handle: worldSelection.materialHandle,
@@ -15461,6 +16462,8 @@ struct MetalView: UIViewRepresentable {
                         // Non-atlas materials leave x=0, keeping the atlas branch off.
                         drawUniforms.spriteAtlasParams = worldSelection.atlasParams
                             ?? (worldSelection.useWorldPBR ? pbrSpriteAtlasParams(for: worldSelection.materialHandle, atlasTime: atlasTimeSeconds) : SIMD4<Float>(0, 0, 0, 0))
+                        bindClassicMaskedAdditive(draw, stage: stage, device: view.device,
+                                                  encoder: encoder, uniforms: &drawUniforms)
                         encoder.setFragmentBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
                         encoder.setVertexBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 2)
                         if auditCaptureActive {
@@ -15711,6 +16714,8 @@ struct MetalView: UIViewRepresentable {
                                     alphaTestThreshold: 0,
                                     _pad0: 0
                                 )
+                                setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
+                                                           lastWasClamp: &lastWorldSamplerWasClamp)
                                 encoder.setFragmentTexture(skyStageTexture, index: 0)
                                 encoder.setFragmentBytes(&skyDrawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
                                 encoder.drawIndexedPrimitives(
@@ -15848,20 +16853,18 @@ struct MetalView: UIViewRepresentable {
                                 _pad0: (draw.flags & fogOverlayBit) != 0 ? 1.0 : 0.0
                             )
                             encoder.setRenderPipelineState(worldAlphaPipelineState)
-                            /* Regular fog passes and explicit fog-volume
-                             * boundary sheets use LEQUAL so BSP depth occludes
-                             * them. The previous always-pass state was safe only
-                             * while the shader hid boundary sheets; once visible
-                             * again, always-pass made the fog plane bleed through
-                             * walls and read as a misaligned rectangle. */
+                            // Match stock FP_EQUAL on surfaces and FP_LE on boundaries.
                             encoder.setDepthStencilState(ensuredDepthStencilState(
-                                additiveDepthStencilState,
+                                fogOverlayDraw ? additiveDepthStencilState : fogEqualDepthStencilState,
                                 device: view.device))
                             if fogOverlayDraw {
                                 encoder.setCullMode(.none)
                             } else {
                                 encoder.setCullMode(Self.metalCullMode(for: stage.cullMode))
                             }
+                            // Fog uses its existing repeat sampler, independent of the prior stage.
+                            setWorldSamplerStateCached(clamp: false, encoder: encoder,
+                                                       lastWasClamp: &lastWorldSamplerWasClamp)
                             encoder.setFragmentTexture(lightmapTexture, index: 0)
                             encoder.setFragmentTexture(lightmapTexture, index: 1)
                             // Fog overlay path — bind PBR-slot defaults (not
@@ -15888,6 +16891,9 @@ struct MetalView: UIViewRepresentable {
                             encoder.setFragmentBytes(&pbrWorldFogParams, length: 16, index: 3)
                             encoder.setFragmentBytes(&fogUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
                             encoder.setVertexBytes(&fogUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 2)
+                            if auditCaptureActive {
+                                encoder.pushDebugGroup("Q3.audit.fog raster firstIndex=\(draw.firstIndex) boundary=\(fogOverlayDraw) depth=\(fogOverlayDraw ? "lessEqual" : "equal")")
+                            }
                             encoder.drawIndexedPrimitives(
                                 type: .triangle,
                                 indexCount: Int(draw.indexCount),
@@ -15895,6 +16901,7 @@ struct MetalView: UIViewRepresentable {
                                 indexBuffer: worldIndexBuffer,
                                 indexBufferOffset: Int(draw.firstIndex) * MemoryLayout<UInt32>.stride
                             )
+                            if auditCaptureActive { encoder.popDebugGroup() }
                             worldEncodedDrawCalls += 1
                             worldEncodedDrawCallsByPass[worldPass] += 1
                             invalidateWorldStateCache()
@@ -15953,6 +16960,8 @@ struct MetalView: UIViewRepresentable {
                             // previous hard-coded setCullMode(.none) which
                             // forced every world surface to two-sided.
                             setWorldCullModeCached(Self.metalCullMode(for: stage.cullMode))
+                            setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
+                                                       lastWasClamp: &lastWorldSamplerWasClamp)
                             let alphaTest = Self.alphaTestThreshold(for: stage.alphaFunc)
                             // RING-DIAG (cached/batched path): one-shot per
                             // (handle, drawPass) for any stage whose texture
@@ -16057,7 +17066,8 @@ struct MetalView: UIViewRepresentable {
                             // base texture here, so most world geometry looked stock
                             // unless it happened to route through encodeNormalWorldDraw().
                             let materialHandle = worldOwnerMaterialHandle(for: draw, stageIndex: stageIndex, stage: stage)
-                            let worldSelection = (stage.useLightmap == 0 && (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) == 0)
+                            let classicRelief = isClassicReliefStage(stage, drawFlags: draw.flags)
+                            let worldSelection = (stage.useLightmap == 0 && (draw.flags & (UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS) | UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS))) == 0)
                                 ? worldTextureSelectionForPBRDebug(handle: stage.textureHandle, fallback: baseTexture, stage: stage, materialHandle: materialHandle)
                                 : WorldTextureSelection(texture: baseTexture, useWorldPBR: false, classicFX: false, atlasParams: nil, materialHandle: stage.textureHandle)
                             setWorldFragmentTextureCached(worldSelection.texture, index: 0)
@@ -16068,7 +17078,9 @@ struct MetalView: UIViewRepresentable {
                             // many q3dm4/q3dm17 surfaces, so leaving the global
                             // normal here made the world look flat/noisy and
                             // ignored authored roughness/metallic maps.
-                            setWorldFragmentTextureCached(worldSelection.useWorldPBR ? pbrNormalTexture(for: worldSelection.materialHandle, allowGenericFallback: false) : nil, index: 2)
+                            let worldNormalTex = (worldSelection.useWorldPBR || classicRelief) ? pbrNormalTexture(for: worldSelection.materialHandle, allowGenericFallback: false) : nil
+                            setWorldFragmentTextureCached(worldNormalTex, index: 2)
+                            drawUniforms.normalDecodeParams.x = normalDecodeMode(worldNormalTex)
                             if worldSelection.useWorldPBR && Q3_PBRIBLEnabled() != 0 && Q3_PBRWorldEnabled() != 0 {
                                 setWorldFragmentTextureCached(ensurePBREnvCube(), index: 3)
                                 encoder.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
@@ -16084,7 +17096,7 @@ struct MetalView: UIViewRepresentable {
                             // emissive when present, zero default otherwise.
                             setWorldFragmentTextureCached(pbrEmissiveTexture(for: worldSelection.materialHandle) ?? pbrEmissiveDefault(), index: 6)
                             // Height/parallax @ 7 — mirror of the primary site.
-                            let heightTex = worldSelection.useWorldPBR ? pbrHeightTexture(for: worldSelection.materialHandle) : nil
+                            let heightTex = (worldSelection.useWorldPBR || classicRelief) ? pbrHeightTexture(for: worldSelection.materialHandle) : nil
                             let parallaxScale: Float = (heightTex == nil) ? 0.0 : Q3_PBRParallaxScale()
                             let parallaxTint: Float = (heightTex == nil || Q3_PBRParallaxTint() == 0) ? 0.0 : 1.0
                             logParallaxBind(handle: worldSelection.materialHandle,
@@ -16110,7 +17122,9 @@ struct MetalView: UIViewRepresentable {
                             // draw site — see comment above the other copy).
                             drawUniforms.spriteAtlasParams = worldSelection.atlasParams
                                 ?? (worldSelection.useWorldPBR ? pbrSpriteAtlasParams(for: worldSelection.materialHandle, atlasTime: atlasTimeSeconds) : SIMD4<Float>(0, 0, 0, 0))
-                            drawUniforms.emissiveParams = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) == 0 ? emissiveParamsForPBRMaterial(handle: worldSelection.materialHandle) : SIMD4<Float>(repeating: 0)
+                            drawUniforms.emissiveParams = (draw.flags & (UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS) | UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS))) == 0 ? emissiveParamsForPBRMaterial(handle: worldSelection.materialHandle) : SIMD4<Float>(repeating: 0)
+                            bindClassicMaskedAdditive(draw, stage: stage, device: view.device,
+                                                      encoder: encoder, uniforms: &drawUniforms)
                             encoder.setFragmentBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
                             // Vertex shader reads deformWave + timeSeconds
                             // from WorldDrawUniforms. Bound at vertex
@@ -16817,6 +17831,11 @@ struct MetalView: UIViewRepresentable {
                                                height: h,
                                                byteCount: byteCount,
                                                frame: debugCaptureFrame)
+                        #if DEBUG
+                        writeDebugFrameMetadata(snapshot: snapshot,
+                                                frame: debugCaptureFrame,
+                                                gpuStatus: Int(commandBuffer.status.rawValue))
+                        #endif
                     }
                 }
             }
@@ -16914,6 +17933,49 @@ struct MetalView: UIViewRepresentable {
                 print("[Q3-CAPTURE] write failed \(url.path): \(error)")
             }
         }
+
+        #if DEBUG
+        // Pair each readback with its actual encoded scene clock. Capture
+        // numbers alone are not phase identities across independent launches.
+        private func writeDebugFrameMetadata(snapshot: Q3MetalFrameSnapshot,
+                                              frame: UInt32,
+                                              gpuStatus: Int) {
+            var meta: [String: Any] = [
+                "captureFrame": Int(frame), "engineFrame": Int(snapshot.frameNumber),
+                "shaderTime": Double(snapshot.shaderTime), "gpuStatus": gpuStatus,
+                "worldGeneration": Int(snapshot.worldGeneration),
+                "animatedMaterialGeneration": Int(Q3MetalRenderer_GetAnimatedMaterialGeneration()),
+                "rtMaterialGeneration": Int(rtLastAnimatedMaterialGeneration),
+                "rtMaterialSignature": String(rtLastMaterialSignature, radix: 16),
+                "rtMix": Q3_RTMix(), "rtTAA": Q3_RTTAA(),
+                "rtTAAAlpha": Q3_RTTAAAlpha(), "rtDenoiseRequested": Q3_RTDenoise(),
+                "note": "CPU scene/material metadata paired with final drawable readback; GPU status is not visual verification"
+            ]
+            var stages: [[String: Any]] = []
+            let count = Int(Q3MetalRenderer_GetWorldAllDrawCommandCount())
+            if let ptr = Q3MetalRenderer_GetWorldAllDrawCommands() {
+                for draw in UnsafeBufferPointer(start: ptr, count: count)
+                    where (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0 {
+                    for stageIndex in 0..<min(Int(draw.stageCount), Int(Q3_METAL_MAX_STAGES)) {
+                        let stage = Self.worldStage(draw, stageIndex)
+                        let name = Q3MetalRenderer_GetTextureName(stage.textureHandle).map { String(cString: $0) } ?? "unknown"
+                        stages.append(["firstIndex": Int(draw.firstIndex), "stageIndex": stageIndex,
+                                       "handle": Int(stage.textureHandle), "name": name,
+                                       "rgbGen": Int(stage.rgbGen), "rgbWaveFunc": Int(stage.rgbWaveFunc),
+                                       "rgbWave": [stage.rgbWaveBase, stage.rgbWaveAmp, stage.rgbWavePhase, stage.rgbWaveFreq]])
+                    }
+                }
+            }
+            meta["classicAnimatedStages"] = stages
+            guard let data = try? JSONSerialization.data(withJSONObject: meta, options: [.sortedKeys]) else { return }
+            if let dir = debugCaptureDir {
+                let url = dir.appendingPathComponent(String(format: "frame_%06u.json", frame))
+                do { try data.write(to: url, options: .atomic) }
+                catch { print("[Q3-CAPTURE-META] write failed frame=\(frame): \(error)") }
+            }
+            print("[Q3-CAPTURE-META] frame=\(frame) engineFrame=\(snapshot.frameNumber) shaderTime=\(snapshot.shaderTime) generation=\(Q3MetalRenderer_GetAnimatedMaterialGeneration()) gpuStatus=\(gpuStatus)")
+        }
+        #endif
 
         /* MTLBinaryArchive PSO cache. Strictly a compile-time accelerator:
          * every render/compute pipeline is still described by exactly the same
@@ -17049,21 +18111,44 @@ struct MetalView: UIViewRepresentable {
         }
 
         @MainActor
+        /* maxThreads: when non-nil, pins MTLComputePipelineDescriptor's
+         * maxTotalThreadsPerThreadgroup. Left unspecified the backend must budget
+         * registers for the 1024-thread worst case; the RT kernels are only ever
+         * dispatched at 16x16 = 256 (see the tg MTLSize in the RT overlay path), and
+         * on iPhone 18 / AGXMetalG19P the unconstrained build kills the shader
+         * compiler XPC service outright:
+         *   "Compilation failed due to an interrupted connection:
+         *    XPC_ERROR_CONNECTION_INTERRUPTED ... after multiple retries."
+         * NOTE every fallback below MUST keep the cap, hence makeCapped() rather
+         * than the bare makeComputePipelineState(function:) entry point - that one
+         * silently discards the constraint. */
         private func makeComputePipelineState(device: MTLDevice,
-                                              function: MTLFunction) throws -> MTLComputePipelineState {
-            guard let archive = ensurePSOBinaryArchive(device: device) else {
-                return try device.makeComputePipelineState(function: function)
+                                              function: MTLFunction,
+                                              maxThreads: Int? = nil) throws -> MTLComputePipelineState {
+            func makeCapped() throws -> MTLComputePipelineState {
+                guard let cap = maxThreads else {
+                    return try device.makeComputePipelineState(function: function)
+                }
+                let bare = MTLComputePipelineDescriptor()
+                bare.computeFunction = function
+                bare.maxTotalThreadsPerThreadgroup = cap
+                let (pso, _) = try device.makeComputePipelineState(descriptor: bare, options: [])
+                return pso
             }
-            /* Only computeFunction is set, so this descriptor is equivalent to
-             * the plain makeComputePipelineState(function:) entry point. */
+            guard let archive = ensurePSOBinaryArchive(device: device) else {
+                return try makeCapped()
+            }
+            /* Only computeFunction (and optionally the thread cap) is set, so this
+             * descriptor is equivalent to the plain entry point. */
             let descriptor = MTLComputePipelineDescriptor()
             descriptor.computeFunction = function
+            if let cap = maxThreads { descriptor.maxTotalThreadsPerThreadgroup = cap }
             do {
                 try archive.addComputePipelineFunctions(descriptor: descriptor)
                 psoBinaryArchiveDirty = true
             } catch {
                 disablePSOBinaryArchive("addComputePipelineFunctions", error)
-                return try device.makeComputePipelineState(function: function)
+                return try makeCapped()
             }
             descriptor.binaryArchives = [archive]
             do {
@@ -17072,7 +18157,7 @@ struct MetalView: UIViewRepresentable {
             } catch {
                 descriptor.binaryArchives = nil
                 disablePSOBinaryArchive("compute PSO cache miss", error)
-                return try device.makeComputePipelineState(function: function)
+                return try makeCapped()
             }
         }
 
@@ -18194,7 +19279,8 @@ struct MetalView: UIViewRepresentable {
                                              axis1: SIMD3<Float>,
                                              axis2: SIMD3<Float>,
                                              fovX: Float,
-                                             fovY: Float) -> simd_float4x4 {
+                                             fovY: Float,
+                                             clipPlane: SIMD4<Float>? = nil) -> simd_float4x4 {
             let viewer = simd_float4x4(columns: (
                 SIMD4<Float>(axis0.x, axis1.x, axis2.x, 0),
                 SIMD4<Float>(axis0.y, axis1.y, axis2.y, 0),
@@ -18214,12 +19300,33 @@ struct MetalView: UIViewRepresentable {
             let xScale = 1.0 / tan(fovX * .pi / 360.0)
             let yScale = 1.0 / tan(fovY * .pi / 360.0)
             let depth = zFar - zNear
-            let quakeProjection = simd_float4x4(columns: (
+            var quakeProjection = simd_float4x4(columns: (
                 SIMD4<Float>(xScale, 0, 0, 0),
                 SIMD4<Float>(0, yScale, 0, 0),
                 SIMD4<Float>(0, 0, -(zFar + zNear) / depth, -1),
                 SIMD4<Float>(0, 0, -(2 * zFar * zNear) / depth, 0)
             ))
+
+            if let clipPlane {
+                // Match renderervk/tr_main.c R_SetupProjectionZ's OpenGL branch,
+                // then perform the existing OpenGL-to-Metal depth conversion.
+                // Clipping in the projection also covers portal-view entities.
+                let n = SIMD3<Float>(clipPlane.x, clipPlane.y, clipPlane.z)
+                let plane = SIMD4<Float>(-simd_dot(axis1, n), simd_dot(axis2, n),
+                                         -simd_dot(axis0, n), simd_dot(n, origin) - clipPlane.w)
+                let q = SIMD4<Float>((plane.x < 0 ? -1 : 1) / xScale,
+                                     (plane.y < 0 ? -1 : 1) / yScale,
+                                     -1,
+                                     (1 + quakeProjection.columns.2.z) / quakeProjection.columns.3.z)
+                let denominator = simd_dot(plane, q)
+                if denominator.isFinite && abs(denominator) > 1e-6 {
+                    let c = plane * (2 / denominator)
+                    quakeProjection.columns.0.z = c.x
+                    quakeProjection.columns.1.z = c.y
+                    quakeProjection.columns.2.z = c.z + 1
+                    quakeProjection.columns.3.z = c.w
+                }
+            }
 
             // Quake's legacy projection targets OpenGL clip space. Metal keeps the
             // same XY clip rules but uses a 0...1 depth range instead of -1...1.

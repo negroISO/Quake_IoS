@@ -1194,7 +1194,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "#!/bin/sh\nset -eu\n\nAPP_RESOURCES=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nDEST=\"${APP_RESOURCES}/baseq3\"\nmkdir -p \"$DEST\"\n\ncopy_baseq3() {\n  SRC=\"$1\"\n  LABEL=\"$2\"\n  if [ -d \"$SRC\" ]; then\n    echo \"[stage_baseq3] merging $LABEL: $SRC -> $DEST\"\n    /usr/bin/rsync -a --delete-excluded \\\n      --exclude='.DS_Store' \\\n      --exclude='*.bak' \\\n      \"$SRC/\" \"$DEST/\"\n  else\n    echo \"[stage_baseq3] skip missing $LABEL: $SRC\"\n  fi\n}\n\n# Order matters: stock data first, app-local data second, custom Resources last.\n# Later sources can override/add demos and pk3s without deleting earlier files.\ncopy_baseq3 \"${SRCROOT}/baseq3\" \"top-level baseq3\"\ncopy_baseq3 \"${SRCROOT}/Quake3-iOS/baseq3\" \"app baseq3\"\ncopy_baseq3 \"${SRCROOT}/Resources/baseq3\" \"Resources baseq3\"\n\nPK3_COUNT=$(/usr/bin/find \"$DEST\" -maxdepth 1 -type f -name '*.pk3' | /usr/bin/wc -l | /usr/bin/tr -d ' ')\nDEMO_COUNT=0\nif [ -d \"$DEST/demos\" ]; then\n  DEMO_COUNT=$(/usr/bin/find \"$DEST/demos\" -maxdepth 1 -type f -name '*.dm_*' | /usr/bin/wc -l | /usr/bin/tr -d ' ')\nfi\necho \"[stage_baseq3] done: pk3=$PK3_COUNT demos=$DEMO_COUNT dest=$DEST\"\n\n# Sentinel stamp for Xcode dependency tracking — its mtime drives whether\n# this script reruns next build. Inputs above are the 3 baseq3 source\n# directories; if none of those directories' mtimes change (no files added\n# or removed), Xcode skips this phase entirely on incremental rebuilds.\nmkdir -p \"$(dirname \"${DERIVED_FILE_DIR}/.stage_baseq3.stamp\")\"\ntouch \"${DERIVED_FILE_DIR}/.stage_baseq3.stamp\"\n";
+			shellScript = "#!/bin/sh\nset -eu\nexec \"${SRCROOT}/scripts/stage_baseq3.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -1613,7 +1613,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				INFOPLIST_KEY_MetalCaptureEnabled = YES;
+				INFOPLIST_KEY_MetalCaptureEnabled = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -1678,7 +1678,7 @@
 				"INFOPLIST_KEY_LSRequiresIPhoneOS[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_LSRequiresIPhoneOS[sdk=iphonesimulator*]" = YES;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_MetalCaptureEnabled = YES;
+				INFOPLIST_KEY_MetalCaptureEnabled = NO;
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Streams debug telemetry to your Mac during development.";
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
 				"INFOPLIST_KEY_UIRequiresFullScreen[sdk=iphoneos*]" = YES;

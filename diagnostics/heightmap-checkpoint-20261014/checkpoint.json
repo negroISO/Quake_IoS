@@ -1,0 +1,20 @@
+{
+  "base_commit": "6544a825d79270da0d7cf4eb986606f65efad1ff",
+  "source_matches_launch_patch": true,
+  "source_sha256": {
+    "Quake3-iOS/MetalView.swift": "48906d58c2deb63ce8cbfe2453baef441f5267769557c9e76a7611d25aded487",
+    "Quake3-iOS/Quake3-iOS-Bridging-Header.h": "81b0d694b3da50ece7a5808d3b9e3195cac45632cfa2403627a9c85dae7e8095",
+    "code/ios/q3_pbr.h": "a5edffdc646453233869c965d1f571f3fdde1c8d899fd051ffd119aeee9c4806",
+    "code/ios/q3_pbr.c": "552f77ff8dbfbf3e1b9d5853014c923c5f94ffbda0b68eebfac7690646c0bd18",
+    "code/ios/metal_renderer_stub.c": "5d61d9feb82b2584c2c24b76b4ca5ec43a3c21955d79883617e72a859b048ca3"
+  },
+  "binary_sha256": "4017cc625b71b0622305745006ca198354ea2f0d2a4c2f8c77952b44bddf4b08",
+  "debug_dylib_sha256": "baea87465f87cf7d62c75738aef8d694060a9935cdc94eca8fe952531eda960a",
+  "launch_environment": {
+    "Q3_UPSCALE_QUALITY": "native",
+    "Q3_FRAME_INTERPOLATION": "off",
+    "Q3_TELEMETRY_HOST": "127.0.0.1",
+    "Q3_LAUNCH_COMMAND": "set developer 0;set r_metal_frame_diag 0;set r_pbr_displacement_factor 1;set r_rt_trace_scale 1;set r_pbr_parallax_scale 0.02;set r_rt_normal_scale 1;set r_rt_lightmap_scale 1;set r_rt_gi 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;sensitivity 1;in_joystick 1;timescale 1;fixedtime 0;cl_pitchspeed 120;cl_yawspeed 140;bind i +lookup;bind k +lookdown;cg_draw2D 1;cg_drawGun 1;con_notifytime 0;cg_fov 90;devmap q3dm1;echo Q3_DM1_HEIGHT_CHECK_READY"
+  },
+  "user_acceptance": "User confirms current heightmaps running great; requested push before tile/animation fixes."
+}

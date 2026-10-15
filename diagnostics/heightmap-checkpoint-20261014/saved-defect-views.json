@@ -1,0 +1,174 @@
+{
+  "purpose": "User-marked tile or animation defects; these are investigation locations, not visual acceptance. q3dm2 was verified live despite initial q3dm4 request.",
+  "views": [
+    {
+      "map": "nv15",
+      "captured_at": "2026-10-14T20:50:30.835704-05:00",
+      "source": "live LLDB read including cgs.mapname; detached without modifying game state",
+      "pid": 17972,
+      "player_origin": [
+        -361.306305,
+        -88.1832962,
+        24.125
+      ],
+      "camera_eye": [
+        -361.306305,
+        -88.1832962,
+        50.125
+      ],
+      "view_angles_pitch_yaw_roll": [
+        -34.6453857,
+        -177.747803,
+        0
+      ]
+    },
+    {
+      "map": "q3dm17",
+      "captured_at": "2026-10-14T20:32:42.100834-05:00",
+      "source": "live LLDB read; detached without modifying game state",
+      "pid": 17972,
+      "player_origin": [
+        2527.57007,
+        99.752655,
+        280.125
+      ],
+      "camera_eye": [
+        2527.57007,
+        99.752655,
+        306.125
+      ],
+      "view_angles_pitch_yaw_roll": [
+        32.2943115,
+        -160.021362,
+        0
+      ]
+    },
+    {
+      "map": "q3dm2",
+      "requested_map": "q3dm4",
+      "captured_at": "2026-10-14T20:46:24.592910-05:00",
+      "source": "live LLDB read including cgs.mapname; detached without modifying game state",
+      "pid": 17972,
+      "player_origin": [
+        -2159.06934,
+        -1356.63342,
+        -89.875
+      ],
+      "camera_eye": [
+        -2159.06934,
+        -1356.63342,
+        -63.875
+      ],
+      "view_angles_pitch_yaw_roll": [
+        19.3139648,
+        44.4506836,
+        0
+      ]
+    },
+    {
+      "map": "q3dm4",
+      "captured_at": "2026-10-14T20:38:51.976688-05:00",
+      "source": "live LLDB read; detached without modifying game state",
+      "pid": 17972,
+      "player_origin": [
+        -330.1409,
+        1122.42126,
+        -231.875
+      ],
+      "camera_eye": [
+        -330.1409,
+        1122.42126,
+        -205.875
+      ],
+      "view_angles_pitch_yaw_roll": [
+        0.329589844,
+        -45.2746582,
+        0
+      ]
+    },
+    {
+      "map": "q3dm6",
+      "captured_at": "2026-10-14T20:44:58.450411-05:00",
+      "source": "live LLDB read; detached without modifying game state",
+      "pid": 17972,
+      "player_origin": [
+        -912.718444,
+        144.378067,
+        280.125
+      ],
+      "camera_eye": [
+        -912.718444,
+        144.378067,
+        306.125
+      ],
+      "view_angles_pitch_yaw_roll": [
+        26.2628174,
+        -18.4625244,
+        0
+      ]
+    },
+    {
+      "map": "q3dm7",
+      "captured_at": "2026-10-14T20:42:21.945900-05:00",
+      "source": "live LLDB read; detached without modifying game state",
+      "pid": 17972,
+      "player_origin": [
+        818.359009,
+        -2089.53223,
+        24.125
+      ],
+      "camera_eye": [
+        818.359009,
+        -2089.53223,
+        50.125
+      ],
+      "view_angles_pitch_yaw_roll": [
+        -6.99829102,
+        24.7521973,
+        0
+      ]
+    },
+    {
+      "map": "q3tourney1",
+      "captured_at": "2026-10-14T20:54:44.347456-05:00",
+      "source": "live LLDB read including cgs.mapname; detached without modifying game state",
+      "pid": 17972,
+      "player_origin": [
+        448,
+        -45.1907806,
+        80.125
+      ],
+      "camera_eye": [
+        448,
+        -45.1907806,
+        106.125
+      ],
+      "view_angles_pitch_yaw_roll": [
+        -0.571289063,
+        -93.6474609,
+        0
+      ]
+    },
+    {
+      "map": "q3tourney3",
+      "captured_at": "2026-10-14T20:58:57.697502-05:00",
+      "source": "live LLDB read including cgs.mapname; detached without modifying game state",
+      "pid": 17972,
+      "player_origin": [
+        687.445129,
+        367.155029,
+        -23.8749619
+      ],
+      "camera_eye": [
+        687.445129,
+        367.155029,
+        2.12503815
+      ],
+      "view_angles_pitch_yaw_roll": [
+        22.0166016,
+        104.859009,
+        0
+      ]
+    }
+  ]
+}

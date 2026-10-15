@@ -8,6 +8,8 @@
 #include "q3_pbr.h"
 
 #include <ctype.h>
+#include <math.h>
+#include <float.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -244,6 +246,15 @@ int q3_pbr_table_ready(void) {
 static const char *find_key(const char *p, const char *end, const char *key);
 static char *json_str_dup(const char *v, const char *end);
 static int json_num(const char *v, const char *end, double *out);
+
+/* Remix constants may be numbers or quoted numbers. Missing/invalid depth
+ * remains distinct from an explicitly authored zero. */
+static float json_displacement(const char *v, const char *end) {
+    double d;
+    if (v && v < end && *v == '"') ++v;
+    if (!json_num(v, end, &d) || !isfinite(d) || d < 0 || d > FLT_MAX) return -1.0f;
+    return (float)d;
+}
 static const char *resolve_path(const char *root, const char *rel);
 static int parse_hex64(const char *s, uint64_t *out);
 static const char *json_object_end_from_value(const char *v, const char *end);
@@ -564,6 +575,10 @@ static void load_named_materials_from_json(const char *json, const char *json_en
         memset(e, 0, sizeof(*e));
         e->mat.roughness_constant = -1.0f;
         e->mat.metallic_constant = -1.0f;
+        const char *displaceInValue = find_key(body, body_end, "displace_in");
+        const char *displaceOutValue = find_key(body, body_end, "displace_out");
+        e->mat.displace_in = json_displacement(displaceInValue, body_end);
+        e->mat.displace_out = json_displacement(displaceOutValue, body_end);
         size_t nl = strlen(key);
         if (nl >= sizeof(e->name)) nl = sizeof(e->name) - 1;
         memcpy(e->name, key, nl);
@@ -617,7 +632,8 @@ static void load_named_materials_from_json(const char *json, const char *json_en
          * every PBR surface falls back to the global 0.55/0.50 default.
          * Inherit the parent's constants when the named entry doesn't
          * supply its own. */
-        if ((!hasRoughnessConstantKey && e->mat.roughness_constant < 0.0f) ||
+        if (!displaceInValue || !displaceOutValue ||
+            (!hasRoughnessConstantKey && e->mat.roughness_constant < 0.0f) ||
             (!hasMetallicConstantKey && e->mat.metallic_constant < 0.0f) ||
             e->mat.sprite_cols == 0 ||
             (!hasAlbedoKey && e->mat.albedo == NULL) ||
@@ -635,6 +651,8 @@ static void load_named_materials_from_json(const char *json, const char *json_en
                     if (parse_hex64(hs, &parent_hash)) {
                         for (int hi = 0; hi < g_materials_count; ++hi) {
                             if (g_materials[hi].hash == parent_hash) {
+                                if (!displaceInValue) e->mat.displace_in = g_materials[hi].displace_in;
+                                if (!displaceOutValue) e->mat.displace_out = g_materials[hi].displace_out;
                                 if (!hasRoughnessConstantKey && e->mat.roughness_constant < 0.0f) {
                                     e->mat.roughness_constant = g_materials[hi].roughness_constant;
                                 }
@@ -943,6 +961,8 @@ int q3_pbr_table_load(const char *jsonPath, const char *assetRoot) {
         m->hash = hash;
         m->roughness_constant = -1.0f;
         m->metallic_constant = -1.0f;
+        m->displace_in = json_displacement(find_key(body, body_end, "displace_in"), body_end);
+        m->displace_out = json_displacement(find_key(body, body_end, "displace_out"), body_end);
 
         char *s;
         if ((s = json_str_dup(find_key(body, body_end, "albedo"),    body_end))) { m->albedo    = resolve_path(assetRoot, s); free(s); }

@@ -49,6 +49,49 @@ If a visual issue exists, fix the generic mismatch against ioq3/Kenny behavior.
 #include <stdlib.h>
 #include <errno.h>
 #include <sys/stat.h>   /* GetRefAPI PBR bundle-path probe */
+#if defined(DEBUG) && DEBUG
+#include <pthread.h>
+#endif
+
+#if defined(DEBUG) && DEBUG
+static pthread_once_t s_diagShaderTimeOnce = PTHREAD_ONCE_INIT;
+static qboolean s_diagShaderTimeEnabled = qfalse;
+static float s_diagShaderTime = 0.0f;
+
+static void InitializeDiagnosticShaderTime(void) {
+    const char *value = getenv("Q3_DIAG_SHADER_TIME");
+    char *end = NULL;
+    int savedErrno = errno;
+    float parsed;
+    if (value == NULL) {
+        fprintf(stderr, "[Q3-DIAG-TIME] override=disabled source=live\n");
+        errno = savedErrno;
+        return;
+    }
+    errno = 0;
+    parsed = strtof(value, &end);
+    if (end == value || *end != '\0' || errno == ERANGE ||
+        !isfinite(parsed) || parsed < 0.0f) {
+        fprintf(stderr, "[Q3-DIAG-TIME] override=disabled reason=invalid-Q3_DIAG_SHADER_TIME source=live\n");
+    } else {
+        s_diagShaderTime = parsed;
+        s_diagShaderTimeEnabled = qtrue;
+        fprintf(stderr, "[Q3-DIAG-TIME] override=enabled shaderTime=%.9g hex=%a\n",
+                (double)parsed, (double)parsed);
+    }
+    errno = savedErrno;
+}
+#endif
+
+/* Freeze material animation only. Preserve the caller's exact float when the
+ * diagnostic is absent, invalid, or compiled out; never change engine clocks. */
+float Q3MetalRenderer_DiagnosticShaderTime(float liveTime) {
+#if defined(DEBUG) && DEBUG
+    pthread_once(&s_diagShaderTimeOnce, InitializeDiagnosticShaderTime);
+    if (s_diagShaderTimeEnabled) return s_diagShaderTime;
+#endif
+    return liveTime;
+}
 
 /* Cached miss marker for metalTexture_t.pbrMaterial. Valid material pointers
  * come from q3_pbr's heap-backed tables and are never address 1. */
@@ -430,6 +473,11 @@ typedef struct {
 } metalWorld_t;
 
 static metalWorld_t s_world;
+static uint32_t s_animatedMaterialGeneration = 0;
+
+uint32_t Q3MetalRenderer_GetAnimatedMaterialGeneration(void) {
+    return __atomic_load_n(&s_animatedMaterialGeneration, __ATOMIC_ACQUIRE);
+}
 static metalModel_t s_models[Q3_METAL_MAX_MODELS];
 static qhandle_t s_nextModelHandle = 1;
 static metalSceneEntity_t s_sceneEntities[Q3_METAL_MAX_REFENTITIES];
@@ -626,6 +674,9 @@ typedef struct {
     int wrapClampMode;
     float pbrRoughness;
     float pbrMetallic;
+    /* Eligibility metadata only: the legacy tcMod encoding drops the wave
+     * token. Do not admit a non-sin mod replacement to the sin-only RT path. */
+    int unsupportedRTStretchWave;
 } Q3MetalStage;
 
 enum {
@@ -663,11 +714,8 @@ typedef struct {
      * texture name is ignored — we use the canonical gfx/misc/flare
      * globally, matching how Q3 ships flares visually. */
     qboolean hasFlare;
-    /* Shader declares itself as a sky via `surfaceparm sky` or `skyparms`.
-     * Name-prefix matching (textures/skies/, env/) only catches stock
-     * naming conventions; custom maps like nv15 use arbitrary paths but
-     * still tag the shader. Consulting this flag at surface classification
-     * time makes sky detection prefix-independent. */
+    /* skyparms enables sky rendering independently of the shader path.
+     * surfaceparm sky alone is a BSP/compiler flag, not a render mode. */
     qboolean isSky;
     /* `surfaceparm nodraw` — utility brushes (caulk, hint, clip family,
      * areaportal, clusterportal, donotenter, trigger, origin, skip).
@@ -850,7 +898,6 @@ static qboolean MetalStageBlendIsOpaqueForFog(const Q3MetalStage *stage) {
 
 static qboolean MetalShaderShouldEmitFogPass(const metalShaderMap_t *entry,
                                              int emittedStages) {
-    int i;
     if (emittedStages <= 0) {
         return qfalse;
     }
@@ -860,10 +907,10 @@ static qboolean MetalShaderShouldEmitFogPass(const metalShaderMap_t *entry,
     if (entry->hasFog) {
         return qtrue;
     }
-    for (i = 0; i < entry->stageCount; ++i) {
-        if (!MetalStageBlendIsOpaqueForFog(&entry->stages[i])) {
-            return qfalse;
-        }
+    // Opaque base plus additive/alpha overlays still needs one fog pass after
+    // all layers, matching Quake's FinishShader behavior.
+    if (!MetalStageBlendIsOpaqueForFog(&entry->stages[0])) {
+        return qfalse;
     }
     return qtrue;
 }
@@ -1443,24 +1490,16 @@ static qboolean IsSkyShaderName(const char *name) {
         return qfalse;
     }
 
-    if (!Q_stricmpn(name, "textures/skies/", 15)) {
-        return qtrue;
-    }
-    if (!Q_stricmpn(name, "env/", 4)) {
-        return qtrue;
-    }
-
-    /* Prefix heuristics miss maps that declare sky via shader directives
-     * at arbitrary paths (nv15 uses textures/nvidia/..., community maps
-     * use textures/outside/..., etc.). Consult the parsed shader-map
-     * entry's isSky flag as a fallback — set from 'surfaceparm sky'
-     * or 'skyparms' in the shader script. */
+    /* Parsed directives take precedence over directory names. For example,
+     * textures/skies/xblacksky_dm7 is an opaque black surface, not a sky:
+     * routing it through the sky pass loses its depth and surface fog. */
     entry = ShaderMap_LookupEntry(name);
-    if (entry != NULL && entry->isSky) {
-        return qtrue;
+    if (entry != NULL) {
+        return entry->isSky;
     }
 
-    return qfalse;
+    return (!Q_stricmpn(name, "textures/skies/", 15) ||
+            !Q_stricmpn(name, "env/", 4)) ? qtrue : qfalse;
 }
 
 static qboolean IsTimHellShaderName(const char *name) {
@@ -1849,8 +1888,8 @@ static void SetEntityDrawColor(uint32_t cursor, const refEntity_t *e, qhandle_t 
     /* shaderTime must be scene seconds minus entity's own offset, not
      * cls.realtime (which is wall-clock). Use the per-scene time set in
      * RE_RenderScene so all entities share a consistent clock. */
-    s_entityDraws[cursor].shaderTime =
-        (float)(s_entitySceneTimeSeconds - (e != NULL ? e->shaderTime.f : 0.0f));
+    s_entityDraws[cursor].shaderTime = Q3MetalRenderer_DiagnosticShaderTime(
+        (float)(s_entitySceneTimeSeconds - (e != NULL ? e->shaderTime.f : 0.0f)));
     /* tcMod chain copy via the helper below. Order doesn't matter since
      * tcMod fields are independent of entityColor / shaderTime. */
     CopyTextureTcModsToDrawCmd(cursor, textureHandle);
@@ -2952,6 +2991,7 @@ static qhandle_t RegisterSpriteStageTexture(qhandle_t shaderHandle, int stageInd
     if (stage->useLightmap) return 0;
 
     const char *path = stage->mapPath;
+    shaderTime = Q3MetalRenderer_DiagnosticShaderTime(shaderTime);
     if (stage->animFrameCount > 0) {
         float fps = stage->animFps > 0.0f ? stage->animFps : 8.0f;
         int frame = (int)(fmaxf(shaderTime, 0.0f) * fps) % stage->animFrameCount;
@@ -3209,6 +3249,50 @@ static int MetalScenePolyFogIndex(const polyVert_t *verts, int numVerts) {
     }
 
     return -1;
+}
+
+/* Match the reference alias-model fog selection.  MD3 entities do not carry
+ * a BSP surface fog number, so the renderer tests the interpolated frame
+ * sphere against each authored fog volume. */
+static uint32_t MetalMD3FogIndex(const md3Header_t *header,
+                                 const refEntity_t *entity,
+                                 int frameIndex,
+                                 qboolean hasWorldModel) {
+    const md3Frame_t *frame;
+    vec3_t center;
+    vec3_t localOrigin;
+    float radius;
+    int fogIndex;
+    int axis;
+
+    if (!hasWorldModel || header == NULL || entity == NULL ||
+        header->numFrames <= 0 || s_worldFogCount <= 0) {
+        return Q3_METAL_NO_FOG;
+    }
+    if (frameIndex < 0 || frameIndex >= header->numFrames) {
+        frameIndex = 0;
+    }
+    frame = (const md3Frame_t *)((const byte *)header + header->ofsFrames) + frameIndex;
+    VectorAdd(entity->origin, frame->localOrigin, localOrigin);
+    VectorSubtract(frame->bounds[1], frame->bounds[0], center);
+    radius = 0.5f * VectorLength(center);
+
+    for (fogIndex = 0; fogIndex < s_worldFogCount; ++fogIndex) {
+        const metalWorldFog_t *fog = &s_worldFogs[fogIndex];
+        if (!fog->hasColor || !fog->hasBounds) {
+            continue;
+        }
+        for (axis = 0; axis < 3; ++axis) {
+            if (localOrigin[axis] - radius >= fog->bounds[1][axis] ||
+                localOrigin[axis] + radius <= fog->bounds[0][axis]) {
+                break;
+            }
+        }
+        if (axis == 3) {
+            return (uint32_t)fogIndex;
+        }
+    }
+    return Q3_METAL_NO_FOG;
 }
 
 static qhandle_t EnsureTimHellBaseTexture(void) {
@@ -6159,6 +6243,164 @@ uint32_t Q3MetalRenderer_GetWorldBatchIndexCount(void) {
 
 /* ========================================================================== */
 
+/* Keep this bounded to the stock diamond2cjumppad program. In particular,
+ * additive overlays follow the lightmap; these are not the pre-lightmap
+ * alpha masks represented by RT_CLASSIC_LAYERS. Reject unsupported modded
+ * shader shapes instead of silently changing their evaluation order. */
+static qboolean MetalWorldHasPostLightmapAdditiveLayers(const char *shaderName,
+                                                        const metalShaderMap_t *entry) {
+    static const char *const paths[4] = {
+        "textures/sfx/bouncepad01_diamond2cTGA.tga", NULL,
+        "textures/sfx/bouncepad01b_layer1.tga", "textures/sfx/jumppadsmall.tga"
+    };
+    const Q3MetalStage *glow, *ring;
+    if (shaderName == NULL || Q_stricmp(shaderName, "textures/sfx/diamond2cjumppad") ||
+        entry == NULL || entry->stageCount != 4 || entry->hasFog ||
+        entry->isSky || entry->isPortal || entry->isNoDraw) return qfalse;
+    for (int i = 0; i < 4; ++i) {
+        const Q3MetalStage *st = &entry->stages[i];
+        if (st->useLightmap != (i == 1) ||
+            (paths[i] && Q_stricmp(st->mapPath, paths[i])) ||
+            st->alphaGen != 0 || st->alphaFunc != 0 || st->tcGen != 0 ||
+            st->depthFunc != 0 || (i > 1 && st->depthWrite != 0) ||
+            st->animFrameCount != 0 || st->deformWaveFunc != 0 ||
+            st->deformMoveFunc != 0 || st->deformBulgeHeight != 0 ||
+            st->autospriteMode != 0 || st->unsupportedRTStretchWave ||
+            st->tcModCount != (i == 3 ? 1 : 0) ||
+            st->wrapClampMode != (i == 3 ? 1 : 0) ||
+            st->rgbGen != (i < 2 ? 0 : 3) ||
+            st->rawSrcBlend != (i == 1 ? Q3_GL_DST_COLOR : Q3_GL_ONE) ||
+            st->rawDstBlend != (i < 2 ? Q3_GL_ZERO : Q3_GL_ONE)) return qfalse;
+    }
+    glow = &entry->stages[2];
+    ring = &entry->stages[3];
+    /* Exact authored numeric shape; equality also rejects NaNs. These
+     * decimal literals are parsed to the same float values by the parser. */
+    return glow->rgbWaveFunc == 1 && glow->rgbWaveBase == 0.5f &&
+           glow->rgbWaveAmp == 0.5f && glow->rgbWavePhase == 0.0f &&
+           glow->rgbWaveFreq == 1.5f && ring->rgbWaveFunc == 3 &&
+           ring->rgbWaveBase == 0.5f && ring->rgbWaveAmp == 0.5f &&
+           ring->rgbWavePhase == 0.25f && ring->rgbWaveFreq == 1.5f &&
+           ring->tcMods[0].type == 6 && ring->tcMods[0].params[0] == 1.2f &&
+           ring->tcMods[0].params[1] == 0.8f && ring->tcMods[0].params[2] == 0.0f &&
+           ring->tcMods[0].params[3] == 1.5f;
+}
+
+/* The stock computer panel's replacement PBR tile already contains the
+ * finished glyph. It cannot be used as either the blank animated underlay
+ * or each live glyph frame. Keep only this exact authored program classic. */
+static qboolean MetalWorldHasClassicComputerAnimation(const char *shaderName,
+                                                       const metalShaderMap_t *entry) {
+    static const char *const frames[7] = {
+        "textures/sfx/compscreen/letters1.tga", "textures/sfx/compscreen/letters2.tga",
+        "textures/sfx/compscreen/letters3.tga", "textures/sfx/compscreen/letters5.tga",
+        "textures/sfx/compscreen/letters4.tga", "textures/sfx/compscreen/letters5.tga",
+        "textures/sfx/compscreen/letters5.tga"
+    };
+    const Q3MetalStage *glyph;
+    if (shaderName == NULL || Q_stricmp(shaderName, "textures/sfx/computer_blocks17") ||
+        entry == NULL || entry->stageCount != 3 || entry->hasFog || entry->isSky ||
+        entry->isPortal || entry->isNoDraw) return qfalse;
+    for (int i = 0; i < 3; ++i) {
+        const Q3MetalStage *st = &entry->stages[i];
+        if (st->useLightmap != (i == 1) || st->alphaGen != 0 || st->alphaFunc != 0 ||
+            st->tcGen != 0 || st->tcModCount != 0 || st->wrapClampMode != 0 ||
+            st->deformWaveFunc != 0 || st->deformMoveFunc != 0 ||
+            st->deformBulgeHeight != 0 || st->autospriteMode != 0 || st->depthFunc != 0 ||
+            (i == 2 && st->depthWrite != 0) || st->rgbGen != (i == 2 ? 3 : 0) ||
+            st->animFrameCount != (i == 2 ? 7 : 0) ||
+            st->rawSrcBlend != (i == 1 ? Q3_GL_DST_COLOR : Q3_GL_ONE) ||
+            st->rawDstBlend != (i == 2 ? Q3_GL_ONE : Q3_GL_ZERO)) return qfalse;
+    }
+    if (Q_stricmp(entry->stages[0].mapPath, "textures/sfx/computer_blocks17.tga")) return qfalse;
+    glyph = &entry->stages[2];
+    if (glyph->animFps != 2.0f || glyph->rgbWaveFunc != 5 ||
+        glyph->rgbWaveBase != 0.0f || glyph->rgbWaveAmp != 1.0f ||
+        glyph->rgbWavePhase != 0.0f || glyph->rgbWaveFreq != 2.0f) return qfalse;
+    for (int i = 0; i < 7; ++i) {
+        if (Q_stricmp(glyph->animFrames[i], frames[i])) return qfalse;
+    }
+    return qtrue;
+}
+
+/* Only these stock programs are covered by the three-layer, full-additive
+ * RT carrier evaluator. Do not admit arbitrary blend/deform/envmap shaders. */
+static qboolean MetalWorldHasClassicFlameCarrier(const char *shaderName,
+                                                  const metalShaderMap_t *entry) {
+    static const char *const names[] = {
+        "textures/sfx/flame1", "textures/sfx/flame1side", "textures/sfx/flame2",
+        "textures/sfx/flame1_hell", "textures/sfx/xflame1", "textures/sfx/xflame1side"
+    };
+    static const char *const frames[8] = {
+        "textures/sfx/flame1.tga", "textures/sfx/flame2.tga",
+        "textures/sfx/flame3.tga", "textures/sfx/flame4.tga",
+        "textures/sfx/flame5.tga", "textures/sfx/flame6.tga",
+        "textures/sfx/flame7.tga", "textures/sfx/flame8.tga"
+    };
+    qboolean named = qfalse;
+    if (shaderName == NULL || entry == NULL || entry->stageCount != 3 ||
+        entry->hasFog || entry->isSky || entry->isPortal || entry->isNoDraw) return qfalse;
+    for (int i = 0; i < (int)(sizeof(names) / sizeof(names[0])); ++i) {
+        if (!Q_stricmp(shaderName, names[i])) { named = qtrue; break; }
+    }
+    if (!named) return qfalse;
+    for (int i = 0; i < 3; ++i) {
+        const Q3MetalStage *st = &entry->stages[i];
+        if (st->useLightmap != 0 || st->cullMode != 0 || st->alphaGen != 0 ||
+            st->alphaFunc != 0 || st->tcGen != 0 || st->tcModCount != 0 ||
+            st->wrapClampMode != 0 || st->deformWaveFunc != 0 || st->deformMoveFunc != 0 ||
+            st->deformBulgeHeight != 0 || st->autospriteMode != 0 || st->depthFunc != 0 ||
+            st->depthWrite != 0 || st->rgbGen != 3 ||
+            st->rawSrcBlend != Q3_GL_ONE || st->rawDstBlend != Q3_GL_ONE) return qfalse;
+        if (i < 2) {
+            if (st->animFrameCount != 8 || st->animFps != 10.0f ||
+                st->rgbWaveFunc != (i == 0 ? 5 : 4) || st->rgbWaveBase != 0.0f ||
+                st->rgbWaveAmp != 1.0f || st->rgbWavePhase != 0.0f ||
+                st->rgbWaveFreq != 10.0f) return qfalse;
+            for (int f = 0; f < 8; ++f) {
+                if (Q_stricmp(st->animFrames[f], frames[(f + i) % 8])) return qfalse;
+            }
+        } else if (st->animFrameCount != 0 || st->rgbWaveFunc != 1 ||
+                   st->rgbWaveBase != 0.6f || st->rgbWaveAmp != 0.2f ||
+                   st->rgbWavePhase != 0.0f || st->rgbWaveFreq != 0.6f ||
+                   Q_stricmp(st->mapPath, "textures/sfx/flameball.tga")) return qfalse;
+    }
+    return qtrue;
+}
+
+/* Only this validated stock program has identical stationary base/mask
+ * samples, and exactly one additive waveform before that mask. The raster
+ * contribution correction relies on those identities, not a name alone. */
+static qboolean MetalWorldHasClassicMaskedAdditive(const char *shaderName,
+                                                   const metalShaderMap_t *entry) {
+    static const char *const paths[3] = {
+        "textures/base_wall/metalfloor_wall_15ow.tga",
+        "textures/sfx/hologirl.tga",
+        "textures/base_wall/metalfloor_wall_15ow.tga"
+    };
+    static const uint32_t src[4] = { Q3_GL_ONE, Q3_GL_ONE, Q3_GL_SRC_ALPHA, Q3_GL_DST_COLOR };
+    static const uint32_t dst[4] = { Q3_GL_ZERO, Q3_GL_ONE, Q3_GL_ONE_MINUS_SRC_ALPHA, Q3_GL_ZERO };
+    if (shaderName == NULL || Q_stricmp(shaderName, "textures/base_wall/metalfloor_wall_15ow") ||
+        entry == NULL || entry->stageCount != 4 || entry->hasFog || entry->isSky ||
+        entry->isPortal || entry->isNoDraw) return qfalse;
+    for (int i = 0; i < 4; ++i) {
+        const Q3MetalStage *st = &entry->stages[i];
+        if ((i < 3 && Q_stricmp(st->mapPath, paths[i])) ||
+            st->useLightmap != (i == 3) || st->rgbGen != 0 || st->alphaGen != 0 ||
+            st->alphaFunc != 0 || st->tcGen != 0 || st->wrapClampMode != 0 ||
+            st->animFrameCount != 0 || st->tcModCount != (i == 1 ? 2 : 0) ||
+            st->rawSrcBlend != src[i] || st->rawDstBlend != dst[i] ||
+            st->depthWrite != 0 || st->depthFunc != 0 ||
+            st->deformWaveFunc != 0 || st->deformMoveFunc != 0 ||
+            st->deformBulgeHeight != 0 || st->autospriteMode != 0 ||
+            st->unsupportedRTStretchWave) return qfalse;
+    }
+    const Q3MetalStage *wave = &entry->stages[1];
+    return wave->tcMods[0].type == 4 && wave->tcMods[0].params[0] == 2.0f &&
+           wave->tcMods[0].params[1] == 0.4f && wave->tcMods[1].type == 1 &&
+           wave->tcMods[1].params[0] == 6.0f && wave->tcMods[1].params[1] == 0.6f;
+}
+
 static void MetalWorldEmitSurfaceStages(const char *shaderName,
                                         qhandle_t lightmapHandle,
                                         qhandle_t skyOverrideTexture,
@@ -6183,30 +6425,89 @@ static void MetalWorldEmitSurfaceStages(const char *shaderName,
     }
 
     _e = ShaderMap_LookupEntry(shaderName);
-    /* This stock column is one opaque animated core under three masked
-     * layers, including a stationary outer panel. A single PBR owner cannot
-     * replace each layer using the core's UV transforms. Keep its authored
-     * layers until a verified equivalent replacement material is available.
-     * Validate the shader shape so a mod cannot silently use this path with
-     * unsupported blend/texgen semantics. */
-    if (!Q_stricmp(shaderName, "textures/gothic_block/blocks18cgeomtrnx") &&
-        _e != NULL && _e->stageCount == 5) {
+    /* These stock surfaces have one opaque animated core below masked
+     * layers and a final lightmap. A whole-surface PBR owner must not inherit
+     * the core's scrolling/scaling or replace its stationary outer mask.
+     * Reuse the existing layer compositor, with the exact supported shader
+     * shape checked so mod replacements cannot acquire unsupported semantics. */
+    int _classicLayerStageCount = 0;
+    if (!Q_stricmp(shaderName, "textures/gothic_block/blocks18cgeomtrnx") ||
+        !Q_stricmp(shaderName, "textures/gothic_block/killblockgeomtrn")) {
+        _classicLayerStageCount = 5;
+    } else if (!Q_stricmp(shaderName, "textures/gothic_floor/largerblock3b_ow")) {
+        _classicLayerStageCount = 3;
+    }
+    /* The other Q3DM1 masked UV programs use the same ordered compositor:
+     * animated opaque core, alpha masks, then lightmap. Preserve each stage's
+     * own texture/UVs instead of substituting its whole-surface PBR owner.
+     * Keep the accepted rocket-area eligibility above unchanged. */
+    qboolean _additionalClassicLayers = qfalse;
+    if (!Q_stricmp(shaderName, "textures/gothic_door/skullarch_b") ||
+        !Q_stricmp(shaderName, "textures/gothic_block/demon_block15fx")) {
+        _classicLayerStageCount = 3;
+        _additionalClassicLayers = qtrue;
+    } else if (!Q_stricmp(shaderName, "textures/gothic_floor/center2trn")) {
+        _classicLayerStageCount = 4;
+        _additionalClassicLayers = qtrue;
+    }
+    if (_classicLayerStageCount != 0 && _e != NULL &&
+        _e->stageCount == _classicLayerStageCount) {
         qboolean layered = qtrue;
-        for (int si = 0; si < 5; ++si) {
+        const int lastStage = _classicLayerStageCount - 1;
+        for (int si = 0; si < _classicLayerStageCount; ++si) {
             const Q3MetalStage *st = &_e->stages[si];
             if (st->rgbGen != 0 || st->alphaGen != 0 || st->alphaFunc != 0 ||
                 st->tcGen != 0 || st->animFrameCount != 0 ||
                 (si == 0 && (st->blendMode != 0 || st->useLightmap)) ||
-                (si > 0 && si < 4 && (st->blendMode != 2 || st->useLightmap)) ||
-                (si == 4 && (!st->useLightmap || st->tcModCount != 0))) {
+                (si > 0 && si < lastStage && (st->blendMode != 2 || st->useLightmap)) ||
+                (si == lastStage && (!st->useLightmap || st->tcModCount != 0))) {
                 layered = qfalse;
+            }
+        }
+        if (layered && _additionalClassicLayers) {
+            /* The existing RT evaluator supports repeat UVs and sin stretch,
+             * but not deformation, generated UVs or depth/alpha-test effects. */
+            if (_e->hasFog || _e->isSky || _e->isPortal || _e->isNoDraw ||
+                _e->stages[lastStage - 1].tcModCount != 0) layered = qfalse;
+            for (int si = 0; si < _classicLayerStageCount; ++si) {
+                const Q3MetalStage *st = &_e->stages[si];
+                if (st->wrapClampMode != 0 || st->unsupportedRTStretchWave ||
+                    st->tcModCount > 4 || st->deformWaveFunc != 0 ||
+                    st->deformMoveFunc != 0 || st->deformBulgeHeight != 0 ||
+                    st->autospriteMode != 0 || st->depthFunc != 0 ||
+                    st->depthWrite != 0) layered = qfalse;
             }
         }
         if (layered) worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS;
     }
+    qhandle_t _classicMaskTexture = 0;
+    if (MetalWorldHasClassicMaskedAdditive(shaderName, _e)) {
+        worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS |
+                      Q3_METAL_WORLD_DRAWFLAG_CLASSIC_MASKED_ADDITIVE;
+        static qboolean loggedEligibility = qfalse;
+        if (!loggedEligibility) {
+            loggedEligibility = qtrue;
+            MetalTelemetryPrintf("metal_classic_mask", PRINT_ALL,
+                "[Q3-CLASSIC-MASK] eligible shader='%s' stages=4 original=1 height=0 separateLightmap=1\n",
+                shaderName);
+        }
+    }
     _emitted = 0;
     _combinedLightmapBaseStage = MetalShaderCombinedLightmapBaseStage(_e, hasLightmap, lightmapHandle);
     _combinedLightmap = (_combinedLightmapBaseStage >= 0) ? qtrue : qfalse;
+    if (_combinedLightmapBaseStage == 0 &&
+        MetalWorldHasPostLightmapAdditiveLayers(shaderName, _e)) {
+        worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS;
+    }
+    if (_combinedLightmapBaseStage == 0 && MetalWorldHasClassicComputerAnimation(shaderName, _e)) {
+        worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS |
+                      Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS;
+    }
+    if (MetalWorldHasClassicFlameCarrier(shaderName, _e)) {
+        worldFlags |= Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS |
+                      Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS |
+                      Q3_METAL_WORLD_DRAWFLAG_RT_ADDITIVE_CARRIER;
+    }
     if (_e != NULL) {
         q3_pbr_log_classification(shaderName, _e->pbrMatClass);
     }
@@ -6286,7 +6587,7 @@ static void MetalWorldEmitSurfaceStages(const char *shaderName,
             if (_st->animFrameCount > 0) {
                 int _idx;
                 float _fps = (_st->animFps > 0.0f) ? _st->animFps : 8.0f;
-                _idx = (int)((float)cls.realtime * 0.001f * _fps) % _st->animFrameCount;
+                _idx = (int)(Q3MetalRenderer_DiagnosticShaderTime((float)cls.realtime * 0.001f) * _fps) % _st->animFrameCount;
                 if (_idx < 0) _idx = 0;
                 if (_st->animTextures[_idx] == 0) {
                     ((Q3MetalStage *)_st)->animTextures[_idx] = RegisterTexture(_st->animFrames[_idx]);
@@ -6310,6 +6611,11 @@ static void MetalWorldEmitSurfaceStages(const char *shaderName,
             if (s_world.animShaderSlots && s_pendingAnimSlot >= 0 && _st->animFrameCount > 0) {
                 s_world.animShaderSlots[_dstIdx] = s_pendingAnimSlot * Q3_MAX_STAGES + _s;
                 s_world.animatedDrawCount += 1;
+            }
+            if (_s == 0 &&
+                (worldFlags & Q3_METAL_WORLD_DRAWFLAG_CLASSIC_MASKED_ADDITIVE) != 0) {
+                // Base and mask use the same original path; preserve registration order.
+                _classicMaskTexture = _tex;
             }
             AddWorldDrawStage(&s_world.draws[_dstIdx], _tex, &_drawStage);
             if (_st->useLightmap == 0 &&
@@ -6350,6 +6656,13 @@ static void MetalWorldEmitSurfaceStages(const char *shaderName,
                             _pbrClassicSource ? _pbrClassicSource : "-");
                     }
                 }
+            }
+            if ((worldFlags & Q3_METAL_WORLD_DRAWFLAG_CLASSIC_MASKED_ADDITIVE) != 0 &&
+                _st->useLightmap == 0 && s_world.draws[_dstIdx].stageCount > 0) {
+                /* This family has no PBR replacement sidecars. Its existing
+                 * owner handle carries the ORIGINAL stationary mask binding. */
+                s_world.draws[_dstIdx].stages[s_world.draws[_dstIdx].stageCount - 1].pbrMaterialHandle =
+                    (uint32_t)_classicMaskTexture;
             }
             EmitMetalDrawPlan(shaderName, _s, &s_world.draws[_dstIdx], &_drawStage, _tex, qfalse);
             _emitted += 1;
@@ -6395,6 +6708,28 @@ static void MetalWorldEmitSurfaceStages(const char *shaderName,
         Q3MetalStage _fogStage;
         uint32_t _fdst;
         Com_Memset(&_fogStage, 0, sizeof(_fogStage));
+        /* Fog replays the same deformed surface as the base pass. FP_EQUAL
+         * requires identical vertex positions, including animated geometry. */
+        if (_e != NULL && _e->stageCount > 0) {
+            _fogStage.deformWaveFunc = _e->stages[0].deformWaveFunc;
+            _fogStage.deformWaveDiv = _e->stages[0].deformWaveDiv;
+            _fogStage.deformWaveBase = _e->stages[0].deformWaveBase;
+            _fogStage.deformWaveAmp = _e->stages[0].deformWaveAmp;
+            _fogStage.deformWavePhase = _e->stages[0].deformWavePhase;
+            _fogStage.deformWaveFreq = _e->stages[0].deformWaveFreq;
+            _fogStage.deformMoveFunc = _e->stages[0].deformMoveFunc;
+            _fogStage.deformMoveVector[0] = _e->stages[0].deformMoveVector[0];
+            _fogStage.deformMoveVector[1] = _e->stages[0].deformMoveVector[1];
+            _fogStage.deformMoveVector[2] = _e->stages[0].deformMoveVector[2];
+            _fogStage.deformMoveBase = _e->stages[0].deformMoveBase;
+            _fogStage.deformMoveAmp = _e->stages[0].deformMoveAmp;
+            _fogStage.deformMovePhase = _e->stages[0].deformMovePhase;
+            _fogStage.deformMoveFreq = _e->stages[0].deformMoveFreq;
+            _fogStage.deformBulgeWidth = _e->stages[0].deformBulgeWidth;
+            _fogStage.deformBulgeHeight = _e->stages[0].deformBulgeHeight;
+            _fogStage.deformBulgeSpeed = _e->stages[0].deformBulgeSpeed;
+            _fogStage.autospriteMode = _e->stages[0].autospriteMode;
+        }
         _fogStage.blendMode = 2;
         RawBlendFromMode(_fogStage.blendMode, &_fogStage.rawSrcBlend, &_fogStage.rawDstBlend);
         _fogStage.cullMode = (_e != NULL) ? _e->cullMode : METAL_SHADER_CULL_BACK;
@@ -7335,7 +7670,7 @@ static qhandle_t ShaderMap_ResolveCurrentFrame(const char *name) {
         return 0;
     }
     fps = (entry->animFps > 0.0f) ? entry->animFps : 8.0f;
-    frameIdx = (int)((float)cls.realtime * 0.001f * fps) % entry->animFrameCount;
+    frameIdx = (int)(Q3MetalRenderer_DiagnosticShaderTime((float)cls.realtime * 0.001f) * fps) % entry->animFrameCount;
     if (frameIdx < 0) frameIdx = 0;
     if (s_shaderMap[slot].animTextures[frameIdx] == 0) {
         s_resolving = qtrue;
@@ -7803,6 +8138,7 @@ static qhandle_t ShaderMap_AnimatedSlotCurrentHandle(int encodedSlot, float shad
     float fps;
     int frameIdx;
     if (slot < 0 || slot >= s_shaderMapCount) return 0;
+    shaderTime = Q3MetalRenderer_DiagnosticShaderTime(shaderTime);
     entry = &s_shaderMap[slot];
     if (stageIndex >= 0 && stageIndex < entry->stageCount) {
         stage = &entry->stages[stageIndex];
@@ -8066,7 +8402,7 @@ static void ParseShaderText(const char *text) {
                     gotSky = qtrue;   /* skyparms always implies sky */
                 } else if (!Q_stricmp(token, "surfaceparm")) {
                     /* surfaceparm <keyword>. We care about:
-                     *   `sky`    — render via sky stages / IBL auto-detect
+                     *   `sky`    — BSP/compiler flag only; see skyparms above
                      *   `nodraw` — utility brush (caulk, hint, clip,
                      *              weapclip, origin, areaportal,
                      *              clusterportal, donotenter, trigger,
@@ -8086,9 +8422,11 @@ static void ParseShaderText(const char *text) {
                      * volume" signal. The reliable fog-volume marker is
                      * `fogparms`, which only true fog volumes declare. */
                     token = COM_ParseExt(&p, qfalse);
-                    if (token[0] && !Q_stricmp(token, "sky")) {
-                        gotSky = qtrue;
-                    } else if (token[0] && !Q_stricmp(token, "nodraw")) {
+                    /* surfaceparm sky is a BSP/compiler flag. Only skyparms
+                     * enables the sky renderer (as in Quake ParseSkyParms).
+                     * xblacksky_dm7 has the flag but deliberately draws a
+                     * regular opaque black stage, including depth and fog. */
+                    if (token[0] && !Q_stricmp(token, "nodraw")) {
                         gotNoDraw = qtrue;
                     }
                 } else if (!gotPortal && !Q_stricmp(token, "portal")) {
@@ -8693,6 +9031,9 @@ static void ParseShaderText(const char *text) {
                         Q_strncpyz(ampBuf, COM_ParseExt(&p, qfalse), sizeof(ampBuf));
                         Q_strncpyz(phaseBuf, COM_ParseExt(&p, qfalse), sizeof(phaseBuf));
                         Q_strncpyz(freqBuf, COM_ParseExt(&p, qfalse), sizeof(freqBuf));
+                        if (funcBuf[0] && Q_stricmp(funcBuf, "sin")) {
+                            cur.unsupportedRTStretchWave = 1;
+                        }
                         /* GF_SIN only — func token consumed but not encoded. */
                         if (funcBuf[0] && baseBuf[0] && ampBuf[0] &&
                             phaseBuf[0] && freqBuf[0] &&
@@ -9822,6 +10163,7 @@ static void RE_RenderScene(const refdef_t *fd) {
     if (s_world.loaded && s_world.animatedDrawCount > 0 &&
         s_world.animShaderSlots != NULL && s_world.draws != NULL) {
         uint32_t i;
+        qboolean animatedMaterialChanged = qfalse;
         float shaderTime = fd ? (float)fd->time * 0.001f : (float)cls.realtime * 0.001f;
         for (i = 0; i < s_world.drawCount; ++i) {
             int slot = s_world.animShaderSlots[i];
@@ -9832,9 +10174,16 @@ static void RE_RenderScene(const refdef_t *fd) {
                 qhandle_t h = ShaderMap_AnimatedSlotCurrentHandle(slot, shaderTime);
                 if (h != 0 && drawStageIndex >= 0 &&
                     drawStageIndex < (int)s_world.draws[i].stageCount) {
+                    if ((s_world.draws[i].flags & Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS) != 0 &&
+                        s_world.draws[i].stages[drawStageIndex].textureHandle != (uint32_t)h) {
+                        animatedMaterialChanged = qtrue;
+                    }
                     s_world.draws[i].stages[drawStageIndex].textureHandle = (uint32_t)h;
                 }
             }
+        }
+        if (animatedMaterialChanged) {
+            __atomic_add_fetch(&s_animatedMaterialGeneration, 1u, __ATOMIC_RELEASE);
         }
     }
 
@@ -9878,7 +10227,7 @@ static void RE_RenderScene(const refdef_t *fd) {
 	    /* World-scene-only camera. HUD/portrait scenes would overwrite with
 	     * their own view, projecting preserved world entity draws off-screen. */
 	    if (fd->rdflags == 0) {
-        s_frameSnapshot.shaderTime = (float)fd->time * 0.001f;
+        s_frameSnapshot.shaderTime = Q3MetalRenderer_DiagnosticShaderTime((float)fd->time * 0.001f);
         if (s_scenePortalSurface.valid) {
             s_framePortalSurface = s_scenePortalSurface;
         }
@@ -10159,6 +10508,7 @@ static void RE_RenderScene(const refdef_t *fd) {
                 float backlerp;
                 float frontlerp;
                 vec4_t entityColor;
+                uint32_t entityFogIndex;
                 int surfaceIndex;
 
                 /* RT_SPRITE: billboard quad facing the camera. Q3 view
@@ -10578,6 +10928,9 @@ static void RE_RenderScene(const refdef_t *fd) {
                 if (oldFrameIndex < 0 || oldFrameIndex >= header->numFrames) {
                     oldFrameIndex = frameIndex;
                 }
+                entityFogIndex = MetalMD3FogIndex(
+                    header, &sceneEntity->entity, frameIndex,
+                    (fd->rdflags & RDF_NOWORLDMODEL) == 0);
 
                 backlerp = sceneEntity->entity.backlerp;
                 if (backlerp < 0.0f) {
@@ -10857,6 +11210,7 @@ static void RE_RenderScene(const refdef_t *fd) {
                             s_entityDraws[entityDrawCursor].textureHandle = (uint32_t)stageHandle;
                             s_entityDraws[entityDrawCursor].flags = MetalEntityDrawFlagsForSceneEntity(
                                 sceneEntity, EntityFlagsForTexture(stageHandle, baseDrawFlags, qfalse));
+                            s_entityDraws[entityDrawCursor].fogIndex = entityFogIndex;
                             SetEntityDrawColor(entityDrawCursor, &sceneEntity->entity, stageHandle);
                             entityDrawCursor++;
                         }
@@ -10874,6 +11228,7 @@ static void RE_RenderScene(const refdef_t *fd) {
                                 MetalEntityDrawFlagsForSceneEntity(
                                     sceneEntity,
                                     EntityFlagsForTexture(stageHandle, baseDrawFlags, qfalse));
+                            s_entityDraws[entityDrawCursor].fogIndex = entityFogIndex;
                             SetEntityDrawColor(entityDrawCursor, &sceneEntity->entity, stageHandle);
                             entityDrawCursor += 1;
                         }
@@ -10883,6 +11238,7 @@ static void RE_RenderScene(const refdef_t *fd) {
                         s_entityDraws[entityDrawCursor].textureHandle = (uint32_t)textureHandle;
                         s_entityDraws[entityDrawCursor].flags =
                             MetalEntityDrawFlagsForSceneEntity(sceneEntity, drawFlags);
+                        s_entityDraws[entityDrawCursor].fogIndex = entityFogIndex;
                         SetEntityDrawColor(entityDrawCursor, &sceneEntity->entity, textureHandle);
                         entityDrawCursor += 1;
                     }
@@ -11820,15 +12176,193 @@ const Q3MetalSceneView *Q3MetalRenderer_GetSceneView(void) {
     return &s_sceneView;
 }
 
+/* Portal plane resolution, after ioq3 R_GetPortalOrientations: the plane
+ * comes from the portal-marked surface's own triangles, and the
+ * RT_PORTALSURFACE entity only selects which surface (stock accepts
+ * |plane distance| <= 64). The refEntity axis is cgame's ByteToDir/angle
+ * data, not the surface normal, so it is never used for the plane. */
+#define METAL_PORTAL_MAX_ENTITY_DIST 64.0
+#define METAL_PORTAL_PLANAR_EPSILON  1.0
+#define METAL_PORTAL_MIN_TRI_CROSS   1.0e-3
+
+/* Plane (normal . p = dist) and AABB of one portal draw's indexed triangles.
+ * Normal is taken from the largest triangle (stock PlaneFromPoints winding:
+ * (c-a) x (b-a)); every vertex must lie on it or the draw is rejected. */
+static qboolean MetalPortal_PlaneForDraw(const Q3MetalWorldDrawCmd *draw,
+                                         double outNormal[3], double *outDist,
+                                         double outMins[3], double outMaxs[3]) {
+    const uint32_t *indices = s_world.indices;
+    const Q3MetalWorldVertex *verts = s_world.vertices;
+    uint32_t first, count, t;
+    int k;
+    double bestLen = 0.0;
+    double n[3] = { 0.0, 0.0, 0.0 };
+    double p0[3] = { 0.0, 0.0, 0.0 };
+    double dist;
+
+    if (draw->indexCount < 3 || draw->firstIndex > s_world.indexCount ||
+        draw->indexCount > s_world.indexCount - draw->firstIndex) {
+        return qfalse;
+    }
+    first = draw->firstIndex;
+    count = draw->indexCount - (draw->indexCount % 3u);
+    for (k = 0; k < 3; ++k) {
+        outMins[k] = 1.0e30;
+        outMaxs[k] = -1.0e30;
+    }
+
+    for (t = 0; t < count; t += 3) {
+        double v[3][3], d1[3], d2[3], c[3], len;
+        int vi;
+        for (vi = 0; vi < 3; ++vi) {
+            uint32_t idx = indices[first + t + (uint32_t)vi];
+            if (idx >= s_world.vertexCount) {
+                return qfalse;
+            }
+            for (k = 0; k < 3; ++k) {
+                float f = verts[idx].position[k];
+                if (!isfinite(f)) {
+                    return qfalse;
+                }
+                v[vi][k] = (double)f;
+                if (v[vi][k] < outMins[k]) outMins[k] = v[vi][k];
+                if (v[vi][k] > outMaxs[k]) outMaxs[k] = v[vi][k];
+            }
+        }
+        for (k = 0; k < 3; ++k) {
+            d1[k] = v[1][k] - v[0][k];
+            d2[k] = v[2][k] - v[0][k];
+        }
+        c[0] = d2[1] * d1[2] - d2[2] * d1[1];
+        c[1] = d2[2] * d1[0] - d2[0] * d1[2];
+        c[2] = d2[0] * d1[1] - d2[1] * d1[0];
+        len = sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+        if (isfinite(len) && len > bestLen) {
+            bestLen = len;
+            for (k = 0; k < 3; ++k) {
+                n[k] = c[k] / len;
+                p0[k] = v[0][k];
+            }
+        }
+    }
+    if (bestLen < METAL_PORTAL_MIN_TRI_CROSS) {
+        return qfalse;
+    }
+    dist = n[0] * p0[0] + n[1] * p0[1] + n[2] * p0[2];
+    if (!isfinite(dist)) {
+        return qfalse;
+    }
+
+    /* Indices were bounds-checked above. */
+    for (t = 0; t < count; ++t) {
+        const float *p = verts[indices[first + t]].position;
+        double d = n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - dist;
+        if (fabs(d) > METAL_PORTAL_PLANAR_EPSILON) {
+            return qfalse;
+        }
+    }
+
+    for (k = 0; k < 3; ++k) {
+        outNormal[k] = n[k];
+    }
+    *outDist = dist;
+    return qtrue;
+}
+
 int Q3MetalRenderer_GetPortalSurface(float *outOrigin3, float *outAxis9) {
     int i, j;
+    uint32_t di;
+    double eo[3];
+    double bestN[3] = { 0.0, 0.0, 0.0 };
+    double bestD = 0.0;
+    qboolean found = qfalse;
+    vec3_t origin, axis[3];
+
     if (!s_framePortalSurface.valid || outOrigin3 == NULL || outAxis9 == NULL) {
         return 0;
     }
+    if (!s_world.loaded || s_world.draws == NULL ||
+        s_world.indices == NULL || s_world.vertices == NULL) {
+        return 0;
+    }
     for (i = 0; i < 3; ++i) {
-        outOrigin3[i] = s_framePortalSurface.origin[i];
+        if (!isfinite(s_framePortalSurface.origin[i])) {
+            return 0;
+        }
+        eo[i] = (double)s_framePortalSurface.origin[i];
+    }
+
+    /* All loaded draws, not the PVS-visible subset: the portal entity is
+     * resolved independently of which cluster the camera is in. Stage
+     * draws of one surface share an index range, so duplicates tie. */
+    for (di = 0; di < s_world.drawCount; ++di) {
+        const Q3MetalWorldDrawCmd *draw = &s_world.draws[di];
+        double n[3], dist, d, mins[3], maxs[3], boxDistSq = 0.0;
+        if ((draw->flags & Q3_METAL_WORLD_DRAWFLAG_PORTAL) == 0) {
+            continue;
+        }
+        if (!MetalPortal_PlaneForDraw(draw, n, &dist, mins, maxs)) {
+            continue;
+        }
+        d = n[0] * eo[0] + n[1] * eo[1] + n[2] * eo[2] - dist;
+        if (fabs(d) > METAL_PORTAL_MAX_ENTITY_DIST) {
+            continue;
+        }
+        /* Stock tests plane distance only; also require the entity to sit
+         * near this surface's extent so a coplanar portal elsewhere in the
+         * map cannot be picked. */
+        for (i = 0; i < 3; ++i) {
+            double e = 0.0;
+            if (eo[i] < mins[i]) e = mins[i] - eo[i];
+            else if (eo[i] > maxs[i]) e = eo[i] - maxs[i];
+            boxDistSq += e * e;
+        }
+        if (boxDistSq > METAL_PORTAL_MAX_ENTITY_DIST * METAL_PORTAL_MAX_ENTITY_DIST) {
+            continue;
+        }
+        if (!found || fabs(d) < fabs(bestD)) {
+            found = qtrue;
+            bestD = d;
+            for (i = 0; i < 3; ++i) {
+                bestN[i] = n[i];
+            }
+        }
+    }
+    if (!found) {
+        return 0;
+    }
+
+    /* Face the normal toward the entity (misc_portal_surface sits on the
+     * viewing side), then put the origin on the plane by projecting the
+     * entity origin onto it. */
+    if (bestD < 0.0) {
+        for (i = 0; i < 3; ++i) {
+            bestN[i] = -bestN[i];
+        }
+        bestD = -bestD;
+    }
+    for (i = 0; i < 3; ++i) {
+        origin[i] = (float)(eo[i] - bestN[i] * bestD);
+        axis[0][i] = (float)bestN[i];
+    }
+    VectorNormalize(axis[0]);
+    PerpendicularVector(axis[1], axis[0]);
+    CrossProduct(axis[0], axis[1], axis[2]);
+
+    for (i = 0; i < 3; ++i) {
+        if (!isfinite(origin[i])) {
+            return 0;
+        }
         for (j = 0; j < 3; ++j) {
-            outAxis9[i * 3 + j] = s_framePortalSurface.axis[i][j];
+            if (!isfinite(axis[i][j])) {
+                return 0;
+            }
+        }
+    }
+    for (i = 0; i < 3; ++i) {
+        outOrigin3[i] = origin[i];
+        for (j = 0; j < 3; ++j) {
+            outAxis9[i * 3 + j] = axis[i][j];
         }
     }
     return 1;
@@ -11977,6 +12511,8 @@ const Q3PBRMaterialPaths *Q3MetalRenderer_GetPBRMaterial(unsigned int textureHan
     s_paths.sprite_cols = m->sprite_cols;
     s_paths.sprite_rows = m->sprite_rows;
     s_paths.sprite_fps  = m->sprite_fps;
+    s_paths.displace_in = m->displace_in;
+    s_paths.displace_out = m->displace_out;
     return &s_paths;
 }
 
@@ -12008,6 +12544,8 @@ const Q3PBRMaterialPaths *Q3MetalRenderer_GetPBRMaterialByName(const char *name)
     s_paths.sprite_cols = m->sprite_cols;
     s_paths.sprite_rows = m->sprite_rows;
     s_paths.sprite_fps  = m->sprite_fps;
+    s_paths.displace_in = m->displace_in;
+    s_paths.displace_out = m->displace_out;
     return &s_paths;
 }
 
@@ -12849,11 +13387,17 @@ int Q3_RTDebugView(void) {
     if (ri.Cvar_Get == NULL) return 0;
     /* Stage 47 session-only RT color diagnostic:
      * 0 off, 1 raw albedo, 2 sampled lightmap, 3 material slot color,
-     * 4 world normal. Do not archive. */
+     * 4 geometric world normal; Debug-only 5 mapped shading normal.
+     * The mapped view never replaces the geometric denoiser G-buffer.
+     * Do not archive. */
     cvar_t *cv = ri.Cvar_Get("r_rt_debug_view", "0", 0);
     int v = cv ? cv->integer : 0;
     if (v < 0) v = 0;
+#if defined(DEBUG) && DEBUG
+    if (v > 5) v = 5;
+#else
     if (v > 4) v = 4;
+#endif
     return v;
 }
 
@@ -12933,6 +13477,16 @@ int Q3_RTPreserveEntities(void) {
      * P0.2 of docs/2026-06-10-rt-gap-analysis-vs-rtx-remix.md. */
     cvar_t *cv = ri.Cvar_Get("r_rt_preserve_entities", "1", CVAR_ARCHIVE);
     return (cv && cv->integer != 0) ? 1 : 0;
+}
+
+/* Opt-in authored height range. Zero retains legacy parallax for comparison.
+ * r_pbr_parallax_scale remains the master disable and legacy fallback only. */
+float Q3_PBRDisplacementFactor(void) {
+    if (ri.Cvar_Get == NULL) return 0.0f;
+    cvar_t *cv = ri.Cvar_Get("r_pbr_displacement_factor", "0", CVAR_ARCHIVE);
+    float v = cv ? cv->value : 0.0f;
+    if (!isfinite(v) || v < 0.0f) return 0.0f;
+    return v > 4.0f ? 4.0f : v;
 }
 
 float Q3_PBRParallaxScale(void) {

@@ -26,6 +26,19 @@ struct LaunchMenuView: View {
     @State private var selectedFrameInterp: Q3FrameInterpolation = Q3FrameInterpolation.current
     @State private var selectedTemporalAA: Q3TemporalAA = Q3TemporalAA.current
 
+    /// Maps with PBR/RTX lighting metadata in this checkout, including the
+    /// three remastered v0.7.5 maps staged from the local RTX Remix release.
+    /// Each row runs a fixed noclip route after loading, so the phone can be
+    /// exercised without a keyboard or a touch controller.
+    private static let syntheticMaps: [String] = [
+        "hub3aeroq3", "nv15", "pro-q3tourney7",
+        "q3dm0", "q3dm1", "q3dm2", "q3dm3", "q3dm4", "q3dm5",
+        "q3dm6", "q3dm7", "q3dm8", "q3dm9", "q3dm10", "q3dm11",
+        "q3dm12", "q3dm13", "q3dm14", "q3dm15", "q3dm16", "q3dm17",
+        "q3dm18", "q3dm19", "q3tourney1", "q3tourney2", "q3tourney3",
+        "q3tourney4", "q3tourney5", "q3tourney6", "ztn3dm1"
+    ]
+
     struct DemoEntry: Identifiable, Hashable {
         let id = UUID()
         /// Demo name without extension, what `demo <name>` expects.
@@ -277,6 +290,31 @@ struct LaunchMenuView: View {
                             .background(Color.white.opacity(0.3))
                             .padding(.vertical, 8)
 
+                        Text("SYNTHETIC RTX WALKS")
+                            .font(.system(size: 13, weight: .heavy, design: .monospaced))
+                            .foregroundColor(.red.opacity(0.85))
+                            .tracking(3)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, 8)
+
+                        Text("Loads each remastered map, then walks a repeatable four-direction route.")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(.white.opacity(0.55))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 8)
+
+                        ForEach(Self.syntheticMaps, id: \.self) { map in
+                            DemoButton(title: "Walk: \(map)",
+                                       subtitle: "Synthetic RTX/PBR visibility and fog pass") {
+                                choose(command: Self.syntheticWalkCommand(for: map),
+                                       label: "Synthetic walk: \(map)")
+                            }
+                        }
+
+                        Divider()
+                            .background(Color.white.opacity(0.3))
+                            .padding(.vertical, 8)
+
                         // Quick-launch maps. Bots not added here yet —
                         // Scope B will grow this into a proper match
                         // setup screen.
@@ -356,6 +394,15 @@ struct LaunchMenuView: View {
             "command": command
         ])
         launchCommand = command
+    }
+
+    private static func syntheticWalkCommand(for map: String) -> String {
+        // Four 6-second legs at the engine's 20 Hz command clock. `noclip`
+        // keeps the route deterministic across maps with different spawn
+        // geometry while still exercising visibility, fog, and entities.
+        "devmap \(map); wait 20; noclip; +forward; wait 120; -forward; " +
+        "+moveRight; wait 120; -moveRight; +back; wait 120; -back; " +
+        "+moveLeft; wait 120; -moveLeft"
     }
 
     /// Walks the bundle's `Resources/baseq3/demos` and the Documents'

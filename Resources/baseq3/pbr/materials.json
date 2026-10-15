@@ -20053,7 +20053,6 @@
    "sprite_rows": 1
   },
   "env/space1_up": {
-   "albedo": "assets/ingested/190D18403192C38F_albedo.a.rtex.dds",
    "emissive": null,
    "emissive_color": null,
    "emissive_intensity": null,
@@ -33092,7 +33091,6 @@
    "emissive_color": null,
    "emissive_intensity": null,
    "hash": "503070A7CA7D443C",
-   "height": "assets/ingested/503070A7CA7D443C_height.h.rtex.dds",
    "inMaterialTable": true,
    "matchScore": 0.9883,
    "metallic": "assets/ingested/503070A7CA7D443C_metallic.m.rtex.dds",
@@ -36632,7 +36630,20 @@
   "stage70_added_verified_aliases": [
    "textures/base_wall/patch10_beatup4_alpha"
   ],
-  "stage78_metal_constants": "q3dm0 corridor truth-grounded scalar roughness/metallic constants; no new DDS/map assignments"
+  "stage78_metal_constants": "q3dm0 corridor truth-grounded scalar roughness/metallic constants; no new DDS/map assignments",
+  "dangling_strip_at_unix": 1790177072,
+  "dangling_strip_removed": [
+   {
+    "name": "env/space1_up",
+    "channel": "albedo",
+    "file": "190D18403192C38F_albedo.a.rtex.dds"
+   },
+   {
+    "name": "textures/gothic_trim/metalbase8a_brick",
+    "channel": "height",
+    "file": "503070A7CA7D443C_height.h.rtex.dds"
+   }
+  ]
  },
  "source": "<bundled>"
 }

@@ -56,6 +56,9 @@ typedef struct {
     int         sprite_cols;
     int         sprite_rows;
     float       sprite_fps;
+    /* Authored displacement in texture-repeat units. <0 = unspecified. */
+    float       displace_in;
+    float       displace_out;
 } Q3PBRMaterialPaths;
 
 /* A single PBR material entry. Slot pointers are owned by the table and
@@ -88,6 +91,9 @@ typedef struct q3_pbr_material_s {
     int         sprite_cols;
     int         sprite_rows;
     float       sprite_fps;
+    /* Append-only mirror of the authored height range; <0 = unspecified. */
+    float       displace_in;
+    float       displace_out;
 } q3_pbr_material_t;
 
 /* One-shot init. Loads the JSON table produced by

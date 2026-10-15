@@ -1,0 +1,99 @@
+CURRENT LOCAL WORKING COPY — 2026-10-14
+
+Active local project: /Users/targus/Projects/Quake_IoS_Phase9_Fork
+Open: Quake3-iOS.xcodeproj (scheme Quake3-iOS, product Q3_RT)
+Copied from: /Volumes/iOS/Projects/Quake_IoS_Phase9_Fork
+The USB source was left unchanged as a safety copy.
+Git history is independent and stored in this folder's .git directory.
+Origin: https://github.com/negroISO/Quake_IoS.git
+Branch: graphics-diagnostics/20261013
+HEAD: 6544a825; six commits ahead of GitHub metal-renderer-fresh.
+GitHub fetched and fast-forward-only pull reported Already up to date.
+All original local branches and the uncommitted motion-vector fix preserved.
+All 5,062 project files verified: 5,057 against the earlier verified SHA-256
+manifest, five changed metadata files directly against the current USB source.
+All 18 PK3 archives passed CRC; 2,676 DDS textures and 29 light JSONs copied.
+Git fsck passed; all 196 compiled sources and two resource references exist.
+Xcode recognizes the project and scheme. No build/runtime validation performed.
+This location note is the only additional working-file edit after verification.
+Evidence: /Users/targus/Movies/Quake3-Local-Recovery-20261014
+
+The following records are historical; their active-location instructions
+are superseded by the local working-copy location above.
+
+CURRENT LOCATION — restored 2026-10-14
+
+Active project: /Volumes/iOS/Projects/Quake_IoS_Phase9_Fork
+Copied from: /Volumes/Projects/ios_projects/Quake_IoS_Phase9_Fork
+The Projects-volume tree is retained as an inactive safety copy.
+Original iOS archive (including old briefs, scripts, logs and Git): /Volumes/iOS/Projects/Quake_IoS_Phase9_Fork-archive-before-return-20261014
+Current independent Git history: /Users/targus/Movies/Quake3-iOS-Git/repository.git
+Branch and HEAD retained; the uncommitted motion-vector fix was preserved.
+Source/assets/captures were copied byte-for-byte and SHA-256 verified.
+A first-copy checksum/CRC failure in hub3aeroq3.pk3 was corrected by recopy;
+all 18 pak archives passed CRC, and a full destination readback passed.
+No texture resizing, renderer change, commit, push or runtime validation was
+performed as part of this relocation.
+Build/run logs copied to /Volumes/iOS/Logs.
+Evidence and manifests: /Users/targus/Movies/Quake3-Return-to-iOS-20261014
+Movies diagnostic captures and independent Git history remain on the Mac.
+
+The following is the historical outbound migration record, now superseded
+for active-location and Git-storage instructions:
+
+Quake3 iOS / Metal / RT — relocated build folder
+
+Destination: /Volumes/Projects/ios_projects/Quake_IoS_Phase9_Fork
+Moved from: /Volumes/iOS/Projects/Quake_IoS_Phase9_Fork
+Date: 2026-10-13
+
+Open Quake3-iOS.xcodeproj and use the Quake3-iOS scheme (product Q3_RT).
+The current working files, including the uncommitted September 23 changes,
+were preserved byte-for-byte. No source code or project settings were edited.
+
+Included:
+- App Swift sources, C/C++ engine sources, required libraries and shared headers.
+- Actual Xcode project/workspace/shared scheme, Info.plist, Config.xcconfig,
+  project.yml, asset catalog, and scripts/stage_baseq3.sh.
+- Quake3-iOS/baseq3 (stock game paks/config).
+- Resources/baseq3 (custom paks, two demos, materials.json, all 2,676 DDS
+  textures and 29 PBR light definitions).
+
+3228 files (13.34 GiB) were copied and
+SHA-256 verified against the originals. 3226 originals were then
+removed to complete the move. AGENTS.md and .gitignore were copied and retained
+at the original location as well.
+
+Validation:
+- All 196 compiled source files and project resource references are present.
+- Property lists, workspace, shared scheme, staging shell script and material
+  JSON parsed successfully.
+- Unsigned Debug iOS device build: BUILD SUCCEEDED.
+- Xcode 27.0 (27A266a), iPhoneOS 27.0 SDK; deployment target 26.0.
+- The validation used CODE_SIGNING_ALLOWED=NO and Q3_STAGE_SKIP_PBR_ASSETS=1.
+  PBR bundling was skipped only for this test to avoid a second 13 GiB copy.
+  All PBR textures are present here and verified. Normal builds include them
+  unless Q3_STAGE_SKIP_PBR_ASSETS=1 is explicitly set.
+- The build staged 17 paks and two demos. The source contains 18 paks: the
+  existing script intentionally prunes ztn3dm1.pk3 from the bundle.
+- No device installation or runtime rendering validation was performed.
+- Compiler dependency files contain no references to the old source location.
+
+Build command (from this folder):
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project Quake3-iOS.xcodeproj -scheme Quake3-iOS -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /Users/targus/Library/Developer/Xcode/DerivedData/Quake3Migration-20261013 CODE_SIGNING_ALLOWED=NO Q3_STAGE_SKIP_PBR_ASSETS=1 build
+
+For a normal Xcode build/install, select your device and signing account and
+leave Q3_STAGE_SKIP_PBR_ASSETS unset to bundle all assets. Prefer the existing
+Xcode project: project.yml does not fully mirror every current pbxproj setting.
+
+The new folder intentionally contains build inputs, not a Git repository.
+Git history, logs, reference captures, old backups, excluded platform source,
+and development tools other than the required staging script remain at the
+original location above. That original folder is now an archive, not the active
+build tree. Its Git working tree will show the relocated tracked files as absent.
+The broken original top-level baseq3 symlink was not copied; the staging script
+uses the two real asset folders listed above.
+
+Migration evidence and checksum manifest: /Users/targus/Movies/quake-migration-record-2026-10-13
+Build log: /Users/targus/Movies/quake-migration-record-2026-10-13/build-ios.log
+Original tracked changes before moving: /Users/targus/Movies/quake-migration-record-2026-10-13/source-changes-before.patch
