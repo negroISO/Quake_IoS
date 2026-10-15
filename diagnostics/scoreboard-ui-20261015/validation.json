@@ -1,0 +1,58 @@
+{
+  "scoreboard_baseline_rt_20261015": {
+    "captured": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "gpu_frames": {
+      "100": 4,
+      "110": 4
+    },
+    "stale_log": 0,
+    "bad_marker_count": 0
+  },
+  "scoreboard_fixed_rt_20261015": {
+    "captured": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "gpu_frames": {
+      "100": 4,
+      "110": 4
+    },
+    "stale_log": 0,
+    "bad_marker_count": 0
+  },
+  "scoreboard_native_rt_ui_20261015": {
+    "captured": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "gpu_frames": {
+      "100": 4,
+      "110": 4
+    },
+    "stale_log": 0,
+    "bad_marker_count": 0
+  },
+  "hud_after_scoreboard_rt_ui_20261015": {
+    "captured": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "gpu_frames": {
+      "100": 4,
+      "110": 4
+    },
+    "stale_log": 0,
+    "bad_marker_count": 0
+  },
+  "pause_menu_rt_ui_20261015": {
+    "captured": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "gpu_frames": {
+      "100": 4,
+      "110": 4
+    },
+    "stale_log": 0,
+    "bad_marker_count": 0,
+    "visual_acceptance": "Not a menu test: togglemenu is unsupported; capture shows normal HUD."
+  }
+}

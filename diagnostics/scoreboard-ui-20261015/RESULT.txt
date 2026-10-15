@@ -1,0 +1,62 @@
+Tab scoreboard UI texture correction — 2026-10-15
+Start: 6cf396cb. Final source: a63f3961.
+
+Observed: scoreboard score heading showed a four-frame animated material
+atlas rather than the heading; other headings, numeric rows and rank
+highlight remained present. Original scene captured on Catalyst q3dm0,
+three players (local + Sarge + Visor), via +scores, equivalent to the Tab
+binding. Synthetic macOS Tab injection did not open the screen; no claim
+of automated physical-key validation.
+
+Root cause: encodeHUDAndUIPasses called pbrAlbedoTexture for every 2D
+StretchPic. menu/tab/score.tga resolves to a 4x1, 8fps PBR atlas; ordinary
+UI UVs sample that entire atlas. The UI shader has no atlas-frame mapping.
+Fix: bind the existing UI texture directly. This respects active PK3 artwork
+and its alpha/UVs. The active q3rtx.pk3 overrides pak0's red block lettering
+with gothic lettering; retaining that intentional theme is correct.
+Only Quake3-iOS/MetalView.swift changed (5 insertions, 5 deletions).
+3D portraits, world PBR, heightmaps, portals, RT, geometry and temporal
+passes are unchanged. GPU ABI unchanged. Motion convention remains UV
+cur-minus-prev, unjittered, existing zero/reset behavior on cuts and sky.
+
+Retrieval: ddemby verdict searches for scoreboard/tab/HUD blend and missing
+column headers produced no direct prior fix (mostly old entity-post ordering
+and obsolete upscale-format warnings). Reformulated lookup in sources/Quake_IoS
+for UI HUD scoreboard pbrAlbedoTexture menu/tab/score found the exact UI bind
+and atlas-loading source. Primary references: local cg_scoreboard.c,
+cg_main.c registrations, MetalView.swift UI path, pak0 and q3rtx menu assets.
+
+Validation before relocation:
+- Release Catalyst build: PASS, script/build_and_run.sh --build-only.
+- Generic Release iOS build: PASS, xcodebuild -destination generic/platform=iOS,
+  DerivedData Quake3GraphicsDiagnostics-20261013, Q3_STAGE_SKIP_PBR_ASSETS=1.
+- Metal API and shader validation: fixed high spatial MetalFX scoreboard,
+  native scoreboard, and HUD after +scores / -scores all CAPTURED; every
+  readback GPU status=4, stale_log=0, bad_marker_count=0.
+- Window-ID captures verified visually as Q3_RT; high/native labels correct,
+  three rows, numbers, names, portraits and highlight remain visible.
+- Opaque score-heading pixels vs active PK3 asset: MAE 55.387 -> 4.448 /255.
+  ROI drawable x352 y172 w128 h64; 2779 opaque reference pixels.
+  This measures the asset mismatch, not full-frame truth parity.
+- Attempted pause-menu test used unsupported togglemenu; capture only shows
+  normal HUD. It is NOT counted as menu acceptance.
+- FPS shown in validation screenshots includes GPU instrumentation overhead.
+- Debug views remain 0 (normal); no RT/debug-buffer changes.
+
+Artifact roots relative to repository:
+build/scoreboard-ui-20261015/ (scripts, build logs, before-after.png,
+score-active-pk3.png, metrics.json)
+build/saved-map-materials-20261014/frames/scoreboard_baseline_rt_20261015/
+build/saved-map-materials-20261014/frames/scoreboard_fixed_rt_20261015/
+build/saved-map-materials-20261014/frames/scoreboard_native_rt_ui_20261015/
+build/saved-map-materials-20261014/frames/hud_after_scoreboard_rt_ui_20261015/
+Each capture folder has manifest.json, run.log, window.png and drawable PNGs.
+Catalyst build log: build/local-catalyst/run-20261015-142415-tvw4Vm/build.log.
+
+Would another engineer notice before/after? YES: readable score heading
+replaces an unrelated tiled image strip.
+Remaining limits: no full menu or large-player/team-scoreboard sweep; no new
+portrait rendering change; active PK3 theme deliberately retained.
+Phone deployment authorized on resume; install succeeds, first launch was
+blocked by device lock. Device screenshot from that attempt is black and
+qconsole is stale, so neither counts as on-device visual validation.

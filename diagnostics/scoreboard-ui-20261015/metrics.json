@@ -1,0 +1,13 @@
+{
+  "asset": "q3rtx.pk3/menu/tab/score.tga",
+  "drawable_roi_xywh": [
+    352,
+    172,
+    128,
+    64
+  ],
+  "reference": "Opaque pixels of active PK3 artwork, bilinear resized to scoreboard slot",
+  "opaque_pixels": 2779,
+  "baseline_opaque_mae_0_255": 55.387429531006354,
+  "fixed_opaque_mae_0_255": 4.447762984286914
+}
