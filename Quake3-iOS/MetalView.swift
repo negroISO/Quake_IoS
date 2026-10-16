@@ -5016,6 +5016,15 @@ struct MetalView: UIViewRepresentable {
         private var worldASBuilt = false
         private var worldASGeneration: UInt32 = 0
         private var rtWorldBulges: [Int: SIMD3<Float>] = [:]
+        private struct RTWaterWave {
+            let divisor: Float
+            let base: Float
+            let amplitude: Float
+            let phase: Float
+            let frequency: Float
+        }
+        private var rtWaterWaves: [Int: RTWaterWave] = [:]
+        private let rtWaterEnabled = ProcessInfo.processInfo.environment["Q3_RT_WATER"] != "0"
         private var rtWorldGeometryTime: Float?
         private var rtPreviousWorldVertexBuffer: MTLBuffer?
         private var rtASVertexBuffer: MTLBuffer?
@@ -7069,11 +7078,13 @@ struct MetalView: UIViewRepresentable {
             struct RTWorldTraceResult {
                 intersection_result<triangle_data> hit;
                 float3 additiveRGB;
+                float3 transmission;
+                intersection_result<triangle_data> waterHit;
                 bool exhausted;
             };
 
             // Same default rtIntersect boundary as before. Secondary queries
-            // skip only explicitly validated flame carriers; raster culling and
+            // pass validated flame/water layers; raster culling and
             // the older generic additive skip remain primary-ray behavior only.
             __attribute__((noinline)) RTWorldTraceResult rtTraceWorld(
                 ray r, acceleration_structure<> worldAS,
@@ -7084,6 +7095,8 @@ struct MetalView: UIViewRepresentable {
                 RTWorldTraceResult result = {};
                 result.hit.type = intersection_type::none;
                 result.hit.distance = r.max_distance;
+                result.waterHit.type = intersection_type::none;
+                result.transmission = float3(1.0);
                 if (!(r.max_distance > r.min_distance)) return result;
                 result.hit = rtIntersect(r, worldAS);
                 float minDistance = r.min_distance;
@@ -7092,12 +7105,41 @@ struct MetalView: UIViewRepresentable {
                     uint tri = result.hit.primitive_id;
                     RTPrimitiveMaterial mat = materials[tri];
                     bool carrier = mat.additiveCarrier.x != 0u;
+                    bool water = mat.materialFlags.w == 3u;
                     bool culled = primaryRay && rtPrimaryRasterCulled(tri, r.direction,
                                                                       indices, vertices, materials);
                     float blend = mat.materialParams.y;
                     bool legacyAdditive = primaryRay &&
                         (abs(blend - 1.0) < 0.5 || abs(blend - 5.0) < 0.5);
-                    if (!carrier && !culled && !legacyAdditive) return result;
+                    if (!water && !carrier && !culled && !legacyAdditive) return result;
+                    if (water && !culled) {
+                        if (result.waterHit.type == intersection_type::none) result.waterHit = result.hit;
+                        uint i0 = indices[tri * 3u];
+                        uint i1 = indices[tri * 3u + 1u];
+                        uint i2 = indices[tri * 3u + 2u];
+                        float2 b = result.hit.triangle_barycentric_coord;
+                        float2 uv = vertices[i0].texCoord * (1.0 - b.x - b.y) +
+                                    vertices[i1].texCoord * b.x + vertices[i2].texCoord * b.y;
+                        float3 position = r.origin + r.direction * result.hit.distance;
+                        constexpr sampler waterSampler(filter::linear, address::repeat);
+                        float3 filter = float3(1.0);
+                        float3 highlight = float3(0.0);
+                        uint record = tri;
+                        for (uint layerIndex = 0u; layerIndex < 4u && record != 0xffffffffu; ++layerIndex) {
+                            RTPrimitiveMaterial layer = materials[record];
+                            float2 layerUV = uv;
+                            for (uint i = 0; i < min(layer.tcModCount, 4u); ++i) {
+                                float4 params = i == 0u ? layer.tcModParams0 : (i == 1u ? layer.tcModParams1 : (i == 2u ? layer.tcModParams2 : layer.tcModParams3));
+                                layerUV = rtApplyTcMod(layerUV, position, int(layer.tcModTypes[i]), params, sceneTime);
+                            }
+                            float3 sample = texTable.albedo[layer.albedoSlot].sample(waterSampler, layerUV).rgb;
+                            if (layer.materialParams.y == 5.0 || layer.materialParams.y == 1.0) highlight += sample;
+                            else { filter *= sample; highlight *= sample; }
+                            record = layer._pad0;
+                        }
+                        if (gatherAdditive) result.additiveRGB += result.transmission * highlight;
+                        result.transmission *= filter;
+                    }
                     if (carrier && !culled && gatherAdditive) {
                         uint i0 = indices[tri * 3u];
                         uint i1 = indices[tri * 3u + 1u];
@@ -7109,10 +7151,10 @@ struct MetalView: UIViewRepresentable {
                         float3 position = r.origin + r.direction * result.hit.distance;
                         // Start at the primitive root: adjacent animMap frames
                         // with inverse-saw/saw weights, then the flameball stage.
-                        result.additiveRGB += rtPostLightmapAdditive(baseUV, position, sceneTime,
+                        result.additiveRGB += result.transmission * rtPostLightmapAdditive(baseUV, position, sceneTime,
                                                                      tri, materials, texTable);
                     }
-                    float step = (carrier || culled) ? max(0.001, result.hit.distance * 1.0e-6) : 0.5;
+                    float step = (water || carrier || culled) ? max(0.001, result.hit.distance * 1.0e-6) : 0.5;
                     float nextMin = max(result.hit.distance + step, minDistance + step);
                     if (!isfinite(nextMin)) break;
                     if (nextMin >= r.max_distance) {
@@ -7129,17 +7171,100 @@ struct MetalView: UIViewRepresentable {
                 if (result.hit.type == intersection_type::triangle) {
                     RTPrimitiveMaterial mat = materials[result.hit.primitive_id];
                     float blend = mat.materialParams.y;
-                    bool rejected = mat.additiveCarrier.x != 0u || (primaryRay &&
+                    bool rejected = mat.materialFlags.w == 3u || mat.additiveCarrier.x != 0u || (primaryRay &&
                         ((abs(blend - 1.0) < 0.5 || abs(blend - 5.0) < 0.5) ||
                          rtPrimaryRasterCulled(result.hit.primitive_id, r.direction, indices, vertices, materials)));
                     if (rejected) {
                         result.exhausted = true;
                         result.additiveRGB = float3(0.0);
+                        result.transmission = float3(0.0);
                         result.hit.type = intersection_type::none;
                         result.hit.distance = r.max_distance;
                     }
                 }
                 return result;
+            }
+
+            // One reflected world ray, with the same lightmap/emissive/ambient
+            // hit shading used by the existing P3 reflection path. Water crossed
+            // by this ray is filtered by rtTraceWorld rather than treated opaque.
+            float3 rtWaterReflection(ray r, acceleration_structure<> worldAS,
+                                     const device uint* indices, const device RTWorldVertex* vertices,
+                                     const device RTPrimitiveMaterial* materials, const device RTTexTable& texTable,
+                                     texturecube<float> envCube, constant RayTracingUniforms& uniforms,
+                                     acceleration_structure<> entityAS, bool includeEntities,
+                                     const device uint* entityIndices, const device RTEntityVertex* entityVertices,
+                                     const device RTEntityPrimitiveMaterial* entityMaterials,
+                                     device atomic_uint* counters) {
+                constexpr sampler repeatSampler(filter::linear, address::repeat);
+                constexpr sampler clampSampler(filter::linear, address::clamp_to_edge);
+                auto trace = rtTraceWorld(r, worldAS, indices, vertices, materials, texTable,
+                                          uniforms.sceneAnimationTime.x, false, true);
+                auto hit = trace.hit;
+                if (trace.exhausted) return float3(0.0);
+                float3 color = is_null_texture(envCube) ? float3(0.03) : envCube.sample(clampSampler, r.direction).rgb;
+                float3 entityAdditive = float3(0.0);
+                if (includeEntities) {
+                    float end = hit.type == intersection_type::triangle ? hit.distance : r.max_distance;
+                    float start = r.min_distance;
+                    for (uint i = 0u; i < 8u && start < end; ++i) {
+                        if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[8], 1u, memory_order_relaxed);
+                        auto entityHit = rtIntersect(ray(r.origin, r.direction, start, end), entityAS);
+                        if (entityHit.type != intersection_type::triangle) break;
+                        if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[9], 1u, memory_order_relaxed);
+                        auto shaded = rtShadeEntityReflection(entityHit.primitive_id, entityHit.distance,
+                                                              r.origin, r.direction, entityHit.triangle_barycentric_coord,
+                                                              entityIndices, entityVertices, entityMaterials, texTable, repeatSampler);
+                        start = entityHit.distance + 0.05;
+                        if ((shaded.flags & 3u) != 3u) continue;
+                        auto visible = rtTraceWorld(ray(r.origin, r.direction, r.min_distance, entityHit.distance),
+                                                    worldAS, indices, vertices, materials, texTable,
+                                                    uniforms.sceneAnimationTime.x, false, true);
+                        if (visible.exhausted) return float3(0.0);
+                        if ((shaded.flags & 4u) != 0u) {
+                            if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[11], 1u, memory_order_relaxed);
+                            entityAdditive += visible.transmission * shaded.color;
+                            continue;
+                        }
+                        if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[10], 1u, memory_order_relaxed);
+                        return visible.transmission * shaded.color + visible.additiveRGB + entityAdditive;
+                    }
+                }
+                if (hit.type == intersection_type::triangle) {
+                    RTPrimitiveMaterial mat = materials[hit.primitive_id];
+                    if (mat.albedoSlot < 176u && mat.materialFlags.x == 0u) {
+                        uint i0 = indices[hit.primitive_id * 3u];
+                        uint i1 = indices[hit.primitive_id * 3u + 1u];
+                        uint i2 = indices[hit.primitive_id * 3u + 2u];
+                        float2 b = hit.triangle_barycentric_coord;
+                        float w = 1.0 - b.x - b.y;
+                        float2 baseUV = vertices[i0].texCoord * w + vertices[i1].texCoord * b.x + vertices[i2].texCoord * b.y;
+                        float2 lmUV = vertices[i0].lightmapTexCoord * w + vertices[i1].lightmapTexCoord * b.x + vertices[i2].lightmapTexCoord * b.y;
+                        float3 position = r.origin + r.direction * hit.distance;
+                        float2 uv = baseUV;
+                        for (uint i = 0u; i < min(mat.tcModCount, 4u); ++i) {
+                            float4 params = i == 0u ? mat.tcModParams0 : (i == 1u ? mat.tcModParams1 : (i == 2u ? mat.tcModParams2 : mat.tcModParams3));
+                            uv = rtApplyTcMod(uv, position, int(mat.tcModTypes[i]), params, uniforms.sceneAnimationTime.x);
+                        }
+                        if (mat.spriteAtlasParams.x > 0.5) {
+                            float2 grid = mat.spriteAtlasParams.xy;
+                            float frame = fmod(floor(uniforms.sceneAnimationTime.y * mat.spriteAtlasParams.z), max(1.0, grid.x * grid.y));
+                            uv = (fract(uv) + float2(fmod(frame, grid.x), floor(frame / grid.x))) / grid;
+                        }
+                        uv = rtParallaxOcclusionUV(mat, uv, texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -r.direction));
+                        float4 sample = texTable.albedo[mat.albedoSlot].sample(repeatSampler, uv);
+                        float3 albedo = rtCompositeClassicLayers(sample, baseUV, position, uniforms.sceneAnimationTime.x,
+                                                                 mat._pad0, materials, texTable, repeatSampler,
+                                                                 rtHeightViewTS(vertices, indices, hit.primitive_id, -r.direction),
+                                                                 rtVertexColor(vertices, indices, hit.primitive_id, b), mat.alphaTcModControl.z).rgb;
+                        float3 lightmap = mat.lightmapSlot < 64u ? texTable.lightmap[mat.lightmapSlot].sample(clampSampler, lmUV).rgb : float3(1.0);
+                        color = albedo * rtLightmapFactor(mat, lightmap, 1.0, uniforms.rtToneParams.z);
+                        if (mat.materialFlags.y != 0u) color += rtEmissionSample(texTable, mat, albedo, repeatSampler, uv) * mat.materialParams.x;
+                        color += rtPostLightmapAdditive(baseUV, position, uniforms.sceneAnimationTime.x, mat.postLightmapLayer.x, materials, texTable);
+                        color += min(albedo * (uniforms.rtToneParams.z * max(uniforms.rtGIParams.x, 0.0) * 3.0), float3(max(uniforms.rtGIParams.y, 0.05)));
+                    }
+                }
+                return color * trace.transmission + trace.additiveRGB + entityAdditive;
             }
 
             kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
@@ -7191,6 +7316,8 @@ struct MetalView: UIViewRepresentable {
                 auto hit = primaryTrace.hit;
                 bool primaryCullUnresolved = primaryTrace.exhausted;
                 float3 primaryAdditive = primaryTrace.additiveRGB;
+                float3 primaryTransmission = primaryTrace.transmission;
+                auto primaryWaterHit = primaryTrace.waterHit;
                 float entityASMode = round(uniforms.fovParams.w);
                 bool entityPrimaryEnabled = (entityASMode == 1.0 || entityASMode == 3.0);
                 bool entityReflectionEnabled = (entityASMode == 2.0 || entityASMode == 3.0);
@@ -7209,6 +7336,8 @@ struct MetalView: UIViewRepresentable {
                     auto visibleTrace = rtTraceWorld(visibleRay, worldAS, indices, vertices, primitiveMaterials,
                                                      texTable, uniforms.sceneAnimationTime.x, true, true);
                     primaryAdditive = visibleTrace.additiveRGB;
+                    primaryTransmission = visibleTrace.transmission;
+                    primaryWaterHit = visibleTrace.waterHit;
                     primaryCullUnresolved = visibleTrace.exhausted;
                 }
                 float3 color;
@@ -7645,7 +7774,7 @@ struct MetalView: UIViewRepresentable {
                                                             bool bShadowBlocked = bShadowTrace.exhausted || (bsh.type == intersection_type::triangle &&
                                                                                   primitiveMaterials[bsh.primitive_id].materialFlags.x == 0);
                                                             if (!bShadowBlocked) {
-                                                                bDirectIncident += directGI * uniforms.rtPBRGlobal.w;
+                                                                bDirectIncident += directGI * bShadowTrace.transmission * uniforms.rtPBRGlobal.w;
                                                             }
                                                         }
                                                     }
@@ -7798,7 +7927,7 @@ struct MetalView: UIViewRepresentable {
                                                                                 bool sShadowBlocked = sShadowTrace.exhausted || (ssh.type == intersection_type::triangle &&
                                                                                                       primitiveMaterials[ssh.primitive_id].materialFlags.x == 0);
                                                                                 if (!sShadowBlocked) {
-                                                                                    sDirectIncident += sDirect * uniforms.rtPBRGlobal.w;
+                                                                                    sDirectIncident += sDirect * sShadowTrace.transmission * uniforms.rtPBRGlobal.w;
                                                                                 }
                                                                             }
                                                                         }
@@ -7818,7 +7947,7 @@ struct MetalView: UIViewRepresentable {
                                                     } else if (!secondTrace.exhausted && !is_null_texture(envCube)) {
                                                         secondRadiance = envCube.sample(envSampler, secondDir).rgb * 0.06;
                                                     }
-                                                    secondRadiance += secondTrace.additiveRGB;
+                                                    secondRadiance = secondRadiance * secondTrace.transmission + secondTrace.additiveRGB;
                                                     float giCeilingInner = max(uniforms.rtGIParams.y, 0.05);
                                                     bounceRadiance += min(bAlbedoSample.rgb * bAlphaWeight * secondRadiance,
                                                                           float3(giCeilingInner));
@@ -7835,7 +7964,7 @@ struct MetalView: UIViewRepresentable {
                                 } else if (!bounceTrace.exhausted && !is_null_texture(envCube)) {
                                     bounceRadiance = envCube.sample(envSampler, bounceDir).rgb * 0.06;
                                 }
-                                bounceRadiance += bounceTrace.additiveRGB;
+                                bounceRadiance = bounceRadiance * bounceTrace.transmission + bounceTrace.additiveRGB;
                                 /* The bounce direction is cosine-hemisphere sampled at the
                                  * primary hit, so diffuse throughput collapses to the primary
                                  * albedo term (BRDF*cos/pdf = albedo). Clamp only the final
@@ -7890,7 +8019,7 @@ struct MetalView: UIViewRepresentable {
                                 } else if (!bounceTrace.exhausted) {
                                     indirect = float3(0.01, 0.015, 0.025);
                                 }
-                                indirect += bounceTrace.additiveRGB * 0.22;
+                                indirect = indirect * bounceTrace.transmission + bounceTrace.additiveRGB * 0.22;
                                 color += albedoSample.rgb * indirect;
                             }
                             /* P1 — NEE direct lighting from the RTX Remix
@@ -7922,7 +8051,7 @@ struct MetalView: UIViewRepresentable {
                                                              primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
                                         if (!shadowBlocked) {
                                             if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[2], 1u, memory_order_relaxed); }
-                                            direct += rtLights[0].colorIntensity.rgb *
+                                            direct += shadowTrace.transmission * rtLights[0].colorIntensity.rgb *
                                                       (rtLights[0].colorIntensity.w * 0.3 * lightScale) * ndl;
                                         } else {
                                             if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[1], 1u, memory_order_relaxed); }
@@ -7985,7 +8114,7 @@ struct MetalView: UIViewRepresentable {
                                             bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
                                                                  primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
                                             if (!shadowBlocked) {
-                                                direct += Lgt.colorIntensity.rgb * min(E * ndl, 3.0);
+                                                direct += shadowTrace.transmission * Lgt.colorIntensity.rgb * min(E * ndl, 3.0);
                                             }
                                         }
                                     }
@@ -8010,15 +8139,17 @@ struct MetalView: UIViewRepresentable {
                                     float3 delta = light.posRadius.xyz - hitPos;
                                     float distance = length(delta);
                                     bool blocked = false;
+                                    float3 visibility = float3(1.0);
                                     if (distance > 1.0) {
                                         ray shadowRay(hitPos + N * 0.75, delta / distance, 0.1, max(distance - 1.0, 0.2));
                                         auto gameplayShadowTrace = rtTraceWorld(shadowRay, worldAS, indices, vertices, primitiveMaterials,
                                                                         texTable, uniforms.sceneAnimationTime.x, false, false);
                                         auto shadowHit = gameplayShadowTrace.hit;
+                                        visibility = gameplayShadowTrace.transmission;
                                         blocked = gameplayShadowTrace.exhausted || (shadowHit.type == intersection_type::triangle &&
                                                   primitiveMaterials[shadowHit.primitive_id].materialFlags.x == 0);
                                     }
-                                    if (!blocked) { gameplay += light.colorIntensity.rgb * weight; }
+                                    if (!blocked) { gameplay += visibility * light.colorIntensity.rgb * weight; }
                                 }
                                 color += min(gameplay, float3(0.85)) * lightScale * uniforms.rtPBRGlobal.w;
                             }
@@ -8132,7 +8263,7 @@ struct MetalView: UIViewRepresentable {
                                                 float geometry = ndl * cosEmit / d2;
                                                 float3 brdf = albedoSample.rgb * (1.0 / 3.14159265);
                                                 if (dot(emissionRadiance, float3(0.2126, 0.7152, 0.0722)) > 1.0e-5) {
-                                                    float3 nee = emissionRadiance *
+                                                    float3 nee = shadowTrace.transmission * emissionRadiance *
                                                                  brdf *
                                                                  (geometry * area / pdfSelect);
                                                     // Same direct-light rebalance scalar as authored local lights.
@@ -8167,6 +8298,7 @@ struct MetalView: UIViewRepresentable {
                                                                         texTable, uniforms.sceneAnimationTime.x, false, true);
                                     auto rh = reflectionTrace.hit;
                                     float3 worldAdditiveReflection = reflectionTrace.additiveRGB;
+                                    float3 worldReflectionTransmission = reflectionTrace.transmission;
                                     bool entityReflCounter = uniforms.rtEntityReflectionParams.y > 0.5;
                                     bool entityReflectionRequested = entityReflectionEnabled ||
                                         uniforms.rtEntityReflectionParams.z > 0.5;
@@ -8265,6 +8397,7 @@ struct MetalView: UIViewRepresentable {
                                             auto visibleTrace = rtTraceWorld(visibleRay, worldAS, indices, vertices, primitiveMaterials,
                                                                              texTable, uniforms.sceneAnimationTime.x, false, true);
                                             worldAdditiveReflection = visibleTrace.additiveRGB;
+                                            worldReflectionTransmission = visibleTrace.transmission;
                                             break;
                                         }
                                     }
@@ -8366,7 +8499,7 @@ struct MetalView: UIViewRepresentable {
                                         float3 reflGI = reflectionGIAlbedo * (ambientFloor * giStrength);
                                         reflColor += min(reflGI, float3(giCeiling));
                                     }
-                                    reflColor += worldAdditiveReflection;
+                                    reflColor = reflColor * worldReflectionTransmission + worldAdditiveReflection;
                                     // Fresnel-Schlick; F0 0.04 dielectric → albedo for metal.
                                     float ndv = max(dot(N, V), 0.0);
                                     float3 F0 = mix(float3(0.04), albedoSample.rgb, metal);
@@ -8402,6 +8535,52 @@ struct MetalView: UIViewRepresentable {
                     outputAlpha = (!primaryCullUnresolved && uniforms.rtAtmosphereParams.x > 0.0)
                         ? saturate(uniforms.rtAtmosphereParams.z)
                         : 0.0;
+                }
+                if (!primaryCullUnresolved && outputAlpha > 0.0) {
+                    color *= primaryTransmission;
+                    if (primaryWaterHit.type == intersection_type::triangle) {
+                        uint tri = primaryWaterHit.primitive_id;
+                        uint i0 = indices[tri * 3u], i1 = indices[tri * 3u + 1u], i2 = indices[tri * 3u + 2u];
+                        float3 p0 = float3(vertices[i0].position), p1 = float3(vertices[i1].position), p2 = float3(vertices[i2].position);
+                        float3 N = normalize(cross(p1 - p0, p2 - p0));
+                        if (dot(N, rayDir) > 0.0) N = -N;
+                        float3 position = r.origin + r.direction * primaryWaterHit.distance;
+                        if (uniforms.rtLightParams.z > 0.5) {
+                            float3 R = reflect(rayDir, N);
+                            bool entityGate = 0.03 <= clamp(uniforms.rtEntityReflectionParams.x, 0.0, 1.0);
+                            // Keep secondary entity-AS demand alive for water even
+                            // when the submerged floor itself is not reflective.
+                            if (uniforms.rtEntityReflectionParams.z > 0.5 && uniforms.rtEntityReflectionParams.y > 0.5) {
+                                atomic_fetch_add_explicit(&rtShadowCounters[4], 1u, memory_order_relaxed);
+                                atomic_fetch_add_explicit(&rtShadowCounters[5], 1u, memory_order_relaxed);
+                                atomic_fetch_add_explicit(&rtShadowCounters[entityGate ? 6 : 7], 1u, memory_order_relaxed);
+                                atomic_fetch_add_explicit(&rtShadowCounters[12], 1u, memory_order_relaxed);
+                            }
+                            float3 reflected = rtWaterReflection(ray(position + N * 0.05, R, 0.01, 20000.0),
+                                                                worldAS, indices, vertices, primitiveMaterials, texTable, envCube, uniforms,
+                                                                entityAS, entityReflectionEnabled && entityGate, entityIndices, entityVertices, entityPrimitiveMaterials, rtShadowCounters);
+                            // Dielectric water F0 for IOR1.333; no metallic tint.
+                            float fresnel = 0.02037 + 0.97963 * pow(1.0 - saturate(dot(N, -rayDir)), 5.0);
+                            color = mix(color, reflected, fresnel);
+                        }
+                        // Export the moving interface, not its static submerged
+                        // background, for depth/normal/motion and history rejection.
+                        float2 b = primaryWaterHit.triangle_barycentric_coord;
+                        float3 previousPosition = float3(previousWorldVertices[i0].position) * (1.0 - b.x - b.y) +
+                                                  float3(previousWorldVertices[i1].position) * b.x + float3(previousWorldVertices[i2].position) * b.y;
+                        float4 pc = uniforms.prevViewProjection * float4(previousPosition, 1.0);
+                        float2 previousUV = float2(pc.x, -pc.y) / max(pc.w, 1.0e-6) * 0.5 + 0.5;
+                        gMotionValue = curUv + uniforms.jitterNearFar.xy - previousUV;
+                        gNormalValue = N;
+                        mappedNormalDebugValue = N;
+                        gAlbedoValue = primaryTransmission;
+                        gRoughnessValue = 0.03;
+                        gMaterialSlotValue = primitiveMaterials[tri].albedoSlot;
+                        gReactiveValue = 1.0;
+                        gHasPrimaryHit = true;
+                        primaryDistance = primaryWaterHit.distance;
+                    }
+                    color += primaryAdditive;
                 }
                 if (!gHasPrimaryHit) {
                     primaryDistance = uniforms.jitterNearFar.w;
@@ -8471,7 +8650,6 @@ struct MetalView: UIViewRepresentable {
                 // GL_ONE/ONE adds RGB over the shaded background. Black
                 // flame texels contribute zero; do not turn the carrier quad
                 // into an alpha mask or a rectangle of raster fallback.
-                if (!primaryCullUnresolved && outputAlpha > 0.0) color += primaryAdditive;
                 if (uniforms.rtAtmosphereParams.x > 0.0) {
                     float density = max(uniforms.rtAtmosphereParams.x, 0.0);
                     float fogMax = saturate(uniforms.rtAtmosphereParams.w);
@@ -8977,7 +9155,8 @@ struct MetalView: UIViewRepresentable {
             let layerDrawCount = Q3MetalRenderer_GetWorldAllDrawCommands().map { pointer in
                 UnsafeBufferPointer(start: pointer, count: allDrawCount).reduce(0) { count, draw in
                     count + ((draw.flags & (UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS) |
-                                           UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS))) != 0 ? 1 : 0)
+                                           UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS) |
+                                           UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER))) != 0 ? 1 : 0)
                 }
             } ?? 0
             let materialCapacity = primitiveCount + layerDrawCount
@@ -9020,12 +9199,14 @@ struct MetalView: UIViewRepresentable {
                     rtClassicAnimMapHandles.insert(stage.textureHandle)
                 }
             }
-            for draw in draws where (draw.flags & classicLayersBit) != 0 {
+            for draw in draws where (draw.flags & classicLayersBit) != 0 ||
+                (rtWaterEnabled && (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0) {
                 if let stage = Self.rtRepresentativeStage(for: draw), stage.useLightmap == 0 {
                     rtClassicLayerHandles.insert(stage.textureHandle)
                 }
             }
             var nextLayerRecord = primitiveCount
+            var lastWaterLayerByFirstIndex: [UInt32: Int] = [:]
             var lastLayerByFirstIndex: [UInt32: Int] = [:]
             var lastPostLightmapLayerByFirstIndex: [UInt32: Int] = [:]
             var postLightmapRecordCount = 0
@@ -9149,7 +9330,8 @@ struct MetalView: UIViewRepresentable {
                 let isClassicLayer = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0
                 let isPostLightmapLayer = Self.isRTPostLightmapLayer(stage, drawFlags: draw.flags)
                 let isClassicAnimMap = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0
-                let materialHandle = pbrMaterialsEnabled && !isClassicLayer && !isPostLightmapLayer && !isClassicAnimMap
+                let isWater = rtWaterEnabled && (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0
+                let materialHandle = pbrMaterialsEnabled && !isWater && !isClassicLayer && !isPostLightmapLayer && !isClassicAnimMap
                     ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
                 if stage.useLightmap == 0 && stage.textureHandle != 0 {
                     albedoWeights[materialHandle, default: 0] += triCount
@@ -9208,6 +9390,20 @@ struct MetalView: UIViewRepresentable {
             if log && validCarrierFirstIndices.count != carrierHandlesByFirstIndex.count {
                 print("[RT-FLAME] incomplete stage bindings surfaces=\(carrierHandlesByFirstIndex.count - validCarrierFirstIndices.count); raster-preserve fallback remains unverified")
             }
+            var waterHandlesByFirstIndex: [UInt32: [UInt32]] = [:]
+            var unsupportedWaterWaves = Set<UInt32>()
+            for draw in draws where (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0 {
+                if let stage = Self.rtRepresentativeStage(for: draw) {
+                    waterHandlesByFirstIndex[draw.firstIndex, default: []].append(stage.textureHandle)
+                    if stage.deformWaveFunc != 0 && stage.deformWaveFunc != 1 {
+                        unsupportedWaterWaves.insert(draw.firstIndex)
+                    }
+                }
+            }
+            let validWaterFirstIndices = Set(waterHandlesByFirstIndex.compactMap { first, handles in
+                handles.count == 4 && !unsupportedWaterWaves.contains(first) &&
+                    handles.allSatisfy({ albedoSlots[$0] != nil }) ? first : nil
+            })
             var assigned = 0
             var skippedOverwrite = 0
             for draw in draws where draw.indexCount >= 3 {
@@ -9219,7 +9415,8 @@ struct MetalView: UIViewRepresentable {
                 let isClassicLayer = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0
                 let isPostLightmapLayer = Self.isRTPostLightmapLayer(stage, drawFlags: draw.flags)
                 let isClassicAnimMap = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0
-                let materialHandle = pbrMaterialsEnabled && !isClassicLayer && !isPostLightmapLayer && !isClassicAnimMap
+                let isWater = rtWaterEnabled && (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0
+                let materialHandle = pbrMaterialsEnabled && !isWater && !isClassicLayer && !isPostLightmapLayer && !isClassicAnimMap
                     ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
                 if (draw.flags & carrierBit) != 0 && !validCarrierFirstIndices.contains(draw.firstIndex) { continue }
                 let aSlotOptional = albedoSlots[materialHandle]
@@ -9233,6 +9430,37 @@ struct MetalView: UIViewRepresentable {
                 if !isSkyDraw && aSlotOptional == nil { continue }
                 let aSlot = aSlotOptional ?? 0
                 let lSlot = lSlotOptional ?? invalid
+                if isWater && validWaterFirstIndices.contains(draw.firstIndex) {
+                    let firstTri = Int(draw.firstIndex / 3)
+                    let end = min(firstTri + Int(draw.indexCount / 3), primitiveCount)
+                    guard firstTri < end else { continue }
+                    let chain = Self.fillTcMods(stage)
+                    var layer = invalidMaterial
+                    layer.albedoSlot = aSlot
+                    layer.materialFlags.w = 3 // Complete authored RT water chain.
+                    layer.materialParams.y = Float(Self.worldBlendClass(for: stage))
+                    layer.tcModCount = UInt32(max(0, min(Int(chain.count), 4)))
+                    layer.tcModTypes = SIMD4(stage.tcMods.0.type, stage.tcMods.1.type, stage.tcMods.2.type, stage.tcMods.3.type)
+                    layer.tcModParams0 = chain.p0
+                    layer.tcModParams1 = chain.p1
+                    layer.tcModParams2 = chain.p2
+                    layer.tcModParams3 = chain.p3
+                    layer.rasterCullMode.x = stage.cullMode
+                    if let previous = lastWaterLayerByFirstIndex[draw.firstIndex] {
+                        guard nextLayerRecord < materialCapacity else { continue }
+                        materials[nextLayerRecord] = layer
+                        if previous == firstTri {
+                            for tri in firstTri..<end { materials[tri]._pad0 = UInt32(nextLayerRecord) }
+                        } else { materials[previous]._pad0 = UInt32(nextLayerRecord) }
+                        lastWaterLayerByFirstIndex[draw.firstIndex] = nextLayerRecord
+                        nextLayerRecord += 1
+                    } else {
+                        for tri in firstTri..<end { materials[tri] = layer }
+                        lastWaterLayerByFirstIndex[draw.firstIndex] = firstTri
+                        assigned += end - firstTri
+                    }
+                    continue
+                }
                 if isPostLightmapLayer {
                     let firstTri = Int(draw.firstIndex / 3)
                     let end = min(firstTri + Int(draw.indexCount / 3), primitiveCount)
@@ -9448,7 +9676,8 @@ struct MetalView: UIViewRepresentable {
                     tcModCount: tcCount,
                     _pad0: invalid,
                     alphaTcModControl: SIMD4<Float>(alphaThreshold, Float(tcCount), (isClassicLayer || isClassicAnimMap) ? Float(stage.rgbGen) : 0, 0),
-                    // flags: x=sky, y=emissive, z=alpha-test, w=1 translucent / 2 raster water.
+                    // flags: x=sky, y=emissive, z=alpha-test; w=1 translucent,
+                    // 2 raster water fallback, 3 complete RT water (built above).
                     // RT shades blended/translucent world surfaces with partial alpha
                     // so grates/flames/portals preserve raster behind them.
                     materialFlags: SIMD4<UInt32>(isSkyDraw ? 1 : 0,
@@ -9551,6 +9780,7 @@ struct MetalView: UIViewRepresentable {
                 }
             }
             if log {
+                print("[RT-WATER] enabled=\(rtWaterEnabled ? 1 : 0) completeSurfaces=\(lastWaterLayerByFirstIndex.count) candidateSurfaces=\(waterHandlesByFirstIndex.count) waveVertices=\(rtWaterWaves.count)")
                 print("[RT-LAYERS] map=\(currentRTMapName()) classicTextures=\(rtClassicLayerHandles.count) overlayRecords=\(nextLayerRecord - primitiveCount) surfaces=\(lastLayerByFirstIndex.count)")
                 print("[RT-POST-LAYERS] map=\(currentRTMapName()) records=\(postLightmapRecordCount) surfaces=\(lastPostLightmapLayerByFirstIndex.count) stageTextures=\(rtPostLightmapLayerHandles.count)")
                 let carrierCount = (0..<primitiveCount).reduce(0) { count, tri in
@@ -10011,12 +10241,21 @@ struct MetalView: UIViewRepresentable {
         // current and previous attribute buffers until GPU consumers finish.
         private func deformedRTWorldVertices(device: MTLDevice, time: Float) -> MTLBuffer? {
             guard let source = worldVertexBuffer else { return nil }
-            guard !rtWorldBulges.isEmpty else { return source }
+            guard !rtWorldBulges.isEmpty || !rtWaterWaves.isEmpty else { return source }
             guard let buffer = device.makeBuffer(bytes: source.contents(), length: source.length,
                                                   options: .storageModeShared) else { return nil }
             buffer.label = "Q3.RT.worldVertices.deformed"
             let vertices = buffer.contents().bindMemory(to: GPUWorldVertex.self,
                                                          capacity: source.length / MemoryLayout<GPUWorldVertex>.stride)
+            for (index, wave) in rtWaterWaves {
+                let normal = vertices[index].normal
+                let length = simd_length(normal)
+                if length > 1e-4 {
+                    let p = vertices[index].position
+                    let phase = (p.x + p.y + p.z) / wave.divisor + wave.phase + time * wave.frequency
+                    vertices[index].position += (normal / length) * (wave.base + wave.amplitude * sin(phase * 2 * .pi))
+                }
+            }
             for (index, bulge) in rtWorldBulges {
                 let normal = vertices[index].normal
                 let normalLength = simd_length(normal)
@@ -10040,13 +10279,13 @@ struct MetalView: UIViewRepresentable {
             geometry.opaque = true
             let descriptor = MTLPrimitiveAccelerationStructureDescriptor()
             descriptor.geometryDescriptors = [geometry]
-            if !rtWorldBulges.isEmpty { descriptor.usage = .refit }
+            if !rtWorldBulges.isEmpty || !rtWaterWaves.isEmpty { descriptor.usage = .refit }
             return descriptor
         }
 
         private func refitRTWorldGeometry(device: MTLDevice, commandBuffer: MTLCommandBuffer,
                                             accelerationStructure: MTLAccelerationStructure) -> Bool {
-            guard !rtWorldBulges.isEmpty else { return true }
+            guard !rtWorldBulges.isEmpty || !rtWaterWaves.isEmpty else { return true }
             let time = Q3MetalRenderer_GetFrameSnapshot()?.pointee.shaderTime ?? 0
             guard rtWorldGeometryTime != time else {
                 // A repeated snapshot (including a frozen demo) has no new
@@ -10102,6 +10341,7 @@ struct MetalView: UIViewRepresentable {
             var surfaceOwned = [Bool](repeating: false, count: indexCount / 3)
             var fogOwned = surfaceOwned
             rtWorldBulges.removeAll(keepingCapacity: true)
+            rtWaterWaves.removeAll(keepingCapacity: true)
             let fogOnly = UInt32(Q3_METAL_WORLD_DRAWFLAG_FOG_ONLY)
             for draw in UnsafeBufferPointer(start: allDraws, count: Int(Q3MetalRenderer_GetWorldAllDrawCommandCount())) {
                 let first = Int(draw.firstIndex)
@@ -10114,6 +10354,14 @@ struct MetalView: UIViewRepresentable {
                 guard !isFog else { continue }
                 for stageIndex in 0..<min(Int(draw.stageCount), Int(Q3_METAL_MAX_STAGES)) {
                     let stage = Self.worldStage(draw, stageIndex)
+                    if rtWaterEnabled && (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0 && stage.deformWaveFunc == 1 {
+                        let wave = RTWaterWave(divisor: max(stage.deformWaveDiv, 1e-4), base: stage.deformWaveBase,
+                                               amplitude: stage.deformWaveAmp, phase: stage.deformWavePhase, frequency: stage.deformWaveFreq)
+                        for offset in first..<end {
+                            let vertex = Int(sourceIndices[offset])
+                            if vertex < vertexCount { rtWaterWaves[vertex] = wave }
+                        }
+                    }
                     guard stage.deformBulgeWidth != 0 || stage.deformBulgeHeight != 0 else { continue }
                     let bulge = SIMD3<Float>(stage.deformBulgeWidth, stage.deformBulgeHeight, stage.deformBulgeSpeed)
                     for offset in first..<end {
@@ -19308,6 +19556,7 @@ struct MetalView: UIViewRepresentable {
             rtPreviousWorldVertexBuffer = nil
             rtWorldGeometryTime = nil
             rtWorldBulges.removeAll(keepingCapacity: true)
+            rtWaterWaves.removeAll(keepingCapacity: true)
             rtASPositionBuffer = nil
             rtASIndexBuffer = nil
             entityASDemandSuspended = false
