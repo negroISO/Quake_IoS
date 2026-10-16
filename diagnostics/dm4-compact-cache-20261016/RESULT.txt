@@ -1,0 +1,108 @@
+q3dm4 animated-material cache — Mac Catalyst, 2026-10-16
+
+Start fc3c5f82419efa5560e5407d81ceb9c587fed3e7, clean tree.
+Final source 3aaa72d863a0d4f57e40f5b1baf240b84f924c50. Local commit, no push or phone deployment.
+User requested continued Mac Catalyst work on outstanding issues. The preceding
+MetalFX report ranked large-map material-cache thrash as the next performance
+increment. No separate active stage brief exists in this checkout.
+
+Result
+q3dm4's eight animation states each contained a 94,998,816-byte primitive table.
+The 128 MiB cache retained only one, causing repeated full rebuilds. Large states
+now store exact runs of adjacent identical records; each state is 1,060 runs,
+313,760 payload bytes. All eight occupy 2,510,080 payload bytes (~2.39 MiB), plus
+small routing metadata and collection allocation overhead. Restoring a state
+expands it into a fresh immutable GPU buffer. Active/in-flight expanded buffers
+are additional to the cache payload, as were in-flight buffers previously.
+No GPU buffer is overwritten while earlier commands can still reference it.
+
+Small states (<=16 MiB) keep the existing zero-copy cache. Limits remain eight
+states/128 MiB cached payload. Compression that would increase storage falls
+back to a full buffer; oversized states are not cached. Map/AS rebuild and PBR
+routing invalidation still clear the cache. Original animation signatures,
+texture routing, layers, emissive state and entity-slot population are retained.
+Unused overlay capacity is initialized to invalid records before caching.
+Q3_RT_COMPACT_MATERIAL_CACHE=0 restores the previous full-state cache for A/B.
+Q3_RT_ANIM_MATERIAL_CACHE_DIAG=1 additionally reconstructs and byte-compares every
+new compact state against its source; eight q3dm4 states passed exactly.
+Cold states still require a full build; this removes recurring warm-cache work.
+
+Only production file changed: Quake3-iOS/MetalView.swift, CPU cache code.
+No shader math, GPU ABI, resolution, height-search, lighting defaults, geometry,
+TAA, denoiser, or motion-vector changes. Motion stays current-minus-previous,
+unjittered UV, with existing first-frame/map/cut/miss/sky rules untouched.
+
+Performance (M5 Max Catalyst Release, thermal state 0)
+Saved teleporter pose: -330.1409 1122.42126 -231.875, yaw -45.2746582,
+pitch .329589844. Drawable1280x960, high scene960x720, RT326x245 (.34),
+MetalFX Spatial, legacy TAA, reactive0. Real time,120fps limit;10s warmup then
+20s samples. Metal validation/capture disabled during measurement. Same final
+binary, order ON/OFF/OFF/ON. Frame counts from completed GPU logs / measured wall:
+
+                 fps        GPU median ms    CPU commit p95 ms   rebuilds
+old HEAD        66.08          3.31                49.55             200
+compact ON 1   119.72          3.08                10.15               0
+compact OFF 1   66.98          3.12                49.29             200
+compact OFF 2   65.03          2.76                50.60             200
+compact ON 2   119.67          3.04                10.24               0
+
+Paired average66.01 ->119.69fps (~81% gain), reaching the120fps limit. OFF spent
+9.04/9.17s rebuilding materials in each20s sample. These are short controlled
+Mac tests at one view, not iPhone results or a general120fps guarantee. GPU time
+is broadly unchanged; the improvement removes CPU preparation stalls. No native
+.gputrace claimed: this is a CPU-side optimization measured by completed frames,
+CPU rebuild/commit timing and GPU command duration.
+
+Validation / visual acceptance
+Release Catalyst build via Q3_BUILD_CONFIGURATION=Release
+./script/build_and_run.sh --build-only SUCCEEDED. Full build log in identity.json.
+12 validated launches,42 captured frames, all GPU status4, no status5/assertions/
+RT-disabling markers. API and shader validation both enabled. Native resolution
+for visual acceptance,1280x960 drawable, RTscale1. Own Q3_RT window-ID captures
+verified and inspected for q3dm4, both q3tourney5 views, NV15, q3dm1 and lifecycle.
+Fresh binary/source hashes in build-identity.json, STALE_LOG=0,bad_marker_count=0.
+
+q3dm4 OFF/ON eight-frame animation sequence: lower75% RGB-byte MAE3.65..4.31.
+Independent OFF/OFF repeat3.74..4.26: differences are comparable to unchanged
+renderer run variation (RT random sampling and some effects use wall time).
+Teleporter ROI[400:850,220:670] mean pixel temporal std11.353 OFF vs11.376 ON;
+energy animation remains active. This is animation activity, not truth error.
+q3tourney5 accepted height view MAE1.037..1.053; fog .507..515; NV15 1.675..1.678;
+q3dm1 1.086..1.116. Captures visibly preserve stationary masks, relief, fog and
+original material appearance. Sky excluded from metrics per known Catalyst bug.
+No new debug view. Byte-exact reconstruction checks supplement visual evidence.
+Lifecycle run: q3dm1 ->q3dm4, PBR off/on, q3dm4 reload, then saved viewpoint;
+new cache states reconstructed successfully and final frames passed validation.
+
+Artifacts and reproduction
+build/dm4-compact-cache-20261016/ contains perf logs/manifests, comparison.png,
+owned-windows.png and harnesses. Raw validated frames/logs/manifests are under
+build/saved-map-materials-20261014/frames/*_compact_*.
+python3 build/dm4-compact-cache-20261016/perf.py <new-name> metalfx high .34
+Q3_RT_COMPACT_MATERIAL_CACHE=0 gives the previous cache; default is1.
+Pillow Python: /Users/targus/.cache/uv/archive-v0/5AczrXkCpvFsJKZL/bin/python
+Run validate.py <unique-tag> 0/1, controls.py <unique-tag> 0/1, or
+transition.py <unique-tag>. Source references archived beside this report.
+git diff --check passed. No synthetic tests mirroring the cache; real8-state
+byte reconstruction, animation, lifecycle, render and timing checks were used.
+
+RAG
+Session brains_list and semantic search confirmed ddemby live. Queries covered
+outstanding saved maps, animated material cache/primitive buffers and deterministic
+capture variation. Route projects/quake3-metal-port/work/verdicts. Historical
+Stage21/43 cache/signature results useful; animation-current and noise queries
+weak. Used current source and October14/15 local diagnostic reports as authority.
+Did not restore historical stable-only hashing, which would freeze animation.
+No new platform API or external documentation dependency.
+
+Remaining ranked issues
+1. Overbright teleporter casing/emissive appearance; needs matched original/RTX
+   truth before a lighting change. This optimization intentionally preserves it.
+2. True RT filtered/deformed water and secondary-ray visibility on q3dm2; current
+   scoped raster fallback remains.
+3. Native MetalFX/ANE denoiser intermittency; Catalyst keeps existing safe fallback.
+4. Maps with more than eight distinct animation combinations can still miss this
+   bounded cache. NV15 visual control passed; no NV15 speed gain is claimed.
+No blocker for this bounded fix. Next recommended increment: matched-reference
+teleporter lighting investigation. Would another engineer notice before/after?
+YES in motion and reduced stalls; no intended static-image change.

@@ -1,0 +1,62 @@
+[
+  {
+    "fps": 66.08334643907878,
+    "median_gpu_ms": 3.31,
+    "thermal_states": [
+      "0"
+    ],
+    "bad_markers": [],
+    "name": "baseline",
+    "rebuild_events": 200,
+    "rebuild_ms": 8974.76,
+    "cpu_commit_p95": 49.55
+  },
+  {
+    "fps": 119.71974541088385,
+    "median_gpu_ms": 3.08,
+    "thermal_states": [
+      "0"
+    ],
+    "bad_markers": [],
+    "name": "compact1",
+    "rebuild_events": 0,
+    "rebuild_ms": 0,
+    "cpu_commit_p95": 10.15
+  },
+  {
+    "fps": 66.98311010903089,
+    "median_gpu_ms": 3.12,
+    "thermal_states": [
+      "0"
+    ],
+    "bad_markers": [],
+    "name": "off1",
+    "rebuild_events": 200,
+    "rebuild_ms": 9035.17,
+    "cpu_commit_p95": 49.29
+  },
+  {
+    "fps": 65.03360478074666,
+    "median_gpu_ms": 2.76,
+    "thermal_states": [
+      "0"
+    ],
+    "bad_markers": [],
+    "name": "off2",
+    "rebuild_events": 200,
+    "rebuild_ms": 9169.16,
+    "cpu_commit_p95": 50.6
+  },
+  {
+    "fps": 119.66983078025173,
+    "median_gpu_ms": 3.04,
+    "thermal_states": [
+      "0"
+    ],
+    "bad_markers": [],
+    "name": "compact2",
+    "rebuild_events": 0,
+    "rebuild_ms": 0,
+    "cpu_commit_p95": 10.24
+  }
+]

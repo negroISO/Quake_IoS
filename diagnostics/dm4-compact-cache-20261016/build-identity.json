@@ -1,0 +1,11 @@
+{
+  "start_commit": "fc3c5f82419efa5560e5407d81ceb9c587fed3e7",
+  "source_sha256": "b2a34fd55e63cfea71ef23f7bae047a179fb8210bfa3a222e314599fb445d090",
+  "binary": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+  "binary_sha256": "27e1f142a42aad55c1cca03f27284ed98237f439bfeb25c7868c415438d8362d",
+  "binary_mtime": 1792190807.0504982,
+  "build_log": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/run-20261016-174554-aXtvKS/build.log",
+  "STALE_LOG": 0,
+  "bad_marker_count": 0,
+  "final_source_commit": "3aaa72d863a0d4f57e40f5b1baf240b84f924c50"
+}

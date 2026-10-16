@@ -1,0 +1,12 @@
+from pathlib import Path
+import os,sys,json,copy
+R=Path(__file__).resolve().parents[2]
+os.environ.update(Q3_CATALYST_APP=str(R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app'),Q3_TEST_SOURCE_ID='compact-'+sys.argv[1],Q3_WINDOW_HELPER='/Users/targus/Movies/Quake3-Overnight-20261013/catalyst-motion-20261014/windows_all')
+sys.path.insert(0,str(R/'build/saved-map-materials-20261014'))
+from capture_catalyst import run
+v=json.loads((R/'build/tourney5-material-cache-20261015/views.json').read_text())[0]
+v.update(name='dm4_compact_lifecycle',map='q3dm4',pos=[-330.1409,1122.42126,-231.875,-45.2746582],extra='cl_pitchspeed .659179688;+lookdown;wait 10;-lookdown')
+v['prefix']='set r_rt_trace_scale 1;set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_taa 1;set r_rt_denoise 0;devmap q3dm1;wait 50;devmap q3dm4;wait 70;set r_pbrMaterials 0;wait 20;set r_pbrMaterials 1;wait 70'
+v['environment'].pop('Q3_DIAG_SHADER_TIME',None)
+v['environment'].update(Q3_RT_COMPACT_MATERIAL_CACHE='1',Q3_RT_ANIM_MATERIAL_CACHE_DIAG='1',Q3_CAPTURE_START_FRAME='400',Q3_CAPTURE_FRAMES='2')
+run(v,'rt',suffix='_compact_lifecycle')

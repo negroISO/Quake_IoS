@@ -1,0 +1,236 @@
+[
+  {
+    "name": "dm4_compact_lifecycle_rt_compact_lifecycle",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "400": 4,
+      "410": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_compact_lifecycle_rt_compact_lifecycle/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 35,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=bfc353447e8d1cd8 states=8 bytes=2510080 compact=1 runs=1060"
+  },
+  {
+    "name": "dm4_compact_rt_compact_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4,
+      "160": 4,
+      "170": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_compact_rt_compact_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 0,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=31db19c7899173d0 states=1 bytes=94998816 compact=0 runs=0"
+  },
+  {
+    "name": "dm4_compact_rt_compact_off_repeat",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4,
+      "160": 4,
+      "170": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_compact_rt_compact_off_repeat/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 0,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=805f14afe8e7e58c states=1 bytes=94998816 compact=0 runs=0"
+  },
+  {
+    "name": "dm4_compact_rt_compact_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4,
+      "160": 4,
+      "170": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_compact_rt_compact_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 8,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=4350a1551dd766e0 states=8 bytes=2510080 compact=1 runs=1060"
+  },
+  {
+    "name": "high_authored_rt_compact_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/high_authored_rt_compact_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 0,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=8dde43ad38612ed1 states=8 bytes=97102080 compact=0 runs=0"
+  },
+  {
+    "name": "high_authored_rt_compact_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/high_authored_rt_compact_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 0,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=8dde43ad38612ed1 states=8 bytes=97102080 compact=0 runs=0"
+  },
+  {
+    "name": "nv15_compact_control_rt_compact_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/nv15_compact_control_rt_compact_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 0,
+    "cache_last_store": null
+  },
+  {
+    "name": "nv15_compact_control_rt_compact_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/nv15_compact_control_rt_compact_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 1,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=df95735ae275591a states=1 bytes=1279608 compact=1 runs=4323"
+  },
+  {
+    "name": "q3dm1_compact_control_rt_compact_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/q3dm1_compact_control_rt_compact_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 0,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=1a1980368cb537ae states=3 bytes=125174592 compact=0 runs=0"
+  },
+  {
+    "name": "q3dm1_compact_control_rt_compact_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/q3dm1_compact_control_rt_compact_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 60,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=4acf7041353a59a2 states=8 bytes=1470528 compact=1 runs=621"
+  },
+  {
+    "name": "t5_fog_rt_compact_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/t5_fog_rt_compact_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 0,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=8dde43ad38612ed1 states=8 bytes=97102080 compact=0 runs=0"
+  },
+  {
+    "name": "t5_fog_rt_compact_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/t5_fog_rt_compact_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "byte_exact_checks": 0,
+    "cache_last_store": "[RT-MATERIAL-CACHE] store signature=8dde43ad38612ed1 states=8 bytes=97102080 compact=0 runs=0"
+  }
+]
