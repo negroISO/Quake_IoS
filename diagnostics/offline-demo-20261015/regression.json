@@ -1,0 +1,10 @@
+{
+  "mae": 0.9429014756944445,
+  "baseline": "build/saved-map-materials-20261014/frames/high_authored_rt_tourney6_pad/high_authored_rt_tourney6_pad_after_frame_000100.png",
+  "candidate": "build/saved-map-materials-20261014/frames/high_authored_rt_offline_regression/high_authored_rt_offline_regression_offline-export_frame_000100.png",
+  "status": "CAPTURED",
+  "frame_gpu_statuses": {
+    "100": 4,
+    "110": 4
+  }
+}

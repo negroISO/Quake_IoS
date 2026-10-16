@@ -1,0 +1,68 @@
+{
+  "preview-32b": {
+    "status": "complete",
+    "started": 1792117558.6560352,
+    "results": [
+      {
+        "demo": "nv15demo",
+        "directory": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/offline-demo-20261015/preview-32b/nv15demo",
+        "frames": 4,
+        "width": 2868,
+        "height": 1320,
+        "timeline": "verified rational 60-fps schedule",
+        "contiguous": true
+      },
+      {
+        "demo": "four",
+        "directory": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/offline-demo-20261015/preview-32b/four",
+        "frames": 4,
+        "width": 2868,
+        "height": 1320,
+        "timeline": "verified rational 60-fps schedule",
+        "contiguous": true
+      }
+    ],
+    "finished": 1792117603.727446
+  },
+  "preview-1": {
+    "status": "complete",
+    "started": 1792117729.5412831,
+    "results": [
+      {
+        "demo": "nv15demo",
+        "directory": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/offline-demo-20261015/preview-1/nv15demo",
+        "frames": 1,
+        "width": 2868,
+        "height": 1320,
+        "timeline": "verified rational 60-fps schedule",
+        "contiguous": true
+      },
+      {
+        "demo": "four",
+        "directory": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/offline-demo-20261015/preview-1/four",
+        "frames": 1,
+        "width": 2868,
+        "height": 1320,
+        "timeline": "verified rational 60-fps schedule",
+        "contiguous": true
+      }
+    ],
+    "finished": 1792117744.577462
+  },
+  "eof-smoke": {
+    "status": "complete",
+    "started": 1792117654.091062,
+    "results": [
+      {
+        "demo": "offline_smoke_four",
+        "directory": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/offline-demo-20261015/eof-smoke/offline_smoke_four",
+        "frames": 6,
+        "width": 2868,
+        "height": 1320,
+        "timeline": "verified rational 60-fps schedule",
+        "contiguous": true
+      }
+    ],
+    "finished": 1792117684.836975
+  }
+}

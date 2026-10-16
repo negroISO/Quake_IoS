@@ -28,6 +28,10 @@ const Q3MetalWorldDrawCmd *Q3MetalRenderer_GetWorldProbeDrawCommands(void);
 
 void Quake3_Init(const char *basePath);
 void Quake3_Frame(void);
+void Q3_OfflineAdvance(int msec);
+int Q3_OfflineDemoState(void);
+int Q3_OfflineDemoTime(void);
+const char *Q3_OfflineDemoMap(void);
 void Q3Gamepad_SetState(float leftX, float leftY, float rightX, float rightY,
                         int firePressed, int jumpPressed, int crouchPressed);
 

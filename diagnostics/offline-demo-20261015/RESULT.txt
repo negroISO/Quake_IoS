@@ -1,0 +1,82 @@
+Offline demo exporter — 2026-10-15
+Start commit 28f1d124. User requested full nv15demo and demo four/q3dm6,
+Catalyst rendering at the connected iPhone's verified 2868x1320 resolution,
+60-fps output, unlimited render time per frame, saved to the local Mac.
+
+IMPLEMENTATION
+Opt-in Q3_OFFLINE_DIR renderer mode. Exact output pixel geometry is independent
+of the Catalyst window. The engine advances once per output frame using a
+rational millisecond schedule (16/17/17 at 60 fps); sub-samples reuse the same
+snapshot. Freeze raster/entity/PBR atlas animation clocks to snapshot shader
+ time, while RT random seeds vary deterministically by output frame/sample.
+A capture-only accumulator mode computes an arithmetic mean at the same pixel,
+without cross-frame motion reprojection or neighborhood clamping. Reset history
+and Halton index per output frame. No GPU struct layouts or motion conventions
+changed: live MVs remain unjittered UV cur-minus-prev; first/cut/miss rules stay.
+
+Each sample waits for the GPU; final sample reads the drawable, encodes a PNG,
+then atomically writes image and frame metadata. GPU/RT/PNG/write failures stop
+the process. Scene time is asserted constant across samples. A native RT kernel
+failure cannot silently produce a raster-only film. 32 samples default; trace1,
+GI/height/normal/reflections enabled; neural denoise/FI/upscaling disabled.
+The existing shading/tone/gamma pipeline is retained: this is an average of
+shaded RT samples, NOT a new physically unbiased linear-radiance path tracer.
+HUD/weapon and raster-preserved effects retain existing raster rendering.
+
+script/render_offline_demos.py runs NV15 then four. Catalyst writes into its
+sandbox Documents/OfflineRenders; the host collector moves completed PNG+JSON
+pairs to the requested output every five seconds. A bounded synchronous writer
+provides backpressure; no frame-drop policy. Host verifies contiguous numbering,
+actual PNG geometry, GPU success, sample count, and every engine timestamp.
+Then ffmpeg creates a 60-fps H.264 MP4 (CRF16), retaining lossless PNG masters.
+Video is silent; no audio capture was requested in this increment. caffeinate
+keeps system/display awake while the batch lives. capture.json/batch.json expose
+progress/failures. A ten-minute no-progress watchdog catches wedged jobs. Source
+binary hash is pinned across the two jobs. Fresh directories prevent overwrite;
+interrupted jobs retain partial output, but resume is not implemented.
+
+VALIDATION
+Final Release Catalyst build PASS:
+build/local-catalyst/run-20261015-212504-pU1Hzc/build.log.
+Initial compile found Int32 denoise comparison; corrected. Initial preview ran
+before engine launch and hit sandbox output denial. Runtime checks now wait for
+an active demo; the host collector handles the sandbox boundary. Failed runs
+retained under build/offline-demo-20261015/preview-32 for provenance.
+
+API+shader-validation captures: preview-32b, 4 frames x32 samples on each demo,
+2868x1320. Maps verified maps/nv15.bsp and maps/q3dm6.bsp. All frames accepted
+with completed GPU status. Native RT trace and composite dimensions confirmed
+in logs. Images visually inspected; 60-fps server timestamps verified for every
+frame (0,16,33,50ms). No simulation tick between same-frame samples.
+preview-1: one sample at identical first timestamp/engineFrame on both maps.
+NV15 flat-wall high-frequency metric falls 14.880 -> 3.599 bytes with 32 samples;
+not a truth-image error metric. The q3dm6 selected ROI was already low-frequency
+(.138 -> .159); no noise-reduction claim for that ROI. Exact bounds in metrics.
+
+EOF smoke: first four original four.dm_68 messages + legal end marker, stored
+as offline_smoke_four.dm_68 in the Catalyst Documents demo directory. Six full
+32-sample frames rendered, EOF detected, all frames verified, MP4 encoded.
+ffprobe: 2868x1320, 60/1 fps, 6 frames, .100000 sec. No repeated menu/trailing
+frames. Original demo files untouched. Fixture provenance in build/fixture.json.
+
+Normal non-export heightmap regression: high_authored_rt_offline_regression,
+two GPU status4 frames, native/API+shader validation. Visually inspected with
+MAE .943 against accepted pre-export capture; no visible heightmap regression.
+python3 diagnostics/offline-demo-20261015/test_export.py: 3 tests pass (rational
+60-fps timing, gaps/wrong geometry, collector incomplete/overwrite rejection).
+git diff --check PASS. No new iPhone build/deployment; phone remains on NV15.
+
+DD EMBY
+Queried prior verdicts on deterministic offline demo capture/RT temporal
+accumulation and sources on accumulateRT/Quake3_Frame/CL_SetCGameTime. Historical
+results weak; source retrieval located engine-frame entry point. Sandbox query
+weak. Local source and captures were decisive. No external truth-photo claim.
+
+SCOPE / REMAINING
+Full renders run sequentially after validated previews; completion is reported
+by batch.json, not implied by successful setup. Existing material/lighting/sky
+limitations remain; full-resolution multisampling does not fix renderer parity.
+PNG is 8-bit final-display color; EXR/HDR output and audio are not implemented.
+Would another engineer notice? YES: full-resolution, lower-noise RT frames with
+no cross-frame TAA trails, exact demo timing, and complete checked frame output.
+Final commit: containing commit (git log -1 -- this directory).

@@ -18,6 +18,13 @@ import simd
 /// actual UIKit screen and is normalized to landscape.
 @MainActor
 func Q3MetalOutputTargetSize(screen: UIScreen? = nil) -> CGSize {
+    // Offline exports have an explicit pixel target independent of the Mac window.
+    if ProcessInfo.processInfo.environment["Q3_OFFLINE_DIR"] != nil,
+       let w = Int(ProcessInfo.processInfo.environment["Q3_OFFLINE_WIDTH"] ?? ""),
+       let h = Int(ProcessInfo.processInfo.environment["Q3_OFFLINE_HEIGHT"] ?? ""),
+       (1...8192).contains(w), (1...8192).contains(h) {
+        return CGSize(width: w, height: h)
+    }
     // The boot path, initial drawable and resize callback must honor the same
     // explicit capture geometry, regardless of UIKit window/screen dimensions.
     switch ProcessInfo.processInfo.environment["Q3_MATCH_PROFILE"] {
@@ -1448,7 +1455,7 @@ struct MetalView: UIViewRepresentable {
             guard var resolution else { return nil }
             if resolution.spriteAtlasParams.x > 0.5,
                resolution.spriteAtlasParams.y > 0.5 {
-                resolution.spriteAtlasParams.w = Q3MetalRenderer_DiagnosticShaderTime(Float(CACurrentMediaTime() - frameTimeOrigin))
+                resolution.spriteAtlasParams.w = Q3MetalRenderer_DiagnosticShaderTime(sceneAnimationClock)
             }
             uniforms.spriteAtlasParams = resolution.spriteAtlasParams
             return resolution.atlasTexture
@@ -8486,6 +8493,12 @@ struct MetalView: UIViewRepresentable {
                 if (tid.x >= output.get_width() || tid.y >= output.get_height()) return;
                 float4 c = current.read(tid);
                 float a = saturate(alpha);
+                if (reactiveEnabled == 2u) {
+                    constexpr sampler pointSampler(coord::pixel, filter::nearest, address::clamp_to_edge);
+                    float4 mean = a >= 0.999 ? c : mix(history.sample(pointSampler, float2(tid) + 0.5), c, a);
+                    output.write(mean, tid);
+                    return;
+                }
                 // Shader animation has no geometric motion vector. The same
                 // opt-in mask used by MetalFX also rejects stale FX history
                 // in the Catalyst/legacy accumulator; static pixels retain TAA.
@@ -10629,7 +10642,7 @@ struct MetalView: UIViewRepresentable {
                 // (launchpads/jumppads/etc.) are authored as replacement PBR strips.
                 // Let those use PBR albedo so the atlas remap can animate while the
                 // existing pass/blend state still comes from the Q3 shader stage.
-                let fxAtlasParams = pbrSpriteAtlasParams(for: handle, atlasTime: Float(CACurrentMediaTime() - frameTimeOrigin))
+                let fxAtlasParams = pbrSpriteAtlasParams(for: handle, atlasTime: sceneAnimationClock)
                 if fxAtlasParams.x > 0.5, let pbr = pbrAlbedoTexture(for: handle) {
                     if loggedPBROnlyWorldMisses.insert(handle).inserted {
                         pbrLog("[Q3-PBR] world FX atlas override handle=\(handle) name='\(name)' cols=\(fxAtlasParams.x) rows=\(fxAtlasParams.y) fps=\(fxAtlasParams.z)")
@@ -10743,7 +10756,7 @@ struct MetalView: UIViewRepresentable {
             }
             guard worldASBuilt, let worldAS = worldAccelerationStructure else { return nil }
             guard refitRTWorldGeometry(device: device, commandBuffer: commandBuffer, accelerationStructure: worldAS) else { return nil }
-            let rtNow = Float(CACurrentMediaTime() - frameTimeOrigin)
+            let rtNow = sceneAnimationClock
             let animatedMaterialGeneration = Q3MetalRenderer_GetAnimatedMaterialGeneration()
             let animatedFrameChanged = animatedMaterialGeneration != rtLastAnimatedMaterialGeneration
             if animatedFrameChanged || rtNow - rtLastMaterialRefreshTime >= (1.0 / 30.0) {
@@ -10983,14 +10996,14 @@ struct MetalView: UIViewRepresentable {
                                               cameraRight: SIMD4<Float>(right.x, right.y, right.z, 0),
                                               cameraUp: SIMD4<Float>(up.x, up.y, up.z, 0),
                                               jitterNearFar: SIMD4<Float>(jitter.x, jitter.y, 4.0, 8192.0),
-                                              fovParams: SIMD4<Float>(tan(sceneView.fovX * .pi / 360.0), tan(sceneView.fovY * .pi / 360.0), Float(CACurrentMediaTime() - frameTimeOrigin), entityASMode),
+                                              fovParams: SIMD4<Float>(tan(sceneView.fovX * .pi / 360.0), tan(sceneView.fovY * .pi / 360.0), offlineActive ? Float(offlineFrame * offlineSamples + offlineSample + 1) / 60 : sceneAnimationClock, entityASMode),
                                               rtToneParams: SIMD4<Float>(Q3_RTExposure(), Q3_RTGamma(), Q3_RTAmbient(), Q3_RTNormalMix()),
                                               rtControlParams: SIMD4<Float>(rtResolutionScale, rtBounceCount, rtTAAAlpha, temporalSamplingEnabled ? 1.0 : 0.0))
             let frameSnapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee.shaderTime ?? 0
             uniforms.sceneAnimationTime.x = frameSnapshot
             // Reuse the exact live clock already sampled above. The diagnostic
             // freezes atlas animation without freezing RT stochastic sampling.
-            uniforms.sceneAnimationTime.y = Q3MetalRenderer_DiagnosticShaderTime(uniforms.fovParams.z)
+            uniforms.sceneAnimationTime.y = Q3MetalRenderer_DiagnosticShaderTime(offlineActive ? offlineSceneTime : uniforms.fovParams.z)
             // P1/P3: per-map authored light set + reflection controls.
             // Light count is forced to 0 when the buffer alloc failed so
             // the kernel never reads an unbound/empty buffer(6).
@@ -11346,8 +11359,8 @@ struct MetalView: UIViewRepresentable {
                 rtDenoiseMode = "metalfx"
                 rtHistoryValid = true
             } else if !rtDenoiseMTL4Encoded {
-                var accumAlpha: Float = (!rtTAAEnabled || !rtHistoryValid) ? 1.0 : rtTAAAlpha
-                var reactiveEnabled: UInt32 = rtReactiveFXEnabled ? 1 : 0
+                var accumAlpha: Float = offlineActive ? 1.0 / Float(offlineSample + 1) : ((!rtTAAEnabled || !rtHistoryValid) ? 1.0 : rtTAAAlpha)
+                var reactiveEnabled: UInt32 = offlineActive ? 2 : (rtReactiveFXEnabled ? 1 : 0)
                 if let enc = commandBuffer.makeComputeCommandEncoder() {
                     enc.label = "Q3.RT.accumulate"
                     enc.setComputePipelineState(accumPSO)
@@ -11373,8 +11386,8 @@ struct MetalView: UIViewRepresentable {
                 }
             }
             #else
-            var accumAlpha: Float = (!rtTAAEnabled || !rtHistoryValid) ? 1.0 : rtTAAAlpha
-            var reactiveEnabled: UInt32 = rtReactiveFXEnabled ? 1 : 0
+            var accumAlpha: Float = offlineActive ? 1.0 / Float(offlineSample + 1) : ((!rtTAAEnabled || !rtHistoryValid) ? 1.0 : rtTAAAlpha)
+            var reactiveEnabled: UInt32 = offlineActive ? 2 : (rtReactiveFXEnabled ? 1 : 0)
             if let enc = commandBuffer.makeComputeCommandEncoder() {
                 enc.label = "Q3.RT.accumulate"
                 enc.setComputePipelineState(accumPSO)
@@ -11421,6 +11434,7 @@ struct MetalView: UIViewRepresentable {
                 enc.dispatchThreadgroups(compositeGroups, threadsPerThreadgroup: tg)
                 enc.endEncoding()
             }
+            offlineDidTrace = true
             rtMetricsFrame &+= 1
             let metricsNow = CACurrentMediaTime()
             if metricsNow - rtLastMetricsLogTime >= 2.0 {
@@ -15067,7 +15081,7 @@ struct MetalView: UIViewRepresentable {
                 let entityViewProjection = viewProjection
                 let cameraPos = entityCameraPos
                 let cameraForward = entityCameraForward
-                let entityTimeSeconds = Float(CACurrentMediaTime() - frameTimeOrigin)
+                let entityTimeSeconds = sceneAnimationClock
                 var entityUniforms = EntityUniforms(viewProjection: entityViewProjection, cameraPos: cameraPos, tcGen: 0, timeSeconds: entityTimeSeconds)
                 populateEntitySun(&entityUniforms)
                 entityUniforms.cameraForward = cameraForward
@@ -15927,7 +15941,12 @@ struct MetalView: UIViewRepresentable {
             }
 
             let q3FrameStart = CACurrentMediaTime()
-            Quake3_Frame()
+            offlineDidTrace = false
+            if offlineDirectory != nil {
+                prepareOfflineFrame(view: view)
+            } else {
+                Quake3_Frame()
+            }
             let q3FrameMs = (CACurrentMediaTime() - q3FrameStart) * 1000.0
             let materialsEnabled = q3_pbr_enabled() != 0
             if materialsEnabled != pbrMaterialsEnabled {
@@ -16370,7 +16389,7 @@ struct MetalView: UIViewRepresentable {
                     // Atlas animation must keep running even when demo/game shaderTime stalls
                     // or snaps during warmup. Keep UV alignment unchanged; only the frame clock
                     // comes from a monotonic renderer timer and is packed in spriteAtlasParams.w.
-                    let atlasTimeSeconds = Float(CACurrentMediaTime() - frameTimeOrigin)
+                    let atlasTimeSeconds = sceneAnimationClock
 
                     let skyFlagBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_SKY)
                     let fogOverlayBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_FOG_OVERLAY)
@@ -18068,6 +18087,14 @@ struct MetalView: UIViewRepresentable {
                 print("[Q3-GPU-CAPTURE-STATUS] frame=\(debugFrameCounter) status=\(commandBuffer.status.rawValue) error=\(String(describing: commandBuffer.error))")
             }
 
+            if offlineActive {
+                commandBuffer.waitUntilCompleted()
+                guard commandBuffer.status == .completed, offlineDidTrace else {
+                    finishOffline(status: "failed", message: "GPU/RT failure: \(String(describing: commandBuffer.error))", code: 1)
+                }
+                completeOfflineSample(texture: tex, snapshot: snapshot)
+            }
+
             // Video/debug capture: when the engine is recording an AVI, read
             // the just-rendered drawable back to CPU and stash the BGRA
             // bytes in a shared buffer. The engine's per-frame
@@ -18110,6 +18137,163 @@ struct MetalView: UIViewRepresentable {
                 }
             }
         }
+        // Offline export is opt-in. A sub-sample never advances game state;
+        // only a successfully written output frame releases the next tick.
+        private let offlineDirectory = ProcessInfo.processInfo.environment["Q3_OFFLINE_DIR"].map {
+            URL(fileURLWithPath: $0, isDirectory: true)
+        }
+        private let offlineFPS = Int(ProcessInfo.processInfo.environment["Q3_OFFLINE_FPS"] ?? "60") ?? 0
+        private let offlineSamples = Int(ProcessInfo.processInfo.environment["Q3_OFFLINE_SAMPLES"] ?? "32") ?? 0
+        private let offlineFrameLimit = Int(ProcessInfo.processInfo.environment["Q3_OFFLINE_LIMIT"] ?? "0") ?? 0
+        private var offlineFrame = 0
+        private var offlineSample = 0
+        private var offlineActive = false
+        private var offlineConfigured = false
+        private var offlineStartupFrames = 0
+        private var offlineSceneTime: Float = 0
+        private var offlineServerTime: Int32 = 0
+        private var offlineStartServerTime: Int32 = 0
+        private var offlineStartedAt = CACurrentMediaTime()
+        private var offlineDidTrace = false
+        private var sceneAnimationClock: Float {
+            offlineActive ? offlineSceneTime : Float(CACurrentMediaTime() - frameTimeOrigin)
+        }
+
+        private func writeOfflineStatus(_ status: String, message: String = "") throws {
+            guard let dir = offlineDirectory else { return }
+            let data: [String: Any] = [
+                "status": status, "message": message, "frames": offlineFrame,
+                "fps": offlineFPS, "samplesPerFrame": offlineSamples,
+                "width": ProcessInfo.processInfo.environment["Q3_OFFLINE_WIDTH"] ?? "",
+                "height": ProcessInfo.processInfo.environment["Q3_OFFLINE_HEIGHT"] ?? "",
+                "demo": ProcessInfo.processInfo.environment["Q3_OFFLINE_DEMO"] ?? "",
+                "map": String(cString: Q3_OfflineDemoMap()),
+                "serverTime": offlineServerTime, "startServerTime": offlineStartServerTime,
+                "videoSeconds": Double(offlineFrame) / Double(max(1, offlineFPS)),
+                "wallSeconds": CACurrentMediaTime() - offlineStartedAt,
+                "format": "PNG BGRA8 final composite; same-instant shaded RT sample mean"
+            ]
+            try JSONSerialization.data(withJSONObject: data, options: [.prettyPrinted, .sortedKeys])
+                .write(to: dir.appendingPathComponent("capture.json"), options: .atomic)
+        }
+
+        private func finishOffline(status: String, message: String, code: Int32) -> Never {
+            do { try writeOfflineStatus(status, message: message) }
+            catch { print("[Q3-OFFLINE] status write failed: \(error)") }
+            print("[Q3-OFFLINE] \(status) frames=\(offlineFrame) reason=\(message)")
+            fflush(stdout)
+            exit(code)
+        }
+
+        private func prepareOfflineFrame(view: MTKView) {
+            if !offlineConfigured {
+                offlineConfigured = true
+                guard (1...1000).contains(offlineFPS), (1...1024).contains(offlineSamples),
+                      offlineFrameLimit >= 0, upscaleQuality == .native,
+                      frameInterpolation == .off, let dir = offlineDirectory else {
+                    finishOffline(status: "failed", message: "Invalid offline settings (require native/RT1/trace1/TAA1/denoise0/FIoff)", code: 1)
+                }
+                do {
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+                    guard !files.contains(where: { $0.hasPrefix("frame_") || $0 == "capture.json" }) else {
+                        print("[Q3-OFFLINE] refusing to overwrite an existing capture")
+                        fflush(stdout); exit(1)
+                    }
+                    try writeOfflineStatus("loading")
+                } catch { finishOffline(status: "failed", message: "Output directory: \(error)", code: 1) }
+            }
+            guard offlineSample == 0 else { return }
+            if offlineActive && Q3_OfflineDemoState() == 0 {
+                finishOffline(status: "complete", message: "demo ended", code: 0)
+            }
+            // Integer millisecond engine, rational frame schedule: 16/17/17
+            // at 60 fps. No cumulative drift from fixedtime 16 or 17.
+            let step = offlineFrame == 0 ? max(1, 1000 / offlineFPS)
+                : offlineFrame * 1000 / offlineFPS - (offlineFrame - 1) * 1000 / offlineFPS
+            Q3_OfflineAdvance(Int32(step))
+            if offlineActive && Q3_OfflineDemoState() == 0 {
+                finishOffline(status: "complete", message: "demo ended", code: 0)
+            }
+            guard Q3_OfflineDemoState() == 2, Q3MetalRenderer_IsWorldLoaded() != 0,
+                  let snapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee else {
+                offlineStartupFrames += 1
+                if offlineStartupFrames > 600 {
+                    finishOffline(status: "failed", message: "Demo never became active", code: 1)
+                }
+                return
+            }
+            guard Q3_RTDenoise() == 0, Q3_RTTAA() > 0.5,
+                  Q3_RTMix() == 1, Q3_RTTraceScale() == 1 else {
+                finishOffline(status: "failed", message: "Require RT1/trace1/TAA1/denoise0", code: 1)
+            }
+            let map = String(cString: Q3_OfflineDemoMap())
+            if let expected = ProcessInfo.processInfo.environment["Q3_OFFLINE_EXPECT_MAP"],
+               map != expected && map != "maps/\(expected).bsp" {
+                finishOffline(status: "failed", message: "Expected \(expected), demo plays \(map)", code: 1)
+            }
+            if !offlineActive {
+                offlineStartedAt = CACurrentMediaTime()
+                offlineStartServerTime = Q3_OfflineDemoTime()
+                print("[Q3-OFFLINE] begin map=\(map) fps=\(offlineFPS) spp=\(offlineSamples) pixels=\(view.drawableSize)")
+            }
+            offlineActive = true
+            offlineServerTime = Q3_OfflineDemoTime()
+            offlineSceneTime = snapshot.shaderTime
+            rtHistoryValid = false
+            rtJitterFrame = 0
+        }
+
+        private func completeOfflineSample(texture: MTLTexture, snapshot: Q3MetalFrameSnapshot) {
+            guard Q3_OfflineDemoTime() == offlineServerTime,
+                  snapshot.shaderTime == offlineSceneTime else {
+                finishOffline(status: "failed", message: "Scene advanced between samples", code: 1)
+            }
+            offlineSample += 1
+            guard offlineSample == offlineSamples else { return }
+            guard let dir = offlineDirectory else { return }
+            let width = texture.width, height = texture.height
+            let stride = width * 4
+            var pixels = Data(count: stride * height)
+            pixels.withUnsafeMutableBytes { ptr in
+                texture.getBytes(ptr.baseAddress!, bytesPerRow: stride,
+                                 from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+            }
+            let info = CGBitmapInfo.byteOrder32Little.union(CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue))
+            guard let provider = CGDataProvider(data: pixels as CFData),
+                  let image = CGImage(width: width, height: height, bitsPerComponent: 8,
+                                      bitsPerPixel: 32, bytesPerRow: stride,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info,
+                                      provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else {
+                finishOffline(status: "failed", message: "PNG image creation failed", code: 1)
+            }
+            let encoded = NSMutableData()
+            guard let destination = CGImageDestinationCreateWithData(encoded, "public.png" as CFString, 1, nil) else {
+                finishOffline(status: "failed", message: "PNG encoder unavailable", code: 1)
+            }
+            CGImageDestinationAddImage(destination, image, nil)
+            guard CGImageDestinationFinalize(destination) else {
+                finishOffline(status: "failed", message: "PNG encoding failed", code: 1)
+            }
+            do {
+                let name = String(format: "frame_%06d", offlineFrame)
+                try (encoded as Data).write(to: dir.appendingPathComponent(name + ".png"), options: .atomic)
+                let meta: [String: Any] = ["frame": offlineFrame, "serverTime": offlineServerTime,
+                    "shaderTime": offlineSceneTime, "engineFrame": snapshot.frameNumber,
+                    "samples": offlineSample, "width": width, "height": height, "gpuStatus": 4]
+                try JSONSerialization.data(withJSONObject: meta, options: [.sortedKeys])
+                    .write(to: dir.appendingPathComponent(name + ".json"), options: .atomic)
+                offlineFrame += 1
+                offlineSample = 0
+                try writeOfflineStatus("rendering")
+                print("[Q3-OFFLINE] saved frame=\(offlineFrame - 1) time=\(offlineServerTime) samples=\(offlineSamples)")
+                fflush(stdout)
+                if offlineFrameLimit > 0 && offlineFrame >= offlineFrameLimit {
+                    finishOffline(status: "preview-complete", message: "requested preview limit", code: 0)
+                }
+            } catch { finishOffline(status: "failed", message: "Frame write failed: \(error)", code: 1) }
+        }
+
         /* Reusable BGRA readback buffer sized on first recorded frame. */
         private var videoReadbackBuffer: [UInt8]?
         private var debugCaptureConfigured = false

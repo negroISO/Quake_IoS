@@ -1,0 +1,24 @@
+{
+  "nv15demo": {
+    "roi": [
+      120,
+      210,
+      360,
+      600
+    ],
+    "one_sample_high_frequency": 14.879552723151114,
+    "32_sample_high_frequency": 3.5986032299517743,
+    "whole_image_mae": 10.106308200555063
+  },
+  "four": {
+    "roi": [
+      2000,
+      300,
+      2400,
+      500
+    ],
+    "one_sample_high_frequency": 0.1375871360167844,
+    "32_sample_high_frequency": 0.15880539058931045,
+    "whole_image_mae": 4.7476919649775295
+  }
+}

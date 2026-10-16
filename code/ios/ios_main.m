@@ -1268,6 +1268,19 @@ void Quake3_Frame(void) {
     Com_Frame(qfalse);
 }
 
+/* Offline capture advances the demo only once per exported frame. Renderer
+ * sub-samples reuse that completed scene without calling Com_Frame again. */
+void Q3_OfflineAdvance(int msec) {
+    if (!engine_initialized) return;
+    Cvar_SetValue("fixedtime", msec);
+    Quake3_Frame();
+}
+int Q3_OfflineDemoState(void) {
+    return clc.demoplaying ? (cls.state == CA_ACTIVE ? 2 : 1) : 0;
+}
+int Q3_OfflineDemoTime(void) { return cl.serverTime; }
+const char *Q3_OfflineDemoMap(void) { return cl.mapname; }
+
 /* Pre-engine-init mod selection. Swift calls Q3_SetBootMod("cpma") before
  * Quake3_Init() so we can inject `+set fs_game cpma` into the cmdline →
  * Com_Init's FS_Startup reads that and adds <basepath>/cpma*.pk3 to the
