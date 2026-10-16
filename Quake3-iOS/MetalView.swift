@@ -5047,7 +5047,14 @@ struct MetalView: UIViewRepresentable {
         // Animated frames change slot assignments as well as material records.
         // Cache the complete immutable world state, before entity slots are added.
         private struct RTAnimatedMaterialState {
-            let buffer: MTLBuffer
+            // Large maps repeat the same material over many adjacent triangles.
+            // Keep those states as exact byte runs, expanding into a fresh immutable
+            // GPU buffer on a hit. Small maps retain the zero-copy buffer cache.
+            let buffer: MTLBuffer?
+            let recordBytes: Data
+            let runLengths: [Int]
+            let bufferLength: Int
+            var cachedBytes: Int { buffer?.length ?? (recordBytes.count + runLengths.count * MemoryLayout<Int>.stride) }
             let albedoHandles: [UInt32]
             let lightmapHandles: [UInt32]
             let classicLayers: Set<UInt32>
@@ -5061,6 +5068,7 @@ struct MetalView: UIViewRepresentable {
         private var rtAnimatedMaterialCacheBytes = 0
         private var rtAnimatedMaterialCacheHits = 0
         private let rtAnimatedMaterialCacheEnabled = ProcessInfo.processInfo.environment["Q3_RT_ANIM_MATERIAL_CACHE"] != "0"
+        private let rtCompactMaterialCacheEnabled = ProcessInfo.processInfo.environment["Q3_RT_COMPACT_MATERIAL_CACHE"] != "0"
         private let rtAnimatedMaterialCacheDiagnostics = ProcessInfo.processInfo.environment["Q3_RT_ANIM_MATERIAL_CACHE_DIAG"] == "1"
         private let rtMaxAlbedoSlots = 176
         private let rtMaxLightmapSlots = 64
@@ -8820,33 +8828,92 @@ struct MetalView: UIViewRepresentable {
             let byteLimit = 128 * 1024 * 1024
             guard rtAnimatedMaterialCacheEnabled, rtHasClassicAnimMapMaterials,
                   signature != 0, let buffer = rtPrimitiveMaterialBuffer,
-                  buffer.length <= byteLimit,
                   rtAnimatedMaterialCache[signature] == nil else { return }
-            while rtAnimatedMaterialLRU.count >= 8 || rtAnimatedMaterialCacheBytes + buffer.length > byteLimit {
+            var cachedBuffer: MTLBuffer? = buffer
+            var records = Data()
+            var runs: [Int] = []
+            if rtCompactMaterialCacheEnabled && buffer.length > byteLimit / 8 {
+                let stride = MemoryLayout<RTPrimitiveMaterial>.stride
+                let count = buffer.length / stride
+                let bytes = buffer.contents()
+                var first = 0
+                while first < count {
+                    var end = first + 1
+                    while end < count && memcmp(bytes.advanced(by: first * stride), bytes.advanced(by: end * stride), stride) == 0 {
+                        end += 1
+                    }
+                    records.append(bytes.advanced(by: first * stride).assumingMemoryBound(to: UInt8.self), count: stride)
+                    runs.append(end - first)
+                    first = end
+                }
+                if records.count + runs.count * MemoryLayout<Int>.stride < buffer.length {
+                    cachedBuffer = nil
+                } else {
+                    records = Data()
+                    runs = []
+                }
+            }
+            let storedBytes = cachedBuffer?.length ?? (records.count + runs.count * MemoryLayout<Int>.stride)
+            guard storedBytes <= byteLimit else { return }
+            while rtAnimatedMaterialLRU.count >= 8 || rtAnimatedMaterialCacheBytes + storedBytes > byteLimit {
                 let oldest = rtAnimatedMaterialLRU.removeFirst()
                 if let removed = rtAnimatedMaterialCache.removeValue(forKey: oldest) {
-                    rtAnimatedMaterialCacheBytes -= removed.buffer.length
+                    rtAnimatedMaterialCacheBytes -= removed.cachedBytes
                 }
             }
             rtAnimatedMaterialCache[signature] = RTAnimatedMaterialState(
-                buffer: buffer, albedoHandles: rtAlbedoHandles, lightmapHandles: rtLightmapHandles,
+                buffer: cachedBuffer, recordBytes: records, runLengths: runs, bufferLength: buffer.length,
+                albedoHandles: rtAlbedoHandles, lightmapHandles: rtLightmapHandles,
                 classicLayers: rtClassicLayerHandles, classicRelief: rtClassicReliefHandles,
                 postLightmapLayers: rtPostLightmapLayerHandles, animMapHandles: rtClassicAnimMapHandles,
                 emissive: RTEmissiveLightCache(lights: rtEmissiveLightsCPU,
                     candidateCount: rtEmissiveLightCandidateCount,
                     droppedCount: rtEmissiveLightDroppedCount, mapName: currentRTMapName()))
             rtAnimatedMaterialLRU.append(signature)
-            rtAnimatedMaterialCacheBytes += buffer.length
+            rtAnimatedMaterialCacheBytes += storedBytes
             if rtAnimatedMaterialCacheDiagnostics {
-                print("[RT-MATERIAL-CACHE] store signature=\(String(signature, radix: 16)) states=\(rtAnimatedMaterialLRU.count) bytes=\(rtAnimatedMaterialCacheBytes)")
+                print("[RT-MATERIAL-CACHE] store signature=\(String(signature, radix: 16)) states=\(rtAnimatedMaterialLRU.count) bytes=\(rtAnimatedMaterialCacheBytes) compact=\(cachedBuffer == nil ? 1 : 0) runs=\(runs.count)")
+                if cachedBuffer == nil, let state = rtAnimatedMaterialCache[signature],
+                   let expanded = expandRTAnimatedMaterialState(state, device: buffer.device) {
+                    precondition(memcmp(buffer.contents(), expanded.contents(), buffer.length) == 0,
+                                 "Compact RT material cache must reconstruct every byte")
+                    print("[RT-MATERIAL-CACHE] byteExact=1 signature=\(String(signature, radix: 16))")
+                }
             }
+        }
+
+        @MainActor
+        private func expandRTAnimatedMaterialState(_ state: RTAnimatedMaterialState, device: MTLDevice) -> MTLBuffer? {
+            if let buffer = state.buffer { return buffer }
+            guard let buffer = device.makeBuffer(length: state.bufferLength, options: .storageModeShared) else { return nil }
+            buffer.label = "Q3.RT.primitiveMaterials.expanded"
+            let stride = MemoryLayout<RTPrimitiveMaterial>.stride
+            state.recordBytes.withUnsafeBytes { source in
+                guard let base = source.baseAddress else { return }
+                var offset = 0
+                for (index, count) in state.runLengths.enumerated() {
+                    let destination = buffer.contents().advanced(by: offset)
+                    let length = count * stride
+                    memcpy(destination, base.advanced(by: index * stride), stride)
+                    // Doubling copies avoid one Swift loop iteration per triangle.
+                    var written = stride
+                    while written < length {
+                        let chunk = min(written, length - written)
+                        memcpy(destination.advanced(by: written), destination, chunk)
+                        written += chunk
+                    }
+                    offset += length
+                }
+            }
+            return buffer
         }
 
         @MainActor
         private func restoreRTAnimatedMaterialState(signature: UInt64, device: MTLDevice) -> Bool {
             guard rtAnimatedMaterialCacheEnabled, rtHasClassicAnimMapMaterials,
-                  let state = rtAnimatedMaterialCache[signature] else { return false }
-            rtPrimitiveMaterialBuffer = state.buffer
+                  let state = rtAnimatedMaterialCache[signature],
+                  let buffer = expandRTAnimatedMaterialState(state, device: device) else { return false }
+            rtPrimitiveMaterialBuffer = buffer
             rtAlbedoHandles = state.albedoHandles
             rtLightmapHandles = state.lightmapHandles
             rtClassicLayerHandles = state.classicLayers
@@ -8923,8 +8990,8 @@ struct MetalView: UIViewRepresentable {
             buffer.label = "Q3.RT.primitiveMaterials"
             let materials = buffer.contents().bindMemory(to: RTPrimitiveMaterial.self,
                                                           capacity: materialCapacity)
-            // Initialize all primitives to invalid.
-            for i in 0..<primitiveCount {
+            // Include unused overlay capacity so cached bytes are deterministic.
+            for i in 0..<materialCapacity {
                 materials[i] = invalidMaterial
             }
             rtPrimitiveMaterialBuffer = buffer
