@@ -1,0 +1,12 @@
+{
+  "high_authored": {
+    "whole_frame_mae": 0.9427229817708334,
+    "old": "build/saved-map-materials-20261014/frames/high_authored_rt_portal_final/high_authored_rt_portal_final_portal-final_frame_000100.png",
+    "new": "build/saved-map-materials-20261014/frames/high_authored_rt_tourney6_pad/high_authored_rt_tourney6_pad_after_frame_000100.png"
+  },
+  "t5_fog": {
+    "whole_frame_mae": 0.4727381727430556,
+    "old": "build/saved-map-materials-20261014/frames/t5_fog_rt_portal_final/t5_fog_rt_portal_final_portal-final_frame_000100.png",
+    "new": "build/saved-map-materials-20261014/frames/t5_fog_rt_tourney6_pad/t5_fog_rt_tourney6_pad_after_frame_000100.png"
+  }
+}

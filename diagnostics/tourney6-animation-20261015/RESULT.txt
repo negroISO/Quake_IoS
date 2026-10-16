@@ -1,0 +1,83 @@
+q3tourney6 animation 1 — 2026-10-15
+Start commit: bb6fc7b0. Bounded change: three added eligibility strings in
+code/ios/metal_renderer_stub.c and Quake3-iOS/MetalView.swift.
+
+User identified the blue animated weapon pad in the current iPhone view.
+Evidence: build/tourney6-animation-20261015/user-view.png and animation1-*.png.
+The blue effect advanced, but the concrete replacement also scrolled/scaled,
+producing a moving brown rectangle. This was material UV ownership, not a
+frozen animation. Denoising was already disabled due to the prior ANE crash.
+
+Original pak0 scripts/base_wall.shader defines concrete_ow as:
+1. proto_zzztblu2 opaque core: turbulence, scale 2x2, scroll 9x5.
+2. stationary concrete_ow alpha mask.
+3. lightmap filter.
+BSP uses it beneath the weapon pads, including surface 73 bounds
+(512,-824,0)..(640,-696,0). The PBR manifest maps a whole-surface replacement
+to concrete_ow; prior logs show it substituted into the moving core.
+
+Fix: admit concrete_ow to the existing three-stage classic RT compositor,
+subject to the existing exact stage-count and supported-program checks.
+Original per-stage color/alpha/UVs now compose in order. The stationary
+concrete mask retains eligible PBR normal/height sidecars. No global settings,
+ABI, motion vectors, denoiser or lighting algorithms changed.
+MV convention remains unjittered UV cur-minus-prev; camera-cut/map/miss rules
+are untouched. No new debug-view modes were needed for this eligibility fix.
+
+Camera: (576,-900,24), yaw90, pitch22, q3tourney6. This is a reconstructed
+inspection camera at the same kind of weapon pad, NOT the exact user camera.
+The phone session exited during LLDB attach before its coordinates could be
+read. Captured user-view evidence was retained and the event disclosed.
+
+VALIDATION
+Catalyst Release via Q3_BUILD_CONFIGURATION=Release ./script/build_and_run.sh
+--build-only: PASS. build/local-catalyst/run-20261015-195212-IHvfMC/build.log.
+iOS Release generic/platform=iOS: PASS; build/tourney6-animation-20261015/
+device-build.log. git diff --check: PASS.
+Capture harness: build/tourney6-animation-20261015/capture.py + controls.py.
+Captures: build/saved-map-materials-20261014/frames/tourney6_pad_*_20261015,
+high_authored_rt_tourney6_pad, t5_fog_rt_tourney6_pad.
+Direct Catalyst binary, fresh timestamps, API/shader validation; final window
+capture visually verified as Q3_RT. Before/after RT trace .34, high MetalFX
+spatial, TAA1, denoise0. Stock-texture raster control uses r_pbrMaterials0;
+it confirms the original mask shape but is NOT an independent PC truth image.
+All 13 selected frames in validation.json completed status4, zero failures.
+The additional PBR raster baseline captured three clean frames as well.
+
+Temporal RGB-byte MAE over 1 simulated second at fixed camera:
+stationary pad rim 8.594 -> 1.015; unaffected floor .942 -> .912.
+The blue core remains animated (MAE2.559); reduced pad variation alone is not
+proof of correctness, but original texture shape + captures establish the
+stationary mask and visible moving core. See metrics.json for exact ROIs.
+q3tourney5 heightmap/fog controls against the previous accepted portal-final
+captures: whole-frame MAE .943 / .473 bytes. Both inspected, no visible
+regression. These controls retain trace1/native and existing denoiser settings.
+
+DD EMBY
+brains_list + semantic searches succeeded. Queries: q3tourney6 animation/
+animMap/RT/TAA; weapon spawn pad energy floor raster overlay; concrete_ow
+EmitMetalWorldSurfaceDraws RT_CLASSIC_LAYERS stationary mask animated underlay.
+Verdicts retrieval weak/irrelevant after reformulation; sources retrieval also
+weak. Decisive evidence came from local PK3/BSP, current source/manifest, logs,
+and before/after captures. No external reference photo for this exact spot.
+
+Would another engineer notice? YES: a recognizable stationary cracked pad
+replaces the scrolling brown rectangle; blue animation remains inside holes.
+Limits: low RT resolution/TAA still soften detail; this fixes the material
+composition, not all map lighting or temporal reconstruction. No performance
+gain is claimed. Device denoiser remains off for the existing ANE crash.
+
+USB installation: first devicectl attempt hit its explicit 120-second timeout.
+The app bundle is 13 GB; retried with timeout600. Phone was unlocked.
+
+DEVICE ACCEPTANCE
+Retry installation succeeded; device-install-retry.log records installed bundle
+9C536D0C-E9D5-4AD2-99D4-BF7A3B43F930. Launch succeeded, Q3_PAD_READY confirmed.
+Four device-after-*.png screenshots inspected: stationary cracked pad with blue
+animation through its holes. RT+TAA+high MetalFX spatial remain on, denoise0.
+Current view left playable at the reconstructed pad camera. The saved viewpoint
+is in saved-inspection-view.json. Device screenshots are 2868x1320. Displayed
+FPS varied 30–40 in the inspected frames; this is not a controlled benchmark.
+Next recommendation: user review of animation 1, then inspect the next marked
+animation without generalizing this eligibility patch to unsupported shaders.
+Final commit: this report's containing commit (git log -1 -- this directory).

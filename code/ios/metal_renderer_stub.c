@@ -6554,6 +6554,7 @@ static void MetalWorldEmitSurfaceStages(const char *shaderName,
         /* Saved-view regressions: the electric/fire/computer underlay owns
          * its tcMods; the opaque tile mask must remain stationary. */
         !Q_stricmp(shaderName, "textures/base_floor/diamond2c_ow") ||
+        !Q_stricmp(shaderName, "textures/base_wall/concrete_ow") ||
         !Q_stricmp(shaderName, "textures/gothic_block/blocks18b_ow") ||
         !Q_stricmp(shaderName, "textures/base_wall/atech1_alpha")) {
         _classicLayerStageCount = 3;

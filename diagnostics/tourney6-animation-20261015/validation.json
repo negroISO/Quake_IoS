@@ -1,0 +1,80 @@
+{
+  "tourney6_pad_before_rt_20261015": {
+    "status": "CAPTURED",
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4
+    },
+    "failed_gpu_frames": [],
+    "api_validation": true,
+    "shader_validation": true,
+    "ready_marker": true,
+    "executable_mtime": 1792092297.9386432,
+    "source_id": "before",
+    "rt_trace_scale_observed": 0.34,
+    "rt_scale_matched": true
+  },
+  "tourney6_pad_after_rt_20261015": {
+    "status": "CAPTURED",
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4
+    },
+    "failed_gpu_frames": [],
+    "api_validation": true,
+    "shader_validation": true,
+    "ready_marker": true,
+    "executable_mtime": 1792111976.9057167,
+    "source_id": "after",
+    "rt_trace_scale_observed": 0.34,
+    "rt_scale_matched": true
+  },
+  "tourney6_pad_original_raster_20261015": {
+    "status": "CAPTURED",
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4
+    },
+    "failed_gpu_frames": [],
+    "api_validation": true,
+    "shader_validation": true,
+    "ready_marker": true,
+    "executable_mtime": 1792111976.9057167,
+    "source_id": "original",
+    "rt_trace_scale_observed": null,
+    "rt_scale_matched": true
+  },
+  "high_authored_rt_tourney6_pad": {
+    "status": "CAPTURED",
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "api_validation": true,
+    "shader_validation": true,
+    "ready_marker": true,
+    "executable_mtime": 1792111976.9057167,
+    "source_id": "after",
+    "rt_trace_scale_observed": 1.0,
+    "rt_scale_matched": true
+  },
+  "t5_fog_rt_tourney6_pad": {
+    "status": "CAPTURED",
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "api_validation": true,
+    "shader_validation": true,
+    "ready_marker": true,
+    "executable_mtime": 1792111976.9057167,
+    "source_id": "after",
+    "rt_trace_scale_observed": 1.0,
+    "rt_scale_matched": true
+  }
+}

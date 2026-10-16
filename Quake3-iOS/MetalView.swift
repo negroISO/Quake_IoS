@@ -875,6 +875,8 @@ struct MetalView: UIViewRepresentable {
                    name == "textures/gothic_block/killblockgeomtrn" ||
                    name == "textures/base_floor/diamond2c_ow.tga" ||
                    name == "textures/base_floor/diamond2c_ow" ||
+                   name == "textures/base_wall/concrete_ow.tga" ||
+                   name == "textures/base_wall/concrete_ow" ||
                    name == "textures/gothic_block/blocks18b_ow.tga" ||
                    name == "textures/gothic_block/blocks18b_ow" ||
                    name == "textures/base_wall/atech1_alpha.tga" ||

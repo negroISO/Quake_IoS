@@ -1,0 +1,31 @@
+{
+  "map": "q3tourney6",
+  "label": "animation 1 \u2014 blue energy beneath railgun pad",
+  "player_origin": [
+    576,
+    -900,
+    24
+  ],
+  "view_angles_pitch_yaw_roll": [
+    22,
+    90,
+    0
+  ],
+  "provenance": "reconstructed inspection camera at BSP concrete_ow surface 73; exact user camera not recovered after debugger attach exited session",
+  "source_surface": {
+    "shader": "textures/base_wall/concrete_ow",
+    "bounds": [
+      [
+        512,
+        -824,
+        0
+      ],
+      [
+        640,
+        -696,
+        0
+      ]
+    ]
+  },
+  "replay": "devmap q3tourney6;wait 20;noclip;wait 2;setviewpos 576 -900 24 90;fixedtime 50;cl_pitchspeed 44;+lookdown;wait 10;-lookdown;fixedtime 0;cl_pitchspeed 120"
+}
