@@ -79,11 +79,14 @@ def run_demo(args, demo, digest):
                'cg_draw2D 1;cg_drawGun 1;cg_drawFPS 0;cg_fov 90;sensitivity 0;in_joystick 0;'
                'fixedtime 16;timescale 1;timedemo 0;cl_timeNudge 0;com_maxfps 0;com_maxfpsUnfocused 0;'
                'set nextdemo "";-scores;demo ' + demo)
+    if args.hide_hud:
+        command = command.replace('cg_draw2D 1;cg_drawGun 1;', 'cg_draw2D 0;cg_drawGun 0;')
+    expected_map = args.map or DEMOS[demo]
     if len(command.encode()) > 1022:
         raise RuntimeError('Launch command too long')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('Q3_', 'MTL_'))}
     overrides = dict(Q3_LAUNCH_COMMAND=command, Q3_OFFLINE_DIR=str(staging),
-        Q3_OFFLINE_DEMO=demo, Q3_OFFLINE_EXPECT_MAP=DEMOS[demo], Q3_OFFLINE_FPS='60',
+        Q3_OFFLINE_DEMO=demo, Q3_OFFLINE_EXPECT_MAP=expected_map, Q3_OFFLINE_FPS='60',
         Q3_OFFLINE_WIDTH=str(args.width), Q3_OFFLINE_HEIGHT=str(args.height),
         Q3_OFFLINE_SAMPLES=str(args.samples), Q3_OFFLINE_LIMIT=str(args.limit),
         Q3_RT_MIX='1', Q3_UPSCALE_QUALITY='native', Q3_FRAME_INTERPOLATION='off',
@@ -93,7 +96,7 @@ def run_demo(args, demo, digest):
     env.update(overrides)
     if hashlib.sha256(BINARY.read_bytes()).hexdigest() != digest:
         raise RuntimeError('Renderer binary changed during batch; refusing mixed-build output')
-    manifest = dict(demo=demo, expected_map=DEMOS[demo], environment=overrides,
+    manifest = dict(demo=demo, expected_map=expected_map, environment=overrides,
                     binary=str(BINARY), binary_sha256=digest, started=time.time())
     atomic_json(directory / 'launch.json', manifest)
     with (directory / 'render.log').open('w') as log:
@@ -149,7 +152,9 @@ def run_demo(args, demo, digest):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--demo', choices=['both', *DEMOS], default='both')
+    parser.add_argument('--demo', default='both', help='Demo name, or both bundled demos')
+    parser.add_argument('--map', help='Expected map (required for a custom demo)')
+    parser.add_argument('--hide-hud', action='store_true', help='Hide HUD and first-person weapon')
     parser.add_argument('--width', type=int, default=2868)
     parser.add_argument('--height', type=int, default=1320)
     parser.add_argument('--samples', type=int, default=32)
@@ -157,6 +162,12 @@ def main():
     parser.add_argument('--validate', action='store_true')
     parser.add_argument('--no-video', action='store_true')
     args = parser.parse_args()
+    if not all(c.isalnum() or c in '_-' for c in args.demo):
+        parser.error('Demo name must contain only letters, numbers, underscores or hyphens')
+    if args.demo not in ['both', *DEMOS] and not args.map:
+        parser.error('Custom demos require --map')
+    if args.demo == 'both' and args.map:
+        parser.error('--map requires a single --demo')
     if not (1 <= args.width <= 8192 and 1 <= args.height <= 8192 and 1 <= args.samples <= 1024 and args.limit >= 0):
         parser.error('Invalid capture dimensions, samples, or limit')
     args.output = args.output.expanduser().resolve()

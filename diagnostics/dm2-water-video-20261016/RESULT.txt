@@ -1,0 +1,46 @@
+q3dm2 water video — 2026-10-16
+Start commit fade4c74; renderer binary contains f7f57300 water implementation.
+Final commit: containing commit (git log -1 -- this directory).
+
+User requested current position, followed by roughly ten seconds of high-quality
+RT water reflecting the overhead light, no HUD or weapon. Saved live LLDB read
+of PID 65745; player (-1566.56665,-1565.63928,-90.6094207), camera z=-64.6094207,
+pitch19.9511719, yaw-80.024414. Confirmed unchanged after recording and resume.
+
+Added optional --map and --hide-hud to script/render_offline_demos.py, with custom
+demo name validation. Default bundled demo behavior preserved. No renderer,
+shader, lighting, geometry, GPU ABI, or motion-vector changes; existing binary.
+Native 2560x1920 preserves live 1280x960 aspect and camera framing at 2x pixels
+per axis. RT trace1, GI/reflections/heightmaps active; 32 same-instant samples
+per output frame; no cross-frame TAA history, denoise0, no upscaling/FI. Capture
+uses TAA cvar1 only to enable the preexisting offline arithmetic accumulator.
+Interactive original process restored with TAA0/denoise0 and controls/HUD/gun.
+
+Captured live demo water_light_20261016.dm_68. Recording ran about10.6s wall
+clock but playable offline interval was9.3s. Requested600-frame limit reached
+EOF at558; runner correctly refused to label it a600-frame completion. Kept
+that failed batch.json as provenance. Verified all558 frames independently,
+then encoded every available frame to a9.3s60fps H264 CRF16 slow MP4. No repeated
+freeze tail, interpolation, or timing stretch added. User informed of duration.
+
+Preview:2 frames x32 samples, Metal API and shader validation enabled. Passed
+GPU status4. Main capture:558 frames x32 samples, all GPU status4, contiguous
+0..557, each server timestamp equals start+floor(frame*1000/60), PNG2560x1920.
+Inspected live window and exported preview,2s,5s,last frames: no HUD/weapon,
+same camera, overhead light and animated water reflection visible. No truth
+parity claim. Standard three exporter tests pass; invalid custom-name, missing
+map and both+map combinations rejected; git diff --check pass.
+
+Output /Users/targus/Movies/Quake3-Water-20261016/q3dm2-water-rt-60fps.mp4
+PNG masters and per-frame metadata: export/water_light_20261016 in that folder.
+Record/restore through brief LLDB Cbuf_AddText calls; original process suspended
+during GPU export and resumed afterward, no restart or camera change.
+
+Ddemby brains_list + verdict searches for deterministic offline export and
+recording EOF: historical results weak, local source and capture metadata were
+decisive. An initial guessed local brain id was absent; corrected to documented
+projects/quake3-metal-port/work/verdicts route. No renderer debug-view changes.
+Would another engineer notice? YES: clean HUD-free high-resolution video from a
+saved live viewpoint, reusable custom-demo export. Remaining: silent8bit output,
+existing renderer limits,9.3s instead of target~10s. Next exact-length capture
+should record several seconds of extra source-demo headroom.

@@ -1,0 +1,20 @@
+{
+  "created": "2026-10-16T18:41:23.827061-05:00",
+  "source_commit": "fade4c74af6672dab9e674b1fd4d5b7c098b4b9e",
+  "demo_sha256": "e5dee109b97754571a5d115ea83e68cd5fcf258c2b0389db55ec85b457142869",
+  "output": {
+    "width": 2560,
+    "height": 1920,
+    "fps": 60,
+    "frames": 600,
+    "seconds": 10,
+    "samples_per_frame": 32,
+    "hud": false,
+    "weapon": false,
+    "audio": false
+  },
+  "position_file": "/Users/targus/Movies/Quake3-Water-20261016/position.json",
+  "preview": "/Users/targus/Movies/Quake3-Water-20261016/preview/water_light_20261016",
+  "export": "/Users/targus/Movies/Quake3-Water-20261016/export/water_light_20261016",
+  "note": "Camera framing preserved at 2x live 1280x960 dimensions; engine time held constant across all 32 samples of each output frame; no cross-frame accumulation; original interactive PID 65745 suspended during export."
+}

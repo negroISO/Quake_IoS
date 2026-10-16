@@ -1,0 +1,19 @@
+{
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+    {
+      "codec_name": "h264",
+      "width": 2560,
+      "height": 1920,
+      "avg_frame_rate": "60/1",
+      "duration": "9.300000",
+      "nb_frames": "558"
+    }
+  ],
+  "format": {
+    "duration": "9.300000",
+    "size": "19365908"
+  },
+  "decode_check": "ffmpeg -v error -i video -f null - exited 0, no errors"
+}

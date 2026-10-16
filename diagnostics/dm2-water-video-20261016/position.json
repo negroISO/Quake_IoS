@@ -1,0 +1,21 @@
+{
+  "captured_at": "2026-10-16T18:39:46.204864-05:00",
+  "pid": 65745,
+  "map": "q3dm2",
+  "player_origin": [
+    -1566.56665,
+    -1565.63928,
+    -90.6094207
+  ],
+  "camera_origin": [
+    -1566.56665,
+    -1565.63928,
+    -64.6094207
+  ],
+  "angles_pitch_yaw_roll": [
+    19.9511719,
+    -80.024414,
+    0
+  ],
+  "source": "Live LLDB target variable read"
+}

@@ -1,0 +1,10 @@
+{
+  "frames": 558,
+  "width": 2560,
+  "height": 1920,
+  "timeline": "verified rational 60-fps schedule",
+  "contiguous": true,
+  "seconds": 9.3,
+  "requested_seconds_approx": 10,
+  "completion": "Recorded demo reached EOF at 558 frames; all available frames retained"
+}

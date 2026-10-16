@@ -1,0 +1,16 @@
+{
+  "demo": "water_light_20261016",
+  "format": "PNG BGRA8 final composite; same-instant shaded RT sample mean",
+  "fps": 60,
+  "frames": 558,
+  "height": "1920",
+  "map": "",
+  "message": "demo ended",
+  "samplesPerFrame": 32,
+  "serverTime": 1415783,
+  "startServerTime": 1406500,
+  "status": "complete",
+  "videoSeconds": 9.3,
+  "wallSeconds": 969.0065121666703,
+  "width": "2560"
+}
