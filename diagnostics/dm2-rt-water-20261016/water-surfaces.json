@@ -1,0 +1,2358 @@
+[
+  {
+    "surface": 2843,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1329.0,
+        -1329.0
+      ],
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -122.125,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2844,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1329.0,
+        -1329.0
+      ],
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -122.125,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2845,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2112.0,
+        -2048.0
+      ],
+      [
+        -1529.75,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2846,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2112.0,
+        -2048.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2847,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2112.0,
+        -2048.0
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2848,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2112.0,
+        -2048.0
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2849,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2112.0,
+        -2048.0
+      ],
+      [
+        -1280.0,
+        -1216.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2850,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2112.0,
+        -2048.0
+      ],
+      [
+        -1216.0,
+        -1152.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2851,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2041.125,
+        -1984.0
+      ],
+      [
+        -1587.625,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2852,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2048.0,
+        -1984.0
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2853,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2048.0,
+        -1984.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2854,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2048.0,
+        -1984.0
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2855,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2048.0,
+        -1984.0
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2856,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2048.0,
+        -1984.0
+      ],
+      [
+        -1280.0,
+        -1216.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2857,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -2048.0,
+        -1984.0
+      ],
+      [
+        -1216.0,
+        -1152.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2858,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1970.25,
+        -1920.0
+      ],
+      [
+        -1645.375,
+        -1600.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2859,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1984.0,
+        -1920.0
+      ],
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2860,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1984.0,
+        -1920.0
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2861,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1984.0,
+        -1920.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2862,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1984.0,
+        -1920.0
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2863,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1984.0,
+        -1920.0
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2864,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1984.0,
+        -1920.0
+      ],
+      [
+        -1280.0,
+        -1216.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2865,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1984.0,
+        -1920.0
+      ],
+      [
+        -1216.0,
+        -1152.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2866,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1899.375,
+        -1856.0
+      ],
+      [
+        -1703.25,
+        -1664.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2867,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2868,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2869,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2870,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2871,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2872,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2873,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -1280.0,
+        -1216.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2874,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -1216.0,
+        -1152.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2875,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1828.625,
+        -1792.0
+      ],
+      [
+        -1761.0,
+        -1728.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2876,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2877,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2878,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2879,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2880,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2881,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2882,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2883,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -1280.0,
+        -1216.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2884,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -1216.0,
+        -1152.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2885,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1757.75,
+        -1728.0
+      ],
+      [
+        -1818.875,
+        -1792.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2886,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2887,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2888,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2889,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2890,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2891,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2892,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2893,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2894,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -1280.0,
+        -1216.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2895,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -1216.0,
+        -1152.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2896,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1686.875,
+        -1664.0
+      ],
+      [
+        -1876.625,
+        -1856.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2897,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2898,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2899,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2900,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2901,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2902,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2903,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2904,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2905,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2906,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1280.0,
+        -1216.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2907,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -1216.0,
+        -1152.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2908,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2909,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2910,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2911,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2912,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2913,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2914,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2915,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2916,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2917,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2918,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1280.0,
+        -1216.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2919,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -1216.0,
+        -1152.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2920,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2921,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2922,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2923,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2924,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2925,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2926,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2927,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2928,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2929,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2930,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1280.0,
+        -1216.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2931,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -1216.0,
+        -1154.625
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2932,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2933,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2934,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2935,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2936,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2937,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2938,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2939,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2940,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2941,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2942,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -1280.0,
+        -1216.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2943,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1536.0,
+        -1506.875
+      ],
+      [
+        -1216.0,
+        -1196.75
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2944,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2945,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2946,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2947,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2948,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2949,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2950,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2951,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -1472.0,
+        -1408.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2952,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1409.125
+      ],
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2953,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1422.5
+      ],
+      [
+        -1344.0,
+        -1280.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2954,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1472.0,
+        -1435.875
+      ],
+      [
+        -1280.0,
+        -1238.875
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2955,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2956,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2957,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2958,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1408.0,
+        -1344.0
+      ],
+      [
+        -1728.0,
+        -1664.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2959,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1408.0,
+        -1355.75
+      ],
+      [
+        -1664.0,
+        -1600.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2960,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1408.0,
+        -1369.0
+      ],
+      [
+        -1600.0,
+        -1536.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2961,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1408.0,
+        -1382.375
+      ],
+      [
+        -1536.0,
+        -1472.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2962,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1408.0,
+        -1395.75
+      ],
+      [
+        -1472.0,
+        -1413.375
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2963,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1344.0,
+        -1329.0
+      ],
+      [
+        -1920.0,
+        -1856.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2964,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1344.0,
+        -1329.0
+      ],
+      [
+        -1856.0,
+        -1792.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2965,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1344.0,
+        -1329.0
+      ],
+      [
+        -1792.0,
+        -1728.0
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  },
+  {
+    "surface": 2966,
+    "name": "textures/liquids/calm_poollight",
+    "kind": 1,
+    "bounds": [
+      [
+        -1344.0,
+        -1342.375
+      ],
+      [
+        -1728.0,
+        -1720.125
+      ],
+      [
+        -122.0,
+        -122.0
+      ]
+    ]
+  }
+]

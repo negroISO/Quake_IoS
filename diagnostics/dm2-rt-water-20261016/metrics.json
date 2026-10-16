@@ -1,0 +1,52 @@
+{
+  "dm4_compact": {
+    "mean_frame_mae_lower75": 23.00511886031539,
+    "time_mean_mae_lower75": 9.694193205656829
+  },
+  "high_authored": {
+    "mean_frame_mae_lower75": 8.118250687210649,
+    "time_mean_mae_lower75": 6.380158962673611
+  },
+  "t5_fog": {
+    "mean_frame_mae_lower75": 4.220485749421297,
+    "time_mean_mae_lower75": 3.2480873842592595
+  },
+  "nv15_compact_control": {
+    "mean_frame_mae_lower75": 10.493208550347223,
+    "time_mean_mae_lower75": 8.60545138888889
+  },
+  "q3dm1_compact_control": {
+    "mean_frame_mae_lower75": 6.564501772280092,
+    "time_mean_mae_lower75": 4.996043294270834
+  },
+  "water_roi": {
+    "bounds": [
+      650,
+      460,
+      1200,
+      800
+    ],
+    "baseline_mean": 2.349873440285205,
+    "rt_water_mean": 10.976500891265598,
+    "no_reflections_mean": 10.115375668449198,
+    "reflection_change_mae": 1.5890708556149733
+  },
+  "water_normal_motion": {
+    "mean_pixel_temporal_std": 0.6078860846335279
+  },
+  "dm4_control_off_repeat": {
+    "mean_frame_mae_lower75": 23.08662267614294,
+    "time_mean_mae_lower75": 9.70686437536169
+  },
+  "entity_reflection_roi": {
+    "bounds": [
+      910,
+      460,
+      1030,
+      600
+    ],
+    "mean_frame_mae": 1.2980753968253969,
+    "off_mean_red": 17.22952380952381,
+    "on_mean_red": 18.200699404761906
+  }
+}

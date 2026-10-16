@@ -1,0 +1,20 @@
+from pathlib import Path
+from PIL import Image,ImageDraw
+import numpy as np,json
+r=Path(__file__).resolve().parents[2];b=Path(__file__).resolve().parent;f=r/'build/saved-map-materials-20261014/frames'
+def manifest(n):return json.loads((f/n/'manifest.json').read_text())
+def array(n):return np.stack([np.asarray(Image.open(p).convert('RGB'),dtype=float) for p in manifest(n)['pngs']])
+metrics={}
+for n in ['dm4_compact','high_authored','t5_fog','nv15_compact_control','q3dm1_compact_control']:
+ a=array(n+'_rt_water_control_off');c=array(n+'_rt_water_control_on');d=np.abs(a[:,240:]-c[:,240:]);metrics[n]={'mean_frame_mae_lower75':float(d.mean()),'time_mean_mae_lower75':float(np.abs(a[:,240:].mean(0)-c[:,240:].mean(0)).mean())}
+water=array('dm2_water_rt_water_accepted_on');baseline=array('dm2_water_rt_water_accepted_off');no_ref=array('dm2_water_no_reflect_rt_water_accepted_on')
+roi=(slice(None),slice(460,800),slice(650,1200),slice(None))
+metrics['water_roi']={'bounds':[650,460,1200,800],'baseline_mean':float(baseline[roi].mean()),'rt_water_mean':float(water[roi].mean()),'no_reflections_mean':float(no_ref[roi].mean()),'reflection_change_mae':float(np.abs(water[roi].mean(0)-no_ref[roi].mean(0)).mean())}
+normals=array('dm2_water_normals_rt_water_accepted_on');metrics['water_normal_motion']={'mean_pixel_temporal_std':float(normals[roi].std(0).mean())}
+(b/'metrics.json').write_text(json.dumps(metrics,indent=2));print(json.dumps(metrics,indent=2))
+names=['dm2_water_rt_water_accepted_off','dm2_water_rt_water_accepted_on','dm2_water_no_reflect_rt_water_accepted_on','dm2_water_grazing_rt_water_accepted_on','dm2_water_below_rt_water_accepted_on','dm2_water_normals_rt_water_accepted_on']
+for kind in ['frames','windows']:
+ sheet=Image.new('RGB',(1280,1530));d=ImageDraw.Draw(sheet)
+ for i,n in enumerate(names):
+  p=f/n/'window.png' if kind=='windows' else Path(manifest(n)['pngs'][0]);im=Image.open(p).convert('RGB');im.thumbnail((640,480));x,y=(i%2)*640,(i//2)*510;sheet.paste(im,(x,y+25));d.text((x+5,y+5),n,fill='white')
+ sheet.save(b/(kind+'.png'))

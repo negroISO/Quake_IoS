@@ -1,0 +1,129 @@
+Ray-traced q3dm2 calm green water — Catalyst, 2026-10-16
+
+Start405dcb43, clean; final source f7f573008a192fdd15bf5cc5615a599a3a0a7912.
+Local only; no push/phone deployment. User requested full RT water and then
+explicitly requested disabling Catalyst TAA/blur during that ongoing work.
+Current play: saved q3dm2 pose, native1280x960 drawable/RT, TAA0, denoise0,
+reflections1, entity reflections1, GI1, normal/heightmaps retained, normal input.
+
+Implementation (Quake3-iOS/MetalView.swift only)
+The validated calm_poollight program previously used a primary raster fallback
+and remained an opaque obstacle to secondary rays. It now builds a complete
+four-record original-texture chain: three GL_DST_COLOR filters and one additive
+highlight, preserving each stage's independent tcMods. Every ray type carries
+RGB transmission plus additive radiance through the interface. Primary view,
+GI bounces, authored/gameplay/emissive shadow rays, and existing specular rays
+consume the result. Incomplete texture bindings or unsupported waveforms retain
+the previous fallback. Q3_RT_WATER=0 restores that fallback for same-binary A/B.
+
+The stock sin wave deforms499 water vertices; world AS refits use immutable
+current/previous vertex buffers.124 water surfaces have all4 texture bindings.
+Surface normal/depth/motion exports use the moving water interface. MV convention
+is unjittered UV current-minus-previous, existing first-frame/map/cut resets via
+current previous buffers/matrices retained; miss/sky handling unchanged.
+Internal MSL trace-return fields were added; NO GPU buffer/uniform ABI changes.
+No height-search, geometry tessellation, global exposure/lighting defaults,
+denoiser algorithms, or material assets changed.
+
+One actual reflected world ray is mixed with angle-dependent water Fresnel
+(F0=.02037, equivalent IOR1.333). Reflection-hit shading follows the existing
+lightmap/emissive/ambient model. Optional entity-AS reflection includes original
+alpha-tested/additive/opaque entity shading. Water registers demand counters
+so the entity AS cannot be suspended merely because the submerged floor is matte.
+Red armor visibly appears reflected in the grazing view; entity query/hit logs
+support the visual evidence. No screen-space reflection or screen-copy dependency.
+Traversal/reflection remains bounded; unresolved traversal uses existing safety
+fallback rules. Renderer-wide primary entity/sky hybrid preservation is retained.
+
+Scope / honest limits
+This supports the exact stock calm_poollight program used on q3dm2, not every
+liquid shader in every map. Transmission follows Quake's straight-through tinting;
+no Snell ray bending, total internal reflection, volumetric absorption/scattering,
+caustics, or recursive reflected-water tree. Additive highlight remains authored.
+Reflections currently run at the RT resolution. Quarter-resolution water
+reflections are NEXT performance work, not implemented or claimed here.
+TAA/denoise OFF means visible stochastic RT grain; do not call that a blur fix
+with unchanged noise quality. No exact RTX-photo parity claim. Original shader
+and BSP are authoritative for layering/geometry; original raster captures provide
+an authored-material reference, not a target for RT lighting.
+
+Source truth
+Bundled pak0.pk3 scripts/liquid.shader calls it CALM GREEN WATER POOL and declares
+water/trans/nonsolid/nolightmap, sin deform100/1/1/1/.1,3 filter layers+additive.
+Program and hashes in source.json. The pool plane isz=-122 and floorz=-128 at
+x=-1850,y=-1400: only6 game units deep. Early below-camera test atplayerz=-176
+was below the floor; rejected as underwater evidence. Accepted playerz=-150,
+eyez=-124 lies between floor and wave surface. No renderer fix inferred from the
+invalid low camera. An initial run named reflection actually had the archived
+r_rt_reflections0; retained as transmission-only evidence, not reflection proof.
+All accepted reflected cases explicitly set reflections1.
+
+Validation
+Q3_BUILD_CONFIGURATION=Release ./script/build_and_run.sh --build-only passed.
+Final build log in build-identity.json; runtime shader compile+API+shader
+validation passed.20 accepted launches,74 readback frames, all GPUstatus4;
+zero status5,RT-disable/assertion markers. Owned Q3_RT window-ID screenshots
+inspected for water/normal/underwater/grazing, entity reflection, lifecycle,
+and q3dm4/q3tourney5(height+fog)/NV15/q3dm1 controls. STALE_LOG=0,
+bad_marker_count=0. Native captures, no whole-desktop screenshots as evidence.
+Candidate suite56frames precedes the final entity-demand-counter delta;
+final binary18frames covers entity OFF/ON, map/PBR lifecycle and q3dm4 repeat.
+Exact executable mtimes are recorded per run in validation.json.
+Lifecycle: q3dm1->q3dm2, PBRoff/on, q3dm2 reload, saved position. No new debug
+mode: existing geometric-normal view shows the moving water, not the floor.
+
+Measurements (RGB0..255; metrics.json has regions)
+Water ROI[650,460,1200,800] average2.350 fallback->10.977 RT; no-reflections10.115.
+Reflection-on/off temporal-mean ROI MAE1.589. Wave normal temporal std.608.
+These quantify actual change/activity, NOT error-to-RTX-truth scores.
+Entity reflection ROI[910,460,1030,600] red mean17.230->18.201; visually reflected
+red armor and GPU opaque/additive hits confirm the effect; noise also contributes.
+Raw TAA-off image differences are large because sampling uses wall-clock seeds.
+q3dm4 OFF/ON frame MAE23.005, independent OFF/OFF repeat23.087; temporal-mean
+MAE9.694 vs9.707. The repeat establishes noise/animation variation for that view.
+Other OFF/ON lower75% MAE: height8.118,fog4.220,NV1510.493,q3dm16.565. Controls
+visibly retain geometry/relief/animation/material layout. Do not compare these
+raw-image metrics directly with earlier TAA-on approximately1-byte metrics.
+Sky excluded. Own-window comparison contacts retained under build directory.
+
+Performance (same final binary, Catalyst M5 Max)
+Native1280x960 scene+RT, TAA0,denoise0,GI1,reflections1,entity reflections1,
+120fps cap, saved q3dm2 view.10s warmup+20s samples, OFF/ON/ON/OFF; no Metal
+validation or capture during measured windows. Whole-command GPU timing:
+OFF1 109.922fps/8.05ms; ON1 63.236fps/21.14ms;
+ON2 65.017fps/20.11ms; OFF2 109.845fps/8.13ms.
+Native full water+entities averages64.126fps vs109.884fallback; about12.5ms extra
+GPU command duration. More correct transport AND added reflection rays/refit/
+entity demand are included; this is not an isolated reflection-kernel cost.
+No thermal readings captured, so only a short same-Mac comparison is claimed.
+Per-pass rounded0 markers are not zero-cost proof and are not used. No .gputrace
+claimed. Significant cost makes quarter-resolution reflection the next priority.
+
+Reproduction / artifacts
+B=build/dm2-rt-water-20261016. Captures/logs/manifests under
+build/saved-map-materials-20261014/frames/*water*; accepted set in validation.json.
+B/frames.png,B/windows.png,B/regression-windows.png are contact sheets.
+B/play-final.json/log identify the final interactive launch. Source identity and
+performance manifests summarized beside this report; scripts archived .reference.
+Pillow Python=/Users/targus/.cache/uv/archive-v0/5AczrXkCpvFsJKZL/bin/python.
+Run B/capture.py <unique-name> 0/1; B/water_views.py <unique-name> 1;
+B/entity.py <unique-name> 1 0/1; B/lifecycle.py <unique-name> 1.
+Q3_RT_WATER=0/1 python3 B/perf.py <unique-name> metalfx native 1.
+git diff --check passed. Real render/geometry/lifecycle/ray tests used rather
+than unit tests that mirror the implementation.
+
+RAG
+brains_list + live semantic search at session start. Queried verdicts for
+calm_poollight/water/deformation, archived reflection defaults, underwater views,
+and entity-AS demand; reformulated into sources/Quake_IoS for wave plumbing.
+Water-specific retrieval weak; current source, bundled shader/BSP and real
+captures decisive. Entity-AS Stage61 85024727/37826d02 and Stage56 efcf2d95 were
+useful: demand/query counters and opt-in entity reflection were preserved.
+Native build/run/debug skill workflow reused. No new platform API dependency.
+
+Would another engineer notice before/after? YES: visible submerged floor,
+world/entity reflections and moving interface replace the dark raster patch;
+secondary lighting also stops treating the water as an opaque lit/emissive sheet.
+Remaining: lower-resolution reflection performance, broader liquid programs,
+physical refraction/volume optics, existing noisy denoiser-off RT and saturated
+emissive fixtures. No blocker for this bounded authored-water RT increment.

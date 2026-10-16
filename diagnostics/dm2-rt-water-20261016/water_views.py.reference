@@ -1,0 +1,22 @@
+from pathlib import Path
+import os,sys,json,copy
+R=Path(__file__).resolve().parents[2]
+os.environ.update(Q3_CATALYST_APP=str(R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app'),Q3_TEST_SOURCE_ID='compact-'+sys.argv[1],Q3_WINDOW_HELPER='/Users/targus/Movies/Quake3-Overnight-20261013/catalyst-motion-20261014/windows_all')
+sys.path.insert(0,str(R/'build/saved-map-materials-20261014'))
+from capture_catalyst import run
+saved=json.loads((R/'diagnostics/heightmap-checkpoint-20261014/saved-defect-views.json').read_text())['views']
+ref=next(v for v in saved if v['map']=='q3dm2');pitch,yaw,_=ref['view_angles_pitch_yaw_roll']
+v=json.loads((R/'build/tourney5-material-cache-20261015/views.json').read_text())[0]
+v.update(name='dm2_water',map='q3dm2',pos=ref['player_origin']+[yaw],extra=f'cl_pitchspeed {pitch*2};+lookdown;wait 10;-lookdown')
+v['prefix']=v['prefix'].replace('set r_rt_taa 1','set r_rt_taa 0').replace('set r_rt_denoise 1','set r_rt_denoise 0')
+v['prefix']+=';set r_rt_reflections 1'
+v['environment'].pop('Q3_DIAG_SHADER_TIME',None)
+v['environment'].update(Q3_RT_WATER=sys.argv[2],Q3_CAPTURE_FRAMES='4',Q3_CAPTURE_STRIDE='10')
+import copy
+cases=[]
+for label,pos,pitch in [('below',[-1850,-1400,-150,44.4506836],-20),('grazing',[-2050,-1356,-130,44.4506836],5)]:
+ w=copy.deepcopy(v);w.update(name='dm2_water_'+label,pos=pos,extra=f'cl_pitchspeed {abs(pitch)*2};+'+('lookup' if pitch<0 else 'lookdown')+';wait 10;-'+('lookup' if pitch<0 else 'lookdown'))
+ cases.append(w)
+w=copy.deepcopy(v);w.update(name='dm2_water_no_reflect');w['prefix']+=';set r_rt_reflections 0';cases.append(w)
+w=copy.deepcopy(v);w.update(name='dm2_water_normals');w['prefix']=w['prefix'].replace('set r_rt_debug_view 0','set r_rt_debug_view 4');cases.append(w)
+for w in cases:run(w,'rt',suffix='_water_'+sys.argv[1])

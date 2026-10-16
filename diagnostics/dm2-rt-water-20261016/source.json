@@ -1,0 +1,16 @@
+{
+  "archive": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/Resources/baseq3/pak0.pk3",
+  "shader_file": "scripts/liquid.shader",
+  "shader_file_sha256": "e59db949034ade0b0f4924458b8060df23b22414d6592b08d86098a0ae8728ba",
+  "shader": "textures/liquids/calm_poollight",
+  "program": "textures/liquids/calm_poollight\r\n\t{\r\n\t\t//\t*************************************************\r\n\t\t//\t* CALM GREEN WATER POOL may 5 1999\r\n\t\t//    * same as calm water but emits light\t\t*\r\n\t\t//\t* IF YOU CHANGE THIS PLEASE COMMENT THE CHANGE\t*\r\n\t\t//\t*************************************************\r\n\r\n\t\r\n\t\tqer_editorimage textures/liquids/pool3d_4b.tga\r\n\t\tq3map_globaltexture\r\n\t\tqer_trans .75\r\n\r\n\t\tsurfaceparm trans\r\n\t\tsurfaceparm nonsolid\r\n\t\tsurfaceparm water\r\n\t\tsurfaceparm nolightmap\r\n\t\tq3map_surfacelight 50\r\n\r\n\t\tcull disable\r\n\t\ttesssize 64\r\n\t\tdeformVertexes wave 100 sin 1 1 1 .1\r\n\t\t\r\n\t\r\n\t\r\n\t\t{ \r\n\t\t\tmap textures/liquids/pool3d_5c2.tga\r\n\t\t\tblendFunc GL_dst_color GL_zero\r\n\t\t\trgbgen identity\r\n\t\t\ttcmod scale .5 .5\r\n\t\t\ttcmod transform 1.5 0 1.5 1 1 2\r\n\t\t\ttcmod scroll -.05 .001\r\n\t\t}\r\n\t\r\n\t\t{ \r\n\t\t\tmap textures/liquids/pool3d_6c2.tga\r\n\t\t\tblendFunc GL_dst_color GL_zero\r\n\t\t\trgbgen identity\r\n\t\t\ttcmod scale .5 .5\r\n\t\t\ttcmod transform 0 1.5 1 1.5 2 1\r\n\t\t\ttcmod scroll .025 -.001\r\n\t\t}\r\n\r\n\t\t{ \r\n\t\t\tmap textures/liquids/pool3d_3c2.tga\r\n\t\t\tblendFunc GL_dst_color GL_zero\r\n\t\t\trgbgen identity\r\n\t\t\ttcmod scale .25 .5\r\n\t\t\ttcmod scroll .001 .025\r\n\t\t}\r\n\t\t{\r\n\t\t\tmap textures/liquids/pool3d_4b2.tga\r\n\t\t\tblendfunc add\r\n\t\t\ttcmod scale .125 .125\t\r\n\t\t\trgbgen identity\r\n\t\t}\r\n\r\n\r\n\t\t//\tEND\r\n\t}\r\n\r\n\r\n",
+  "map_bsp_sha256": "da97e7c3e2beeb19e49dbb42bc6758021d6430b55c3abc2788f45bfd8eabac87",
+  "pool_plane_z": -122,
+  "pool_floor_z_at_underwater_probe": -128,
+  "submerged_player_origin": [
+    -1850,
+    -1400,
+    -150
+  ],
+  "submerged_eye_z": -124
+}

@@ -1,0 +1,437 @@
+[
+  {
+    "name": "dm2_water_below_rt_water_accepted_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm2_water_below_rt_water_accepted_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=124 candidateSurfaces=124 waveVertices=499"
+    ]
+  },
+  {
+    "name": "dm2_water_entity_rt_water_entities_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "150": 4,
+      "160": 4,
+      "170": 4,
+      "180": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192282.4715934,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm2_water_entity_rt_water_entities_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=124 candidateSurfaces=124 waveVertices=499"
+    ]
+  },
+  {
+    "name": "dm2_water_entity_rt_water_entities_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "150": 4,
+      "160": 4,
+      "170": 4,
+      "180": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192282.4715934,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm2_water_entity_rt_water_entities_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=124 candidateSurfaces=124 waveVertices=499"
+    ]
+  },
+  {
+    "name": "dm2_water_grazing_rt_water_accepted_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm2_water_grazing_rt_water_accepted_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=124 candidateSurfaces=124 waveVertices=499"
+    ]
+  },
+  {
+    "name": "dm2_water_lifecycle_rt_water_lifecycle",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "350": 4,
+      "360": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192282.4715934,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm2_water_lifecycle_rt_water_lifecycle/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=0 candidateSurfaces=0 waveVertices=0",
+      "[RT-WATER] enabled=1 completeSurfaces=124 candidateSurfaces=124 waveVertices=499"
+    ]
+  },
+  {
+    "name": "dm2_water_no_reflect_rt_water_accepted_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm2_water_no_reflect_rt_water_accepted_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=124 candidateSurfaces=124 waveVertices=499"
+    ]
+  },
+  {
+    "name": "dm2_water_normals_rt_water_accepted_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm2_water_normals_rt_water_accepted_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=124 candidateSurfaces=124 waveVertices=499"
+    ]
+  },
+  {
+    "name": "dm2_water_rt_water_accepted_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm2_water_rt_water_accepted_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=0 completeSurfaces=0 candidateSurfaces=124 waveVertices=0"
+    ]
+  },
+  {
+    "name": "dm2_water_rt_water_accepted_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm2_water_rt_water_accepted_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=124 candidateSurfaces=124 waveVertices=499"
+    ]
+  },
+  {
+    "name": "dm4_compact_rt_water_control_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4,
+      "160": 4,
+      "170": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_compact_rt_water_control_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=0 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  },
+  {
+    "name": "dm4_compact_rt_water_control_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4,
+      "160": 4,
+      "170": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_compact_rt_water_control_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  },
+  {
+    "name": "dm4_compact_rt_water_control_repeat_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4,
+      "120": 4,
+      "130": 4,
+      "140": 4,
+      "150": 4,
+      "160": 4,
+      "170": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192282.4715934,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/dm4_compact_rt_water_control_repeat_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=0 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  },
+  {
+    "name": "high_authored_rt_water_control_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/high_authored_rt_water_control_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=0 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  },
+  {
+    "name": "high_authored_rt_water_control_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/high_authored_rt_water_control_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  },
+  {
+    "name": "nv15_compact_control_rt_water_control_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/nv15_compact_control_rt_water_control_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=0 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  },
+  {
+    "name": "nv15_compact_control_rt_water_control_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/nv15_compact_control_rt_water_control_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  },
+  {
+    "name": "q3dm1_compact_control_rt_water_control_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/q3dm1_compact_control_rt_water_control_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=0 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  },
+  {
+    "name": "q3dm1_compact_control_rt_water_control_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/q3dm1_compact_control_rt_water_control_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  },
+  {
+    "name": "t5_fog_rt_water_control_off",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/t5_fog_rt_water_control_off/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=0 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  },
+  {
+    "name": "t5_fog_rt_water_control_on",
+    "status": "CAPTURED",
+    "api_validation": true,
+    "shader_validation": true,
+    "fixed_geometry_verified": true,
+    "frame_gpu_statuses": {
+      "100": 4,
+      "110": 4
+    },
+    "failed_gpu_frames": [],
+    "executable_mtime": 1792192069.421966,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/t5_fog_rt_water_control_on/manifest.json",
+    "own_window": true,
+    "window_png": true,
+    "bad_markers": [],
+    "water_logs": [
+      "[RT-WATER] enabled=1 completeSurfaces=0 candidateSurfaces=0 waveVertices=0"
+    ]
+  }
+]
