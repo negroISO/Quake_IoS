@@ -1,0 +1,47 @@
+{
+  "door": {
+    "roi": [
+      420,
+      230,
+      760,
+      650
+    ],
+    "mae": 21.98193359375,
+    "mean_chroma_before": 10.495035171508789,
+    "mean_chroma_after": 35.77703857421875
+  },
+  "unaffected_left_wall": {
+    "roi": [
+      30,
+      230,
+      300,
+      650
+    ],
+    "mae": 12.0590238571167,
+    "mean_chroma_before": 29.816877365112305,
+    "mean_chroma_after": 29.942276000976562
+  },
+  "unaffected_right_wall": {
+    "roi": [
+      900,
+      230,
+      1250,
+      650
+    ],
+    "mae": 10.059990882873535,
+    "mean_chroma_before": 40.75896072387695,
+    "mean_chroma_after": 41.084999084472656
+  },
+  "high_authored": {
+    "mae": 7.819432735443115,
+    "note": "TAA-off stochastic control; lower-image ROI, not a truth-set score"
+  },
+  "t5_fog": {
+    "mae": 4.163939952850342,
+    "note": "TAA-off stochastic control; lower-image ROI, not a truth-set score"
+  },
+  "dm2_water": {
+    "mae": 3.039947509765625,
+    "note": "TAA-off stochastic control; lower-image ROI, not a truth-set score"
+  }
+}

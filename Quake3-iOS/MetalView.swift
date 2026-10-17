@@ -1250,6 +1250,7 @@ struct MetalView: UIViewRepresentable {
              * path (sprite, beam, flare, synthetic) and the fragment
              * should fall back to dfdx/dfdy face-normal derivation. */
             var normal: SIMD3<Float>
+            var lightmapTexCoord: SIMD2<Float> = .zero
         }
 
         /* Fetch the stage-0 tcMod chain for a texture handle and pack it
@@ -1794,6 +1795,8 @@ struct MetalView: UIViewRepresentable {
             var additiveClampParams: SIMD4<Float> = SIMD4<Float>(1e9, 0, 0, 0)
             // Append-only; keep texture encoding separate from normal strength.
             var normalDecodeParams: SIMD4<Float> = .zero
+            // x=inline brush, y=lightmap present, z=height UV scale.
+            var brushMaterialParams: SIMD4<Float> = .zero
         }
 
         /* Fragment-side dlight block bound at buffer(2) for both world and
@@ -2530,11 +2533,12 @@ struct MetalView: UIViewRepresentable {
             float2 texCoord;
             float4 color;
             float3 normal;
+            float2 lightmapTexCoord;
         };
         // Both uploadEntityBuffers and drawFlarePass convert packed C bridge
         // vertices to GPUEntityVertex. Keep this aligned layout in sync with
         // that Swift type; consuming Q3MetalEntityVertex directly reads beyond
-        // the flare buffer (48-byte C stride versus 64-byte GPU stride).
+        // the flare buffer (56-byte C stride versus 80-byte GPU stride).
 
         struct EntityUniforms {
             float4x4 viewProjection;
@@ -2598,6 +2602,7 @@ struct MetalView: UIViewRepresentable {
             // output for additive entity stages (no-op when .x is huge).
             float4 additiveClampParams;
             float4 normalDecodeParams;
+            float4 brushMaterialParams;
         };
 
         float2 q3EntityFogTexCoords(float3 worldPos,
@@ -2642,6 +2647,7 @@ struct MetalView: UIViewRepresentable {
             // back to a flat face normal via dfdx/dfdy of worldPos.
             float3 normal;
             float2 fogTexCoord;
+            float2 lightmapTexCoord;
         };
 
         vertex WorldVertexOut q3_world_vertex(const device WorldVertexIn *vertices [[buffer(0)]],
@@ -3395,6 +3401,7 @@ struct MetalView: UIViewRepresentable {
             out.worldPos = worldPos;
             out.normal = inVertex.normal;
             out.fogTexCoord = q3EntityFogTexCoords(worldPos, uniforms);
+            out.lightmapTexCoord = inVertex.lightmapTexCoord;
             return out;
         }
 
@@ -3405,6 +3412,8 @@ struct MetalView: UIViewRepresentable {
                                            constant float2 &pbrRimParams [[buffer(4)]],
                                            texture2d<float> colorTexture [[texture(0)]],
                                            texture2d<float> normalTexture [[texture(1)]],
+                                           texture2d<float> brushLightmap [[texture(2)]],
+                                           texture2d<float> brushHeight [[texture(7)]],
                                            texture2d<float> roughnessTexture [[texture(3)]],
                                            texture2d<float> metallicTexture [[texture(4)]],
                                            texturecube<float> envCube [[texture(5)]],
@@ -3484,7 +3493,24 @@ struct MetalView: UIViewRepresentable {
                 texCoord = float2((localUV.x + col) / aCols,
                                   (localUV.y + row) / aRows);
             }
+            if (uniforms.brushMaterialParams.z > 0.0001 && entTcGenMode == 0) {
+                float3 dx = dfdx(in.worldPos), dy = dfdy(in.worldPos);
+                float2 ux = dfdx(texCoord), uy = dfdy(texCoord);
+                float det = ux.x * uy.y - ux.y * uy.x;
+                float3 N = normalize(in.normal);
+                float3 V = normalize(uniforms.cameraPos - in.worldPos);
+                if (abs(det) > 1e-7 && all(isfinite(N)) && all(isfinite(V))) {
+                    float3 T = normalize((dx * uy.y - dy * ux.y) / det);
+                    float3 B = normalize((dy * ux.x - dx * uy.x) / det);
+                    float2 viewTS = clamp(float2(dot(V, T), dot(V, B)) / max(abs(dot(V, N)), 0.08),
+                                         float2(-4.0), float2(4.0));
+                    float h = brushHeight.sample(textureSampler, texCoord).r - 0.5;
+                    float2 offset = viewTS * h * uniforms.brushMaterialParams.z * 0.15;
+                    if (all(isfinite(offset))) texCoord -= offset;
+                }
+            }
             float4 texel = colorTexture.sample(textureSampler, texCoord);
+            float2 materialUV = uniforms.brushMaterialParams.x > 0.5 ? texCoord : in.texCoord;
             /* Entity/effect alpha synthesis: PBR/RTX replacement DDS files for
              * sprites and additive effects can arrive as RGB-only (alpha=1
              * everywhere) while the Q3 shader expects a luminance mask. Recover
@@ -3655,6 +3681,14 @@ struct MetalView: UIViewRepresentable {
             } else {
                 baseA = texel.a * in.color.a;
             }
+            if (uniforms.brushMaterialParams.y > 0.5) {
+                constexpr sampler lightmapSampler(coord::normalized, address::clamp_to_edge, filter::linear);
+                // Identity brush stages use the BSP lightmap rather than MD3
+                // lightgrid color. Preserve explicit vertex/constant/wave tints.
+                if (uniforms.rgbGenMode == 0u) baseRgb = texel.rgb;
+                baseRgb *= brushLightmap.sample(lightmapSampler, in.lightmapTexCoord).rgb * 2.0;
+            }
+            if (uniforms.brushMaterialParams.x > 0.5) baseA = 1.0;
             float4 base = float4(baseRgb, baseA);
             if (uniforms.suppressDlights == 0u) {
                 float3 dlightN = in.normal;
@@ -3693,7 +3727,7 @@ struct MetalView: UIViewRepresentable {
             // Negative scale explicitly disables PBR; required flat/default
             // texture bindings alone cannot advertise an authored material.
             if (pbrNormalScale >= 0.0 && !is_null_texture(normalTexture)) {
-                float3 nMap = q3DecodeNormal(normalTexture.sample(textureSampler, in.texCoord).xyz, uniforms.normalDecodeParams.x);
+                float3 nMap = q3DecodeNormal(normalTexture.sample(textureSampler, materialUV).xyz, uniforms.normalDecodeParams.x);
 
                 float3 N = in.normal;
                 if (length(N) < 1e-4) {
@@ -3806,10 +3840,10 @@ struct MetalView: UIViewRepresentable {
                     bool hasFullPBR = !is_null_texture(roughnessTexture) &&
                                       !is_null_texture(metallicTexture);
                     if (!is_null_texture(roughnessTexture)) {
-                        roughness = roughnessTexture.sample(textureSampler, in.texCoord).r;
+                        roughness = roughnessTexture.sample(textureSampler, materialUV).r;
                     }
                     if (!is_null_texture(metallicTexture)) {
-                        metallic = metallicTexture.sample(textureSampler, in.texCoord).r;
+                        metallic = metallicTexture.sample(textureSampler, materialUV).r;
                     }
 
                     float3 V = normalize(uniforms.cameraPos - in.worldPos);
@@ -4005,7 +4039,7 @@ struct MetalView: UIViewRepresentable {
             // skips the sample. Sub-rect atlas remap (when active) used
             // the same texCoord, so emissive ride-alongs are consistent.
             if (uniforms.emissiveParams.w > 0.0) {
-                float3 eSample = emissiveTexture.sample(textureSampler, in.texCoord).rgb;
+                float3 eSample = emissiveTexture.sample(textureSampler, materialUV).rgb;
                 base.rgb += eSample * uniforms.emissiveParams.xyz * uniforms.emissiveParams.w;
             }
             /* Entity fog must be the final material operation. Applying it
@@ -6469,6 +6503,7 @@ struct MetalView: UIViewRepresentable {
                 float2 texCoord;
                 float4 color;
                 float3 normal;
+                float2 lightmapTexCoord;
             };
 
             // Step 2a: RT texture table moved into an argument buffer so the
@@ -15635,9 +15670,12 @@ struct MetalView: UIViewRepresentable {
                         let q3Name = Q3MetalRenderer_GetTextureName(draw.textureHandle).map { String(cString: $0) } ?? "unknown"
                         let replacementAlphaMode = Self.textureAlphaSynthesisMode(q3Name)
                         entityUniforms.forceLuminanceAlpha = 0
-                        let preferClassicFX = isEntityAdditive || isEntityAdditiveFull || isEntityAlpha || isScenePoly ||
+                        let isInlineBrush = (draw.flags & UInt32(Q3_METAL_ENTITY_DRAWFLAG_INLINE_MODEL)) != 0
+                        // BSP brushes are opaque surfaces even when the authored base
+                        // shader uses destination-color blending over a lightmap.
+                        let preferClassicFX = !isInlineBrush && (isEntityAdditive || isEntityAdditiveFull || isEntityAlpha || isScenePoly ||
                                               replacementAlphaMode != 0 ||
-                                              shouldPreferClassicTextureForAlphaFX(q3Name, isEntity: true)
+                                              shouldPreferClassicTextureForAlphaFX(q3Name, isEntity: true))
                         // Entity-side FX-stage sidecar promotion experiment
                         // reverted 2026-06-12: enabling the world-path
                         // useWorldPBR/classicFX combined return on entities
@@ -15655,7 +15693,15 @@ struct MetalView: UIViewRepresentable {
                         // dict probe, or (b) the per-frame texture cache promoted
                         // to a flat array keyed by handle. Deferred.
                         let pbrTex = preferClassicFX ? nil : pbrAlbedoTexture(for: draw.textureHandle)
-                        entityUniforms.forceLuminanceAlpha = pbrTex != nil ? replacementAlphaMode : 0
+                        entityUniforms.forceLuminanceAlpha = (!isInlineBrush && pbrTex != nil) ? replacementAlphaMode : 0
+                        let brushLightmap = isInlineBrush && draw.lightmapTextureHandle != 0
+                            ? self.texture(for: draw.lightmapTextureHandle, device: device) : nil
+                        let brushHeight = isInlineBrush && pbrTex != nil ? pbrHeightTexture(for: draw.textureHandle) : nil
+                        entityUniforms.brushMaterialParams = SIMD4<Float>(isInlineBrush ? 1 : 0,
+                            brushLightmap != nil ? 1 : 0,
+                            brushHeight != nil ? Q3_PBRParallaxScale() * Q3_PBRDisplacementFactor() : 0, 0)
+                        encoder.setFragmentTexture(brushLightmap ?? pbrRoughnessDefault(), index: 2)
+                        encoder.setFragmentTexture(brushHeight ?? pbrEmissiveDefault(), index: 7)
                         // 2026-06-10: emissiveParams must be written BEFORE the
                         // setVertexBytes/setFragmentBytes upload, not after.
                         // Previously assigned ~98 lines below, which meant the
@@ -15691,7 +15737,7 @@ struct MetalView: UIViewRepresentable {
                             // pickups) so full-metal items (RL/plasma/ammo/health,
                             // metallic=1.0) don't go near-invisible under the dark
                             // IBL cube. Viewmodels use .x instead.
-                            (wantsDepthHack || !pbrMaterialsEnabled || preferClassicFX) ? 0.0 : Q3_PBREntityFloor())
+                            (wantsDepthHack || isInlineBrush || !pbrMaterialsEnabled || preferClassicFX) ? 0.0 : Q3_PBREntityFloor())
                         if wantsDepthHack && !loggedViewmodelFloorOnce && vmFloor > 0.0 {
                             loggedViewmodelFloorOnce = true
                             pbrLog("[Q3-PBR-ENTITY] viewmodel floor enabled strength=\(String(format: "%.3f", vmFloor))")
@@ -16027,6 +16073,8 @@ struct MetalView: UIViewRepresentable {
                         let authoredSubNormal = preferClassicFX ? nil : pbrNormalTexture(for: draw.textureHandle)
                         let entityNormalTexSub = authoredSubNormal ?? pbrFlatNormalDefault()
                         encoder.setFragmentTexture(entityNormalTexSub, index: 1)
+                        encoder.setFragmentTexture(pbrRoughnessDefault(), index: 2)
+                        encoder.setFragmentTexture(pbrEmissiveDefault(), index: 7)
                         subUniforms.normalDecodeParams.x = normalDecodeMode(entityNormalTexSub)
                         encoder.setFragmentBytes(&subUniforms, length: MemoryLayout<EntityUniforms>.stride, index: 1)
                         // Roughness@3 + metallic@4 — same correctness rule as
@@ -19624,7 +19672,8 @@ struct MetalView: UIViewRepresentable {
                     position: SIMD3<Float>(vertex.position.0, vertex.position.1, vertex.position.2),
                     texCoord: SIMD2<Float>(vertex.texCoord.0, vertex.texCoord.1),
                     color: SIMD4<Float>(vertex.color.0, vertex.color.1, vertex.color.2, vertex.color.3),
-                    normal: SIMD3<Float>(vertex.normal.0, vertex.normal.1, vertex.normal.2)
+                    normal: SIMD3<Float>(vertex.normal.0, vertex.normal.1, vertex.normal.2),
+                    lightmapTexCoord: SIMD2<Float>(vertex.lightmapTexCoord.0, vertex.lightmapTexCoord.1)
                 )
             }
 
@@ -19934,6 +19983,8 @@ struct MetalView: UIViewRepresentable {
             // bindings so q3dm4 flare-heavy maps do not assert under
             // MTL_DEBUG_LAYER.
             encoder.setFragmentTexture(pbrFlatNormalDefault(), index: 1)
+            encoder.setFragmentTexture(pbrRoughnessDefault(), index: 2)
+            encoder.setFragmentTexture(pbrEmissiveDefault(), index: 7)
             encoder.setFragmentTexture(pbrRoughnessDefault(), index: 3)
             encoder.setFragmentTexture(pbrMetallicDefault(), index: 4)
             encoder.setFragmentTexture(ensurePBREnvCube(), index: 5)

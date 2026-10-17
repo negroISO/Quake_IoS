@@ -1,0 +1,99 @@
+Moving-door PBR material and lightmap — 2026-10-16
+
+Start: e3b15ce0, clean tracked tree. Final: the commit containing this report.
+Final Catalyst Release executable SHA256:
+906feaaeac927bb3e9c3908e39385db4f2f70d6f0d180859b1ef877319da5b5d
+Build: build/local-catalyst/run-20261016-193711-0L5dSA/build.log
+Command: Q3_BUILD_CONFIGURATION=Release ./script/build_and_run.sh --build-only
+BUILD SUCCEEDED; git diff --check passed.
+
+Problem: after removing the stationary RT door duplicate, the actual moving
+q3dm2 door showed a dull low-resolution texture. The inline-brush entity emitter
+skipped lightmap stages and carried only base UVs. The exact PBR asset existed
+but its Q3 shader name was absent from materials_by_name.
+
+Asset verification: parsed pak0 q3dm2 BSP models 1/2 and original shader;
+front artwork is textures/gothic_door/door02_i_ornate5_fin. Decoded 791 local
+PBR albedos, matched normalized RGB at 32x48 and visually inspected candidates.
+BAF75DBB3D4AD126 scored 0.992409; next best 0.660970 is visibly different artwork.
+Use existing 2048-square albedo, 1024-square normal and height, plus authored
+roughness 0.59999996 and metallic 1. No fabricated textures or material constants.
+Original asset and contact sheet: build/dm2-door-material-20261016/.
+Two name aliases added (extensionless and .tga); all previous mappings unchanged.
+
+Implementation:
+- metal_renderer_shared.h: append lightmap UV to entity vertex and lightmap
+  handle to entity draw; inline-brush flag bit 12 (11 already third-person).
+- metal_renderer_stub.c: copy source lightmap UVs with each moving brush vertex,
+  retain lightmap handle for the fused opaque draw, initialize new fields on
+  all ordinary entity emit paths. White fallback means no lightmap.
+- MetalView.swift: append matching Swift/MSL vertex and uniform fields,
+  including RTEntityVertex (stride 80 vs previous 64); C packed stride 56.
+  Bind lightmap and height in main entity path and safe defaults for HUD/flares.
+  Apply baked lighting with existing world lightmap overbright convention;
+  preserve explicit vertex/constant/wave tint modes. Use normal, roughness,
+  metallic and bounded height UV offset on the verified PBR brush material.
+  Material channels share displaced UV only for brush draws; other entities
+  keep their previous sampling behavior. Disable pickup readability floor for
+  brushes. Retain opaque silhouette and prior removal of static RT duplicates.
+- Resources/baseq3/pbr/materials.json: two verified name mappings.
+GPU structures append-only. Motion stays UV cur-prev, unjittered; no motion or
+history algorithm changed. No additional RT pass. GPU performance not benchmarked;
+PBR shading and larger entity vertices have cost, no speedup claim.
+
+Validation: direct Catalyst launch with -ApplePersistenceIgnoreState YES,
+native 1280x960, trace scale 1, TAA/denoise off, fixedtime 50ms scripted views.
+Fresh unique capture directories, binary timestamps recorded in manifests.
+Seven accepted runs, 128 frames: 40 baseline e3b15ce0; 40 final q3dm2 door;
+40 final q3tourney4 door; 2 each water, authored height, fog and q3dm1 HUD/entities.
+All sampled GPU frames completed status 4 with API and shader validation enabled.
+Exact paths in validation.json. Reviewed rendered PNGs plus own-window capture.
+q3dm2 closed/open/closed: new PBR detail and red center visible, doorway reveals
+room, material moves with panels. q3tourney4 door still opens. Water reflects
+entities; height/fog controls retain their features. q3dm1 HUD/weapon/scoreboard
+header visible; this was not a full multiplayer scoreboard-row/head test.
+No separate G-buffer debug view; direct visual material and motion acceptance.
+Sky excluded from visual acceptance (known Catalyst issue).
+
+Metrics: closed door ROI MAE 21.98 (intended material change); mean channel
+chroma 10.50 -> 35.78. Adjacent wall mean chroma stays ~29.82 ->29.94 and
+40.76 ->41.08, despite TAA-off stochastic pixel MAE 12.06/10.06. Control MAE:
+height 7.82, fog 4.16, water 3.04 in lower-image region. Not truth-set scores
+or universal quality thresholds; visual evidence is decisive.
+
+Rejected/intermediate runs:
+- after_material: GPU clean but visual failure; initial flag bit 11 collided
+  with private third-person bit and hid brushes. Fixed to unused bit 12.
+- after_visible: visual/GPU pass; followed by preserving explicit brush tint
+  modes before final rebuild and final acceptance runs.
+- first dm1_entities control: captures/GPU clean, but harness readiness marker
+  followed wait160 and had not run by last frame110. Retry keeps scoreboard on
+  without the long wait, so readiness and captures both validate. No engine fix.
+
+Evidence:
+- build/dm2-door-material-20261016/before-after.png (labeled contact sheet).
+- build/dm2-door-material-20261016/before-after.mp4 (old left / PBR right).
+  10 seconds, 2560x960, 240 presentation frames at 24fps, derived from 40
+  capture frames per side at 4fps. ffprobe and full ffmpeg decode pass.
+- build/dm2-door-material-20261016/play-final.png: own Q3_RT window only.
+- play-final.json: interactive original trigger vantage, native resolution,
+  RT water/GI/reflections and PBR on; TAA/denoise off, normal walking, HUD on.
+- position.txt: user position before test restart preserved separately.
+
+Ddemby: verdict query for door02_i_ornate5_fin/inline brush lightmap returned
+related material-mapping history (not an exact match). Source reformulation
+returned nearby door entries, not this asset; local BSP/assets settled identity.
+On first visual failure queried GPUEntityVertex/stride; relevant historic flare
+stride verdict prompted checking all layouts, then source search exposed flag
+collision. Capture readiness query weak; local manifest proved timing cause.
+
+Would another engineer notice before/after? YES: ornate metal detail, red center,
+correctly attached lighting and moving panels replace the dull flat rendering.
+Remaining scope limits: hybrid raster PBR moving surfaces retained, not a full
+RT-primary moving-brush shading rewrite. PBR specular replaces the stock special
+alphaGen lightingSpecular treatment; not an exact reproduction of that GL blend.
+No new mappings claimed for every door or the reverse-side door02_k2b asset.
+No full audit of portal/environment capture moving geometry. Existing RT noise
+and Catalyst sky mismatch remain. No iPhone deployment or remote push.
+Blockers: none. Next: other mover material mappings and reflective-view audits,
+then resume separate NRD-informed reflection denoising/performance work.

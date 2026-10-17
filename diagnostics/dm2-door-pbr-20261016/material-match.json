@@ -1,0 +1,50 @@
+{
+  "original_shader": "textures/gothic_door/door02_i_ornate5_fin",
+  "original_asset": "pak0.pk3:textures/gothic_door/door02_i_ornate5_fin.tga",
+  "bsp_inline_models": [
+    1,
+    2
+  ],
+  "verified_hash": "BAF75DBB3D4AD126",
+  "method": "RGB normalized correlation at 32x48; all 791 local albedos decoded; top candidates visually reviewed",
+  "top_candidates": [
+    [
+      0.9924089028746295,
+      "Resources/baseq3/pbr/assets/ingested/BAF75DBB3D4AD126_albedo.a.rtex.dds"
+    ],
+    [
+      0.6609699006721281,
+      "Resources/baseq3/pbr/assets/ingested/E574B1F821E762D4_albedo.a.rtex.dds"
+    ],
+    [
+      0.4597518837538464,
+      "Resources/baseq3/pbr/assets/ingested/F7985B72DE4EC8D2_albedo.a.rtex.dds"
+    ],
+    [
+      0.45172638360014405,
+      "Resources/baseq3/pbr/assets/ingested/EA609F5FB3102F3D_albedo.a.rtex.dds"
+    ],
+    [
+      0.43946297101852544,
+      "Resources/baseq3/pbr/assets/ingested/D1DA0C8BDAC12925_albedo.a.rtex.dds"
+    ]
+  ],
+  "existing_asset_sizes": {
+    "albedo": [
+      2048,
+      2048
+    ],
+    "normal": [
+      1024,
+      1024
+    ],
+    "height": [
+      1024,
+      1024
+    ]
+  },
+  "authored_constants": {
+    "roughness": 0.59999996,
+    "metallic": 1
+  }
+}

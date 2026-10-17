@@ -1,0 +1,15 @@
+from pathlib import Path
+import os,sys,json,copy
+R=Path('/Users/targus/Projects/Quake_IoS_Phase9_Fork')
+os.environ.update(Q3_CATALYST_APP=str(R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app'),Q3_TEST_SOURCE_ID='door-pbr-controls',Q3_WINDOW_HELPER='/Users/targus/Movies/Quake3-Overnight-20261013/catalyst-motion-20261014/windows_all')
+sys.path.insert(0,str(R/'build/saved-map-materials-20261014'))
+from capture_catalyst import run
+base=R/'build/saved-map-materials-20261014/frames'
+for source in ['dm2_water_rt_water_door_regression','high_authored_rt_door_regression','t5_fog_rt_door_regression']:
+ v=json.loads((base/source/'manifest.json').read_text())['view']
+ v['environment'].update(Q3_CAPTURE_FRAMES='2',Q3_RT_REACTIVE_FX='0')
+ run(v,'rt',suffix='_pbrdoor_control')
+v=json.loads((base/'high_authored_rt_door_regression'/'manifest.json').read_text())['view']
+v.update(name='dm1_entities',map='q3dm1',pos=[280,580,24,180],extra='cg_draw2D 1;cg_drawGun 1;+scores;wait 160;-scores')
+v['environment'].update(Q3_CAPTURE_FRAMES='2',Q3_RT_REACTIVE_FX='0')
+run(v,'rt',suffix='_pbrdoor_control')

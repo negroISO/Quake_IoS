@@ -1,0 +1,12 @@
+from pathlib import Path
+import os,sys
+R=Path('/Users/targus/Projects/Quake_IoS_Phase9_Fork')
+label=sys.argv[1]
+app=R/'build/dm2-door-material-20261016/baseline.app' if label.startswith('before') else R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app'
+os.environ.update(Q3_CATALYST_APP=str(app),Q3_TEST_SOURCE_ID='door-'+label,Q3_WINDOW_HELPER='/Users/targus/Movies/Quake3-Overnight-20261013/catalyst-motion-20261014/windows_all')
+sys.path.insert(0,str(R/'build/saved-map-materials-20261014'))
+from capture_catalyst import run
+v=dict(name='dm2_door_cycle',map='q3dm2',pos=[-1842.448,-2364.37036,24.125,-119.723511],prefix='set r_rt_trace_scale 1;set r_rt_taa 0;set r_rt_denoise 0;set r_rt_reflections 1;set r_rt_entity_reflections 1;set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_rt_perf_hud 0',extra='cl_pitchspeed 2.28515626;+lookup;wait 10;-lookup;noclip;wait 80;+forward;wait 8;-forward;wait 40;+back;wait 8;-back',environment=dict(Q3_MATCH_PROFILE='metal_1280_25',Q3_RT_REACTIVE_FX='0',Q3_CAPTURE_FRAMES='40',Q3_CAPTURE_START_FRAME='80',Q3_CAPTURE_STRIDE='5'))
+if len(sys.argv)>3 and sys.argv[3]=='t4':
+ v.update(name='t4_door_cycle',map='q3tourney4',pos=[70,0,88.125,0],extra='noclip;wait 90;+forward;wait 8;-forward;wait 40;+back;wait 8;-back')
+run(v,'raster' if len(sys.argv)>2 and sys.argv[2]=='raster' else 'rt',suffix='_pbrdoor_'+label)

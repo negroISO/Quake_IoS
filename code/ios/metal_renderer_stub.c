@@ -1876,6 +1876,7 @@ static void CopyTextureTcModsToDrawCmd(uint32_t cursor, qhandle_t textureHandle)
 static double s_entitySceneTimeSeconds = 0;
 
 static void SetEntityDrawColor(uint32_t cursor, const refEntity_t *e, qhandle_t textureHandle) {
+    s_entityDraws[cursor].lightmapTextureHandle = 0;
     if (e != NULL && e->shader.rgba[3] != 0) {
         s_entityDraws[cursor].entityColor[0] = (float)e->shader.rgba[0] / 255.0f;
         s_entityDraws[cursor].entityColor[1] = (float)e->shader.rgba[1] / 255.0f;
@@ -3194,6 +3195,8 @@ static void MetalSetEntityVertex(uint32_t index, const vec3_t xyz,
     s_entityVertices[index].normal[0] = 0.0f;
     s_entityVertices[index].normal[1] = 0.0f;
     s_entityVertices[index].normal[2] = 0.0f;
+    s_entityVertices[index].lightmapTexCoord[0] = 0.0f;
+    s_entityVertices[index].lightmapTexCoord[1] = 0.0f;
 }
 
 static void MetalEmitRailCore(uint32_t *vertexCursor,
@@ -5900,6 +5903,8 @@ static void MetalEmitInlineBrushVertex(uint32_t dstIndex,
     MetalTransformInlineBrushPoint(ent, src->position, s_entityVertices[dstIndex].position);
     s_entityVertices[dstIndex].texCoord[0] = src->texCoord[0];
     s_entityVertices[dstIndex].texCoord[1] = src->texCoord[1];
+    s_entityVertices[dstIndex].lightmapTexCoord[0] = src->lightmapTexCoord[0];
+    s_entityVertices[dstIndex].lightmapTexCoord[1] = src->lightmapTexCoord[1];
     s_entityVertices[dstIndex].color[0] = src->color[0] * er;
     s_entityVertices[dstIndex].color[1] = src->color[1] * eg;
     s_entityVertices[dstIndex].color[2] = src->color[2] * eb;
@@ -5986,10 +5991,12 @@ static void MetalEmitInlineBrushModel(const metalSceneEntity_t *sceneEntity,
                 s_entityDraws[*drawCursor].firstIndex = firstIndex;
                 s_entityDraws[*drawCursor].indexCount = *indexCursor - firstIndex;
                 s_entityDraws[*drawCursor].textureHandle = (uint32_t)stageHandle;
-                s_entityDraws[*drawCursor].flags = EntityFlagsForWorldStage(stage, stageHandle, qtrue);
+                s_entityDraws[*drawCursor].flags = EntityFlagsForWorldStage(stage, stageHandle, qtrue) | Q3_METAL_ENTITY_DRAWFLAG_INLINE_MODEL;
                 s_entityDraws[*drawCursor].fogIndex = draw->fogIndex;
                 EmitMetalEntityStageAuditForHandle(stageHandle, "bmodel");
                 SetEntityDrawColor(*drawCursor, &sceneEntity->entity, stageHandle);
+                s_entityDraws[*drawCursor].lightmapTextureHandle =
+                    draw->lightmapTextureHandle != EnsureWhiteTexture() ? draw->lightmapTextureHandle : 0;
                 CopyWorldStageTcModsToDrawCmd(*drawCursor, stage);
                 *drawCursor += 1;
             }
@@ -10746,6 +10753,8 @@ static void RE_RenderScene(const refdef_t *fd) {
                     s_entityVertices[baseVertex + 3].texCoord[0] = 0.0f;
                     s_entityVertices[baseVertex + 3].texCoord[1] = 0.0f;
                     for (i = 0; i < 4; ++i) {
+                        s_entityVertices[baseVertex + i].lightmapTexCoord[0] = 0.0f;
+                        s_entityVertices[baseVertex + i].lightmapTexCoord[1] = 0.0f;
                         s_entityVertices[baseVertex + i].color[0] = r;
                         s_entityVertices[baseVertex + i].color[1] = g;
                         s_entityVertices[baseVertex + i].color[2] = b;
@@ -11272,6 +11281,8 @@ static void RE_RenderScene(const refdef_t *fd) {
                         outVertex->position[0] = worldPosition[0];
                         outVertex->position[1] = worldPosition[1];
                         outVertex->position[2] = worldPosition[2];
+                        outVertex->lightmapTexCoord[0] = 0.0f;
+                        outVertex->lightmapTexCoord[1] = 0.0f;
                         outVertex->texCoord[0] = st[vertexIndex].st[0];
                         outVertex->texCoord[1] = st[vertexIndex].st[1];
 
@@ -11442,6 +11453,8 @@ static void RE_RenderScene(const refdef_t *fd) {
                         dst->position[0] = src->xyz[0];
                         dst->position[1] = src->xyz[1];
                         dst->position[2] = src->xyz[2];
+                        dst->lightmapTexCoord[0] = 0.0f;
+                        dst->lightmapTexCoord[1] = 0.0f;
                         dst->texCoord[0] = src->st[0];
                         dst->texCoord[1] = src->st[1];
                         dst->color[0] = (float)src->modulate.rgba[0] / 255.0f;

@@ -1,0 +1,32 @@
+from pathlib import Path
+from PIL import Image,ImageDraw
+import numpy as np,json,hashlib,subprocess
+R=Path('/Users/targus/Projects/Quake_IoS_Phase9_Fork');B=R/'build/dm2-door-material-20261016';F=R/'build/saved-map-materials-20261014/frames'
+def path(name,frame):return next((F/name).glob(f'*frame_{frame:06}.png'))
+def pixels(name,frame):return np.asarray(Image.open(path(name,frame)).convert('RGB'),dtype=np.float32)
+a='dm2_door_cycle_rt_pbrdoor_before_material';b='dm2_door_cycle_rt_pbrdoor_final'
+x=pixels(a,100);y=pixels(b,100)
+rois={'door':[420,230,760,650],'unaffected_left_wall':[30,230,300,650],'unaffected_right_wall':[900,230,1250,650]}
+metrics={}
+for name,(x0,y0,x1,y1) in rois.items():
+ p=x[y0:y1,x0:x1];q=y[y0:y1,x0:x1]
+ metrics[name]={'roi':[x0,y0,x1,y1],'mae':float(np.mean(abs(p-q))),'mean_chroma_before':float(np.mean(p.max(2)-p.min(2))),'mean_chroma_after':float(np.mean(q.max(2)-q.min(2)))}
+for name,ref in [('high_authored','high_authored_rt_door_regression'),('t5_fog','t5_fog_rt_door_regression'),('dm2_water','dm2_water_rt_water_door_regression')]:
+ x=pixels(ref,100);y=pixels(name+'_rt_pbrdoor_control',100)
+ metrics[name]={'mae':float(np.mean(abs(x[150:]-y[150:]))),'note':'TAA-off stochastic control; lower-image ROI, not a truth-set score'}
+(B/'metrics.json').write_text(json.dumps(metrics,indent=2)+'\n');print(json.dumps(metrics,indent=2))
+names=[a,b,'t4_door_cycle_rt_pbrdoor_final_t4','dm2_water_rt_pbrdoor_control','high_authored_rt_pbrdoor_control','t5_fog_rt_pbrdoor_control','dm1_entities_rt_pbrdoor_control_ready']
+rows=[]
+for name in names:
+ m=json.loads((F/name/'manifest.json').read_text());assert m['status']=='CAPTURED' and not m['failed_gpu_frames'];assert m['api_validation'] and m['shader_validation'];assert all(v==4 for v in m['frame_gpu_statuses'].values())
+ rows.append(dict(name=name,frames=len(m['pngs']),api=True,shader=True,all_gpu_status4=True,path=str(F/name)))
+(B/'validation.json').write_text(json.dumps(rows,indent=2)+'\n');print('accepted',sum(r['frames'] for r in rows))
+sheet=Image.new('RGB',(1280,1000));d=ImageDraw.Draw(sheet)
+for row,frame in enumerate([100,135]):
+ for col,n in enumerate([a,b]):
+  im=Image.open(path(n,frame)).convert('RGB').resize((640,480));sheet.paste(im,(col*640,row*500+20));d.text((col*640+8,row*500+4),('BEFORE' if col==0 else 'PBR + LIGHTMAP')+f' - frame {frame}',fill='white')
+sheet.save(B/'before-after.png')
+print('binary',hashlib.sha256((R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT').read_bytes()).hexdigest())
+args=['ffmpeg','-y','-v','error','-framerate','4','-pattern_type','glob','-i',str(F/a/'*frame_*.png'),'-framerate','4','-pattern_type','glob','-i',str(F/b/'*frame_*.png'),'-filter_complex','[0:v][1:v]hstack=inputs=2,fps=24[v]','-map','[v]','-c:v','libx264','-preset','fast','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',str(B/'before-after.mp4')]
+subprocess.run(args,check=True)
+subprocess.run(['ffmpeg','-v','error','-i',str(B/'before-after.mp4'),'-f','null','-'],check=True)

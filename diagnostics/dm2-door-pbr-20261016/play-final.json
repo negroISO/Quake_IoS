@@ -1,0 +1,23 @@
+{
+  "pid": 71173,
+  "binary": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+  "environment": {
+    "Q3_LAUNCH_COMMAND": "set r_pbrMaterials 1;set r_rt_trace_scale 1;set r_rt_taa 0;set r_rt_denoise 0;set r_rt_reflections 1;set r_rt_entity_reflections 1;set r_pbr_displacement_factor 1;set r_pbr_parallax_scale .02;set r_rt_normal_scale 1;set r_rt_gi 1;set r_rt_debug_view 0;set r_rt_debug_gbuffer 0;set r_rt_perf_hud 0;set r_metal_frame_diag 0;developer 0;con_notifytime 0;cg_draw2D 1;cg_drawGun 1;cg_drawFPS 1;cg_fov 90;sensitivity 0;in_joystick 0;fixedtime 50;timescale 1;devmap q3dm2;wait 20;setviewpos -1842.448 -2364.37036 24.125 -119.723511;cl_pitchspeed 2.28515626;+lookup;wait 10;-lookup;fixedtime 0;cl_pitchspeed 120;sensitivity 1;in_joystick 1;com_maxfps 120;com_maxfpsUnfocused 120;echo DOOR_PBR_READY",
+    "Q3_RT_MIX": "1",
+    "Q3_UPSCALE_QUALITY": "native",
+    "Q3_FRAME_INTERPOLATION": "off",
+    "MTL_DEBUG_LAYER": "0",
+    "MTL_SHADER_VALIDATION": "0",
+    "MTL_CAPTURE_ENABLED": "0",
+    "Q3_SPATIAL_UPSCALER": "metalfx",
+    "Q3_METAL4_TIMING": "0",
+    "Q3_PERF_RAW_TIMESTAMPS": "0",
+    "Q3_RT_REACTIVE_FX": "0",
+    "Q3_RT_COMPACT_MATERIAL_CACHE": "1",
+    "Q3_RT_ANIM_MATERIAL_CACHE_DIAG": "0",
+    "Q3_MATCH_PROFILE": "metal_1280_25",
+    "Q3_TELEMETRY_HOST": "127.0.0.1",
+    "Q3_RT_WATER": "1"
+  },
+  "started": 1792197652.59242
+}

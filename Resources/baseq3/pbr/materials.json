@@ -19850,6 +19850,52 @@
   }
  },
  "materials_by_name": {
+  "textures/gothic_door/door02_i_ornate5_fin": {
+   "albedo": "assets/ingested/BAF75DBB3D4AD126_albedo.a.rtex.dds",
+   "alphaMode": "OPAQUE",
+   "captureTextures": [],
+   "displace_in": 0.02,
+   "displace_out": 0.02,
+   "hash": "BAF75DBB3D4AD126",
+   "height": "assets/ingested/BAF75DBB3D4AD126_height.h.rtex.dds",
+   "matchScore": 0.9924089,
+   "metallic_constant": 1,
+   "normal": "assets/ingested/BAF75DBB3D4AD126_normal_OTH_Normal.n.rtex.dds",
+   "notes": "q3dm2 inline door: matched pak0 artwork against all 791 local PBR albedos; visual layout verified. Preserve authored Remix constants.",
+   "remixConstants": {
+    "displace_in": "0.02",
+    "displace_out": "0.02",
+    "metallic_constant": "1",
+    "reflection_roughness_constant": "0.59999996"
+   },
+   "renderCategory": "OPAQUE",
+   "roughness_constant": 0.59999996,
+   "source": "verified-original-albedo-and-visual-match",
+   "sourceTexture": "textures/gothic_door/door02_i_ornate5_fin.tga"
+  },
+  "textures/gothic_door/door02_i_ornate5_fin.tga": {
+   "albedo": "assets/ingested/BAF75DBB3D4AD126_albedo.a.rtex.dds",
+   "alphaMode": "OPAQUE",
+   "captureTextures": [],
+   "displace_in": 0.02,
+   "displace_out": 0.02,
+   "hash": "BAF75DBB3D4AD126",
+   "height": "assets/ingested/BAF75DBB3D4AD126_height.h.rtex.dds",
+   "matchScore": 0.9924089,
+   "metallic_constant": 1,
+   "normal": "assets/ingested/BAF75DBB3D4AD126_normal_OTH_Normal.n.rtex.dds",
+   "notes": "q3dm2 inline door: matched pak0 artwork against all 791 local PBR albedos; visual layout verified. Preserve authored Remix constants.",
+   "remixConstants": {
+    "displace_in": "0.02",
+    "displace_out": "0.02",
+    "metallic_constant": "1",
+    "reflection_roughness_constant": "0.59999996"
+   },
+   "renderCategory": "OPAQUE",
+   "roughness_constant": 0.59999996,
+   "source": "verified-original-albedo-and-visual-match",
+   "sourceTexture": "textures/gothic_door/door02_i_ornate5_fin.tga"
+  },
   "/textures/base_support/x_support2": {
    "albedo": "assets/ingested/0B9B36A039BBFCA4_albedo_animation.a.rtex.dds",
    "emissive": "assets/ingested/0B9B36A039BBFCA4_emissive_animation.e.rtex.dds",

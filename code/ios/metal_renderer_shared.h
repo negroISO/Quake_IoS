@@ -58,6 +58,8 @@ typedef struct {
      * flares, synthetic overlays) leave this zero and q3_entity_fragment
      * falls back to a flat face normal via dfdx/dfdy of worldPos. */
     float normal[3];
+    /* Inline BSP lightmap UVs stay attached to the moving surface. */
+    float lightmapTexCoord[2];
 } Q3MetalEntityVertex;
 
 typedef struct {
@@ -267,6 +269,7 @@ typedef struct {
      * MSL after tcGen UV computation, before vertex output. */
     uint32_t tcModCount;
     Q3TcMod tcMods[Q3_MAX_TCMODS];
+    uint32_t lightmapTextureHandle; /* Inline brushes only; zero otherwise. */
 } Q3MetalEntityDrawCmd;
 
 enum {
@@ -374,7 +377,9 @@ enum {
      * coarse all-entity-clamp at MetalView.swift:3267/3504/4330 which
      * killed the quad-damage breathing shell on viewmodels (tcGen
      * environment + `map` directive needs repeat to wrap seamlessly). */
-    Q3_METAL_ENTITY_DRAWFLAG_CLAMPMAP = 1u << 10
+    Q3_METAL_ENTITY_DRAWFLAG_CLAMPMAP = 1u << 10,
+    /* Bit 11 is the existing third-person exclusion flag in the bridge. */
+    Q3_METAL_ENTITY_DRAWFLAG_INLINE_MODEL = 1u << 12
 };
 
 typedef struct {
