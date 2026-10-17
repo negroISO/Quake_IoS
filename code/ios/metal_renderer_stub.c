@@ -5992,6 +5992,9 @@ static void MetalEmitInlineBrushModel(const metalSceneEntity_t *sceneEntity,
                 s_entityDraws[*drawCursor].indexCount = *indexCursor - firstIndex;
                 s_entityDraws[*drawCursor].textureHandle = (uint32_t)stageHandle;
                 s_entityDraws[*drawCursor].flags = EntityFlagsForWorldStage(stage, stageHandle, qtrue) | Q3_METAL_ENTITY_DRAWFLAG_INLINE_MODEL;
+                if (!(sceneEntity->entity.renderfx & (RF_NOSHADOW | RF_FIRST_PERSON | RF_DEPTHHACK))) {
+                    s_entityDraws[*drawCursor].flags |= Q3_METAL_ENTITY_DRAWFLAG_SHADOW_CASTER;
+                }
                 s_entityDraws[*drawCursor].fogIndex = draw->fogIndex;
                 EmitMetalEntityStageAuditForHandle(stageHandle, "bmodel");
                 SetEntityDrawColor(*drawCursor, &sceneEntity->entity, stageHandle);
@@ -9987,6 +9990,10 @@ static uint32_t MetalEntityDrawFlagsForSceneEntity(const metalSceneEntity_t *sce
         (sceneEntity->flags & METAL_SCENE_ENTITY_FLAG_THIRD_PERSON)) {
         drawFlags |= METAL_ENTITY_DRAWFLAG_THIRD_PERSON;
     }
+    if (sceneEntity != NULL && sceneEntity->entity.reType == RT_MODEL &&
+        !(sceneEntity->entity.renderfx & (RF_NOSHADOW | RF_FIRST_PERSON | RF_DEPTHHACK))) {
+        drawFlags |= Q3_METAL_ENTITY_DRAWFLAG_SHADOW_CASTER;
+    }
     return drawFlags;
 }
 
@@ -13586,6 +13593,14 @@ int Q3_RTEntityReflections(void) {
      * secondary reflection rays only; primary RT entity visibility remains
      * governed by r_rt_entities so preserved raster compositing is untouched. */
     cvar_t *cv = ri.Cvar_Get("r_rt_entity_reflections", "0", CVAR_ARCHIVE);
+    return (cv && cv->integer != 0) ? 1 : 0;
+}
+
+int Q3_RTEntityShadows(void) {
+    if (ri.Cvar_Get == NULL) return 0;
+    /* Direct-light visibility against moving meshes; primary visibility and
+     * reflection routing stay independently controlled. */
+    cvar_t *cv = ri.Cvar_Get("r_rt_entity_shadows", "1", CVAR_ARCHIVE);
     return (cv && cv->integer != 0) ? 1 : 0;
 }
 

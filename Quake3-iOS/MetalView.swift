@@ -537,6 +537,8 @@ struct MetalView: UIViewRepresentable {
             // x = world scene shaderTime, y = atlas animation time, in seconds.
             // Do not insert fields above this; Swift and MSL are byte-bound.
             var sceneAnimationTime: SIMD4<Float> = SIMD4(0, 0, 0, 0)
+            // Append-only: x enables moving-mesh direct-light shadow traversal.
+            var rtEntityShadowParams: SIMD4<Float> = .zero
         }
 
         struct RTPrimitiveMaterial {
@@ -595,6 +597,8 @@ struct MetalView: UIViewRepresentable {
             // src-alpha, 2 alpha-tested alpha, 5 additive-full), z = authored
             // PBR albedo bound in texTable, w reserved.
             var params: SIMD4<Float> = SIMD4(0, 0, 0, 0)
+            // Separate from reflection layers: x=slot, y=alpha test, z=caster, w=clamp.
+            var shadow: SIMD4<Float> = .zero
         }
 
         struct WorldDrawUniforms {
@@ -5542,10 +5546,11 @@ struct MetalView: UIViewRepresentable {
                     // local-light intensity domain.
                     let radius = max(Float(l.radius), 1.0)
                     let intensity: Float = 1.0
+                    // Types 2/3 belong to authored disk/rectangle lights.
                     lights.append(RTLightGPU(
                         posRadius: SIMD4(Float(l.origin.0), Float(l.origin.1), Float(l.origin.2), radius),
                         colorIntensity: SIMD4(Float(l.color.0), Float(l.color.1), Float(l.color.2), intensity),
-                        dirType: SIMD4(0, 0, -1, 2)))
+                        dirType: SIMD4(0, 0, -1, 4)))
                 }
             }
             rtLightCount = lights.count
@@ -5630,6 +5635,7 @@ struct MetalView: UIViewRepresentable {
         private func entityASDemandEnabled() -> Bool {
             Q3_RTEntityReflections() != 0 &&
             Q3_RTEntities() == 0 &&
+            Q3_RTEntityShadows() == 0 &&
             Q3_RTEntityReflASSuspendThreshold() > 0 &&
             Q3_RTEntityReflASSuspendFrames() > 0
         }
@@ -6434,12 +6440,14 @@ struct MetalView: UIViewRepresentable {
                 // x = world scene shaderTime, y = atlas animation time, in seconds.
                 // Do not insert fields above this; Swift and MSL are byte-bound.
                 float4 sceneAnimationTime;
+                float4 rtEntityShadowParams; // x=entity direct-light shadows
             };
 
             // P1: RTX Remix authored per-map light (baked from
             // <map>_lights.usda by scripts/rt_lights_from_usda.py).
             // type (dirType.w): 0 = distant/sun, 1 = sphere, 2 = disk,
-            // 3 = rect (radius pre-converted to equivalent-area disk).
+            // 3 = rect (radius pre-converted to equivalent-area disk),
+            // 4 = transient gameplay light (finite influence radius).
             struct RTLight {
                 float4 posRadius;       // xyz world pos, w radius
                 float4 colorIntensity;  // rgb linear color, w intensity
@@ -6496,6 +6504,7 @@ struct MetalView: UIViewRepresentable {
                 uint _pad1;
                 float4 color;
                 float4 params; // x=alphaTestThreshold, y=blendMode, z=PBR albedo, w reserved
+                float4 shadow; // x=slot, y=alpha test, z=caster, w=clamp
             };
 
             struct RTEntityVertex {
@@ -7117,6 +7126,39 @@ struct MetalView: UIViewRepresentable {
                 intersection_result<triangle_data> waterHit;
                 bool exhausted;
             };
+
+            // Closest-hit traversal with bounded skips: the shared entity AS also
+            // contains viewmodels, sprites and alpha holes which cannot cast shadows.
+            bool rtEntityShadowed(ray r, acceleration_structure<> entityAS,
+                                  const device uint* indices, const device RTEntityVertex* vertices,
+                                  const device RTEntityPrimitiveMaterial* materials,
+                                  const device RTTexTable& texTable) {
+                constexpr sampler repeatSampler(filter::linear, address::repeat);
+                constexpr sampler clampSampler(filter::linear, address::clamp_to_edge);
+                float start = r.min_distance;
+                for (uint skip = 0u; skip < 16u && start < r.max_distance; ++skip) {
+                    auto hit = rtIntersect(ray(r.origin, r.direction, start, r.max_distance), entityAS);
+                    if (hit.type != intersection_type::triangle) return false;
+                    float4 shadow = materials[hit.primitive_id].shadow;
+                    if (shadow.z > 0.5) {
+                        if (shadow.y == 0.0) return true;
+                        uint slot = uint(max(shadow.x, 0.0));
+                        float2 b = hit.triangle_barycentric_coord;
+                        uint base = hit.primitive_id * 3u;
+                        float2 uv = vertices[indices[base]].texCoord * (1.0 - b.x - b.y) +
+                                    vertices[indices[base + 1u]].texCoord * b.x +
+                                    vertices[indices[base + 2u]].texCoord * b.y;
+                        if (shadow.x >= 0.0 && slot < 176u) {
+                            float alpha = shadow.w > 0.5 ? texTable.albedo[slot].sample(clampSampler, uv).a
+                                                        : texTable.albedo[slot].sample(repeatSampler, uv).a;
+                            if (shadow.y > 0.0 ? alpha >= shadow.y : alpha < -shadow.y) return true;
+                        }
+                    }
+                    start = hit.distance + 0.05;
+                }
+                // Exhaustion is unshadowed, avoiding dark artifacts from effect stacks.
+                return false;
+            }
 
             // Same default rtIntersect boundary as before. Secondary queries
             // pass validated flame/water layers; raster culling and
@@ -7760,7 +7802,7 @@ struct MetalView: UIViewRepresentable {
                                                     uint bestLocal = 0xFFFFFFFFu;
                                                     float bestLocalScore = 0.0;
                                                     for (uint li = firstLocalGI; li < lightCountGI; ++li) {
-                                        if (rtLights[li].dirType.w > 1.5) { continue; }
+                                        if (rtLights[li].dirType.w > 3.5) { continue; }
                                                         float3 toL = rtLights[li].posRadius.xyz - bHitPos;
                                                         float d2 = max(dot(toL, toL), 1.0);
                                                         float ndl = max(dot(bN, toL * rsqrt(d2)), 0.0);
@@ -7913,7 +7955,7 @@ struct MetalView: UIViewRepresentable {
                                                                         uint bestSecond = 0xFFFFFFFFu;
                                                                         float bestSecondScore = 0.0;
                                                                         for (uint sli = firstLocalSecond; sli < lightCountSecond; ++sli) {
-                                        if (rtLights[sli].dirType.w > 1.5) { continue; }
+                                        if (rtLights[sli].dirType.w > 3.5) { continue; }
                                                                             float3 stoL = rtLights[sli].posRadius.xyz - sHitPos;
                                                                             float sd2 = max(dot(stoL, stoL), 1.0);
                                                                             float sndl = max(dot(sN, stoL * rsqrt(sd2)), 0.0);
@@ -8084,6 +8126,9 @@ struct MetalView: UIViewRepresentable {
                                         auto sh = shadowTrace.hit;
                                         bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
                                                              primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
+                                        if (!shadowBlocked && uniforms.rtEntityShadowParams.x > 0.5) {
+                                            shadowBlocked = rtEntityShadowed(sray, entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
+                                        }
                                         if (!shadowBlocked) {
                                             if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[2], 1u, memory_order_relaxed); }
                                             direct += shadowTrace.transmission * rtLights[0].colorIntensity.rgb *
@@ -8106,7 +8151,7 @@ struct MetalView: UIViewRepresentable {
                                     uint bestIdx2 = 0xFFFFFFFFu, bestIdx3 = 0xFFFFFFFFu;
                                     float bestS0 = 0.0, bestS1 = 0.0, bestS2 = 0.0, bestS3 = 0.0;
                                     for (uint li = firstLocal; li < lightCount; ++li) {
-                                        if (rtLights[li].dirType.w > 1.5) { continue; }
+                                        if (rtLights[li].dirType.w > 3.5) { continue; }
                                         float3 toL = rtLights[li].posRadius.xyz - hitPos;
                                         float d2 = max(dot(toL, toL), 1.0);
                                         float ndl = max(dot(N, toL * rsqrt(d2)), 0.0);
@@ -8148,6 +8193,9 @@ struct MetalView: UIViewRepresentable {
                                             auto sh = shadowTrace.hit;
                                             bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
                                                                  primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
+                                            if (!shadowBlocked && uniforms.rtEntityShadowParams.x > 0.5) {
+                                                shadowBlocked = rtEntityShadowed(sray, entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
+                                            }
                                             if (!shadowBlocked) {
                                                 direct += shadowTrace.transmission * Lgt.colorIntensity.rgb * min(E * ndl, 3.0);
                                             }
@@ -8168,7 +8216,7 @@ struct MetalView: UIViewRepresentable {
                                 float3 gameplay = float3(0.0);
                                 for (uint li = 0; li < lightCount; ++li) {
                                     RTLight light = rtLights[li];
-                                    if (light.dirType.w < 1.5) { continue; }
+                                    if (light.dirType.w < 3.5) { continue; }
                                     float weight = rtGameplayLightWeight(hitPos, N, light.posRadius.xyz, light.posRadius.w);
                                     if (weight <= 0.0001) { continue; }
                                     float3 delta = light.posRadius.xyz - hitPos;
@@ -8183,6 +8231,10 @@ struct MetalView: UIViewRepresentable {
                                         visibility = gameplayShadowTrace.transmission;
                                         blocked = gameplayShadowTrace.exhausted || (shadowHit.type == intersection_type::triangle &&
                                                   primitiveMaterials[shadowHit.primitive_id].materialFlags.x == 0);
+                                    }
+                                    if (!blocked && distance > 1.0 && uniforms.rtEntityShadowParams.x > 0.5) {
+                                        blocked = rtEntityShadowed(ray(hitPos + N * 0.75, delta / distance, 0.1, max(distance - 1.0, 0.2)),
+                                                                  entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
                                     }
                                     if (!blocked) { gameplay += visibility * light.colorIntensity.rgb * weight; }
                                 }
@@ -8255,6 +8307,9 @@ struct MetalView: UIViewRepresentable {
                                             bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
                                                                  sh.primitive_id != chosenPrim &&
                                                                  primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
+                                            if (!shadowBlocked && uniforms.rtEntityShadowParams.x > 0.5) {
+                                                shadowBlocked = rtEntityShadowed(sray, entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
+                                            }
                                             if (!shadowBlocked) {
                                                 float3 emissionRadiance = chosen.colorIntensity.rgb;
                                                 if (chosen.colorIntensity.w < 0.0) {
@@ -10018,7 +10073,7 @@ struct MetalView: UIViewRepresentable {
                     perfFrame.cpuEntityASEncodeMs = (CACurrentMediaTime() - cpuStart) * 1000.0
                 }
             }
-            guard Q3_RTEntities() != 0 || Q3_RTEntityReflections() != 0 else {
+            guard Q3_RTEntities() != 0 || Q3_RTEntityReflections() != 0 || Q3_RTEntityShadows() != 0 else {
                 resetEntityASCache()
                 return nil
             }
@@ -10219,6 +10274,37 @@ struct MetalView: UIViewRepresentable {
             assignedHandles.reserveCapacity(min(entityDrawCount, 64))
             assignedPBRHandles.reserveCapacity(min(entityDrawCount, 64))
 
+            // Build independent caster data first. Additive reflection layers must
+            // not overwrite a base mesh's shadow alpha or turn glows into blockers.
+            var shadowTriangles = 0
+            if Q3_RTEntityShadows() != 0 {
+                let excluded = additiveBit | additiveFullBit | filterBit | subtractBit |
+                    UInt32(Q3_METAL_ENTITY_DRAWFLAG_DEPTHHACK) | UInt32(Q3_METAL_ENTITY_DRAWFLAG_SCENE_POLY)
+                for draw in draws where draw.indexCount >= 3 {
+                    guard (draw.flags & UInt32(Q3_METAL_ENTITY_DRAWFLAG_SHADOW_CASTER)) != 0,
+                          (draw.flags & excluded) == 0 else { continue }
+                    var info = Q3MetalTextureInfo()
+                    var threshold: Float = 0
+                    if Q3MetalRenderer_GetTextureInfo(draw.textureHandle, &info) == 1 {
+                        threshold = Self.alphaTestThreshold(for: info.alphaFunc)
+                    }
+                    if (draw.flags & aTestGT0Bit) != 0 && threshold == 0 { threshold = 0.004 }
+                    if (draw.flags & alphaBit) != 0 && threshold == 0 { continue }
+                    let first = Int(draw.firstIndex / 3)
+                    let end = min(primitiveCount, first + Int(draw.indexCount / 3))
+                    guard first >= 0, first < end else { continue }
+                    let slot = threshold == 0 ? invalid : rtAlbedoSlotForEntityHandle(draw.textureHandle, device: device).slot
+                    // Without the cutout texture, skip rather than cast an opaque card.
+                    if threshold != 0 && slot == invalid { continue }
+                    let shadow = SIMD4<Float>(slot == invalid ? -1 : Float(slot), threshold, 1,
+                        (draw.flags & UInt32(Q3_METAL_ENTITY_DRAWFLAG_CLAMPMAP)) != 0 ? 1 : 0)
+                    for tri in first..<end where materials[tri].shadow.z == 0 {
+                        materials[tri].shadow = shadow
+                        shadowTriangles += 1
+                    }
+                }
+            }
+
             for draw in draws where draw.indexCount >= 3 {
                 if (draw.flags & thirdPersonBit) != 0 { continue }
                 let isAdditive = (draw.flags & additiveBit) != 0
@@ -10256,7 +10342,9 @@ struct MetalView: UIViewRepresentable {
                     color: SIMD4<Float>(ec.0, ec.1, ec.2, ec.3),
                     params: SIMD4<Float>(alphaThreshold, Float(blendMode), binding.usesPBRAlbedo ? 1 : 0, 0))
                 for tri in triFirst..<triEnd {
+                    let shadow = materials[tri].shadow
                     materials[tri] = material
+                    materials[tri].shadow = shadow
                 }
                 assignedTriangles += triEnd - triFirst
                 if draw.textureHandle != 0 { assignedHandles.insert(draw.textureHandle) }
@@ -10269,9 +10357,9 @@ struct MetalView: UIViewRepresentable {
             rtEntityPrimitiveMaterialBuffer = buffer
             rtEntityReflectionMaterialLogCounter &+= 1
             if rtEntityReflectionMaterialLogCounter == 1 || rtEntityReflectionMaterialLogCounter % 120 == 0 {
-                print("[RT] entity reflection materials tris=\(assignedTriangles)/\(primitiveCount) handles=\(assignedHandles.count) pbrAlbedoTris=\(assignedPBRTriangles) pbrHandles=\(assignedPBRHandles.count)")
+                print("[RT] entity reflection materials tris=\(assignedTriangles)/\(primitiveCount) handles=\(assignedHandles.count) shadowTris=\(shadowTriangles) pbrAlbedoTris=\(assignedPBRTriangles) pbrHandles=\(assignedPBRHandles.count)")
             }
-            return assignedTriangles > 0 ? buffer : nil
+            return assignedTriangles > 0 || shadowTriangles > 0 ? buffer : nil
         }
 
         // Refit inputs are immutable per frame: command buffers retain both the
@@ -11301,7 +11389,8 @@ struct MetalView: UIViewRepresentable {
                 : SIMD2<Float>(0, 0)
             let entityPrimaryRequested = Q3_RTEntities() != 0
             let entityReflectionRequested = Q3_RTEntityReflections() != 0
-            let entityASMaintenanceRequested = entityPrimaryRequested || entityReflectionRequested
+            let entityShadowRequested = Q3_RTEntityShadows() != 0
+            let entityASMaintenanceRequested = entityPrimaryRequested || entityReflectionRequested || entityShadowRequested
             let entityASMaintenanceSuspended = entityASMaintenanceRequested && entityASDemandMaintenanceSuspended()
             if !entityASMaintenanceRequested {
                 resetEntityASCache()
@@ -11319,13 +11408,16 @@ struct MetalView: UIViewRepresentable {
                                          entityReflectionRequested &&
                                          entityIndexBufferForRT != nil &&
                                          entityVertexBufferForRT != nil
-            if entityReflectionActive {
+            var entityShadowActive = entityASAvailable && entityShadowRequested &&
+                                     entityIndexBufferForRT != nil && entityVertexBufferForRT != nil
+            if entityReflectionActive || entityShadowActive {
                 let materialCPUStart = CACurrentMediaTime()
                 entityPrimitiveMaterialBufferForRT = buildRTEntityPrimitiveMaterials(device: device,
                                                                                      active: true)
                 perfFrame?.cpuEntityMaterialMs = (CACurrentMediaTime() - materialCPUStart) * 1000.0
                 if entityPrimitiveMaterialBufferForRT == nil {
                     entityReflectionActive = false
+                    entityShadowActive = false
                 }
             } else if entityASMaintenanceSuspended {
                 rtEntityPrimitiveMaterialBuffer = nil
@@ -11357,6 +11449,7 @@ struct MetalView: UIViewRepresentable {
                                               fovParams: SIMD4<Float>(tan(sceneView.fovX * .pi / 360.0), tan(sceneView.fovY * .pi / 360.0), offlineActive ? Float(offlineFrame * offlineSamples + offlineSample + 1) / 60 : sceneAnimationClock, entityASMode),
                                               rtToneParams: SIMD4<Float>(Q3_RTExposure(), Q3_RTGamma(), Q3_RTAmbient(), Q3_RTNormalMix()),
                                               rtControlParams: SIMD4<Float>(rtResolutionScale, rtBounceCount, rtTAAAlpha, temporalSamplingEnabled ? 1.0 : 0.0))
+            uniforms.rtEntityShadowParams.x = entityShadowActive ? 1 : 0
             let frameSnapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee.shaderTime ?? 0
             uniforms.sceneAnimationTime.x = frameSnapshot
             // Reuse the exact live clock already sampled above. The diagnostic
@@ -11582,7 +11675,7 @@ struct MetalView: UIViewRepresentable {
                 enc.setBuffer(rtASIndexBuffer, offset: 0, index: 2)
                 enc.setBuffer(rtASVertexBuffer, offset: 0, index: 3)
                 enc.setBuffer(primitiveMaterialBuffer, offset: 0, index: 4)
-                let entityASForTrace = (entityASMode != 0) ? entityAccelerationStructure : nil
+                let entityASForTrace = (entityASMode != 0 || entityShadowActive) ? entityAccelerationStructure : nil
                 enc.setAccelerationStructure(entityASForTrace ?? worldAS, bufferIndex: 5)
                 enc.setBuffer(lightInfo.buffer, offset: 0, index: 6)
                 enc.setBuffer(shadowCounterBuffer, offset: 0, index: 7)
@@ -17935,7 +18028,7 @@ struct MetalView: UIViewRepresentable {
                         print("[RT] preserve entities mask active size=\(renderW)x\(renderH) (composite-before-entities)")
                         pbrLog("[RT] preserve entities mask active size=\(renderW)x\(renderH) (composite-before-entities)")
                     }
-                    let entityASMaintenanceRequested = Q3_RTEntities() != 0 || Q3_RTEntityReflections() != 0
+                    let entityASMaintenanceRequested = Q3_RTEntities() != 0 || Q3_RTEntityReflections() != 0 || Q3_RTEntityShadows() != 0
                     let entityASMaintenanceSuspended = entityASMaintenanceRequested && entityASDemandMaintenanceSuspended()
                     if !entityASMaintenanceRequested {
                         /* Stage61 delta: default RT has neither primary RT
@@ -18184,7 +18277,7 @@ struct MetalView: UIViewRepresentable {
                 // Parity with the preserve path: ensure entity buffers are
                 // valid even when the entity pass above was skipped
                 // (entityCommandCount == 0) and r_rt_entities is enabled.
-                let entityASMaintenanceRequested = Q3_RTEntities() != 0 || Q3_RTEntityReflections() != 0
+                let entityASMaintenanceRequested = Q3_RTEntities() != 0 || Q3_RTEntityReflections() != 0 || Q3_RTEntityShadows() != 0
                 let entityASMaintenanceSuspended = entityASMaintenanceRequested && entityASDemandMaintenanceSuspended()
                 if !entityASMaintenanceRequested {
                     resetEntityASCache()

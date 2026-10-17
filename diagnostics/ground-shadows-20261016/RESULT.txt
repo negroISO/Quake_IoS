@@ -1,0 +1,126 @@
+Ground shadows — Mac Catalyst, 2026-10-16
+
+Start: add9d3e5, clean tree. Final: commit containing this report.
+Scope: direct-light visibility against moving meshes, plus an authored-light
+classification correction needed to illuminate/cast shadows under ceiling lights.
+No iPhone deployment or remote push.
+
+Findings and implementation
+- Primary-hit sun/local/gameplay/emissive shadow queries previously traversed
+  only the static world AS. Add bounded entity-AS traversal after an unblocked
+  world query; no redundant entity query for world-occluded light.
+- C draw flag bit13 opts MD3 and inline brush meshes into casting, honoring
+  RF_NOSHADOW, RF_FIRST_PERSON and RF_DEPTHHACK. Sprites and scene polys do not
+  opt in. Shader glow/additive/filter/subtractive stages and ordinary alpha
+  blends cannot become opaque blockers. Alpha-tested casters sample the cutout.
+- Append independent shadow data to Swift/MSL RTEntityPrimitiveMaterial. Later
+  reflection layers preserve the base caster data. Hidden third-person player
+  meshes may cast without becoming visible to primary/reflection rays.
+- Append rtEntityShadowParams to both RayTracingUniforms definitions. Keep AS
+  maintenance alive for shadow demand even when reflection demand is absent.
+  Correctly bind the entity AS when primary/reflection modes are both disabled.
+- New archived r_rt_entity_shadows defaults 1. Setting 0 disables entity shadow
+  queries/caster material preparation and restores reflection-demand suspension.
+  It does not undo the independent light classification correction below.
+- Authored disk/rectangle lights use type2/type3. Transient gameplay lights were
+  also type2, while direct and GI top-K filters rejected all types above1.5.
+  Give transient lights type4 and separate them at3.5, retaining the authored
+  disk/rectangle lights in the existing local-light estimator. Existing light
+  budgets/intensities stay unchanged. Lighting around ceiling fixtures changes
+  intentionally; this is not a pixel-identical renderer-wide change.
+- Baked lightmaps remain intact. Shadows remove RT direct illumination only.
+  Raster entity shading, PBR doors, heightmaps, water and denoiser settings remain.
+  Motion convention unchanged: unjittered UV cur-prev; reset on cuts/map changes.
+
+Files changed
+Quake3-iOS/MetalView.swift
+Quake3-iOS/Quake3-iOS-Bridging-Header.h
+code/ios/metal_renderer_shared.h
+code/ios/metal_renderer_stub.c
+plus this diagnostic directory.
+
+Build and validation
+Command: Q3_BUILD_CONFIGURATION=Release ./script/build_and_run.sh --build-only
+All three builds succeeded. Final build log:
+build/local-catalyst/run-20261016-201150-D67ERz/build.log
+Final executable SHA256:
+b1809bf2cdbbc1f563975cda683c96c2725ec23bffa87ba286b39117cac934c4
+Final rebuild only relocated a comment relative to the v2 acceptance build.
+Final binary also passed shadow-only and q3dm1 firing/HUD smoke captures.
+
+Harness: capture.py (imports the existing saved-map capture harness).
+15 runs, 45 drawable captures; all CAPTURED, API + GPU validation enabled,
+all captured GPU statuses4, bad_marker_count0, STALE_LOG0 (fresh unique outputs).
+See validation.json for exact manifests, binary mtimes, frames and status.
+Runs include original binary controls, initial entity-only investigation,
+final light-type correction, q3dm0 ground/pickup, q3dm2 water, q3dm0 mirror,
+q3dm1 HUD/scoreboard, shadow-only AS with entity reflections disabled, firing/HUD.
+Firing smoke completed but is not a controlled dynamic-light visual parity test.
+No new debug shader mode was added. Normal rendered output was inspected;
+debug gbuffer/view cvars were0. Sky excluded from acceptance as established.
+
+Visual evidence
+All windows captured by Q3_RT owner PID + window ID, not desktop screenshots.
+Full captures/logs: build/ground-shadows-20261016/frames/
+Comparison: build/ground-shadows-20261016/pickup-comparison.png
+Closeup: shadow-closeup.png (left entity shadows0, right1, final lighting both).
+Pickup floor ROI [490,460,730,640] at capture155:
+mean RGB darkening1.675/255; 22.4% of ROI pixels darkened by >3 average RGB units;
+max channel darkening19. Shadow is visible but subtle against baked lighting.
+This is a change metric, not a source-of-truth accuracy score.
+
+q3dm0 mirror interior ROI [490,350,780,705] at capture155: exact pixel match
+(MAE0). Whole image MAE7.063/255 due restored authored ceiling lighting outside
+that ROI; inspected before/after images, reflected scene remains intact.
+q3dm2 water ROI [650,430,1150,850]: MAE0.580/255. Whole image MAE1.022/255.
+Small animation/history differences are included; no claim of exact water parity
+or improved water blur. See regression-metrics.json for regions/metrics.
+Would another engineer notice before/after? Y: pickup shadow in the closeup and
+restored ceiling illumination; the exact initial downward camera angle is a poor
+showcase. No invented full-black shadow was multiplied into the lightmap.
+
+Performance (short separate runs, validation disabled)
+Native1280x960, MetalFX4 denoise1, ordinary TAA0, same pickup camera, 25 seconds
+after ready per run. Ignore frames<300. Thermal0, low-power0 throughout samples.
+                           samples   median RT trace   median GPU command
+Original add9d3e5              24       11.923 ms          15.165 ms
+Final, entity shadows0        25       11.743 ms          15.053 ms
+Final, entity shadows1        24       11.934 ms          15.215 ms
+Entity-shadow increment: +0.191ms trace, +0.162ms GPU command in this sample.
+Overall baseline/final difference is within short-run variability; no speedup
+claim. Not an iPhone measurement or a map-wide performance guarantee. Raw
+cross-queue denoise spans are not additive stage durations and are not used to
+claim a separate MetalFX cost. performance.json retains all sampled rows.
+
+Current interactive app
+PID73670, native1280x960, MFX4 denoise1, TAA0, entity shadows1, reflections1,
+HUD/weapon on, normal walking, fixedtime0, FPS cap120. Legacy cg_shadows0 avoids
+stacking a blob over the new direct-light shadow. Saved/restored pose verified
+through LLDB: q3dm0 (-676.311279,486.981934,24.125), angles
+(79.7277832,-142.245483,0). This restores pose/settings, not inventory/demo state.
+Launch environment: play-final.json. Window: build/ground-shadows-20261016/play-final.png
+
+Retrieval
+Queried ddemby work/verdicts for RT ground/dynamic entity shadows; relevant
+Stage56 secondary entity AS and Stage52 shadow-budget findings.
+Queried sources/Quake_IoS for caster visibility/THIRD_PERSON/NOSHADOW. Retrieval
+was stale (claimed own body is discarded); current C implementation and the
+Stage25 verdict confirmed retained hidden player meshes instead.
+Queried work/verdicts for own-player AS geometry and authored/gameplay light
+classification. Stage25/57 useful for entity preservation; light-type retrieval
+only partly relevant. Verified collision directly in current loader/MSL source.
+No ddemby writes.
+
+Remaining scope/limits, ranked
+1. Baked lightmaps dilute shadow contrast; changing their balance is separate
+   lighting/art-direction work. No stronger synthetic contact-shadow multiplier.
+2. Slight water blur with MetalFX4 remains as reported; denoiser unchanged.
+3. Entity shadows apply to primary opaque receivers' direct lighting, not a
+   complete shadow solution for transparent water, indirect bounces or reflected
+   lighting. No area-light soft-shadow sampling or per-shadow motion vectors.
+4. Cutout traversal skips at most16 hits and fails open on exhaustion. Complex
+   transformed alpha layers and all maps/casters were not exhaustively tested.
+   Existing pickup-pad square and portal-player appearance were not changed.
+Next: inspect walking/player and moving-door shadow behavior in user-selected
+spots; tune shadow/lightmap balance only from those images and measurements.
+Blockers: none for this bounded increment.

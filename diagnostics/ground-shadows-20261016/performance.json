@@ -1,0 +1,470 @@
+{
+  "off": {
+    "samples": 25,
+    "trace_median_ms": 11.743,
+    "gpu_command_median_ms": 15.053,
+    "thermal_states": [
+      0
+    ],
+    "rows": [
+      {
+        "frame": 300,
+        "trace": 11.425,
+        "gpuCommand": 14.636,
+        "thermal": 0
+      },
+      {
+        "frame": 360,
+        "trace": 11.749,
+        "gpuCommand": 15.193,
+        "thermal": 0
+      },
+      {
+        "frame": 420,
+        "trace": 11.726,
+        "gpuCommand": 15.071,
+        "thermal": 0
+      },
+      {
+        "frame": 480,
+        "trace": 11.758,
+        "gpuCommand": 14.982,
+        "thermal": 0
+      },
+      {
+        "frame": 540,
+        "trace": 11.851,
+        "gpuCommand": 15.082,
+        "thermal": 0
+      },
+      {
+        "frame": 600,
+        "trace": 11.653,
+        "gpuCommand": 14.885,
+        "thermal": 0
+      },
+      {
+        "frame": 660,
+        "trace": 11.715,
+        "gpuCommand": 14.925,
+        "thermal": 0
+      },
+      {
+        "frame": 720,
+        "trace": 11.658,
+        "gpuCommand": 14.834,
+        "thermal": 0
+      },
+      {
+        "frame": 780,
+        "trace": 11.692,
+        "gpuCommand": 14.995,
+        "thermal": 0
+      },
+      {
+        "frame": 840,
+        "trace": 11.655,
+        "gpuCommand": 14.963,
+        "thermal": 0
+      },
+      {
+        "frame": 900,
+        "trace": 11.723,
+        "gpuCommand": 14.815,
+        "thermal": 0
+      },
+      {
+        "frame": 960,
+        "trace": 11.71,
+        "gpuCommand": 15.105,
+        "thermal": 0
+      },
+      {
+        "frame": 1020,
+        "trace": 11.82,
+        "gpuCommand": 14.914,
+        "thermal": 0
+      },
+      {
+        "frame": 1080,
+        "trace": 11.768,
+        "gpuCommand": 15.274,
+        "thermal": 0
+      },
+      {
+        "frame": 1140,
+        "trace": 11.785,
+        "gpuCommand": 15.053,
+        "thermal": 0
+      },
+      {
+        "frame": 1200,
+        "trace": 11.779,
+        "gpuCommand": 15.064,
+        "thermal": 0
+      },
+      {
+        "frame": 1260,
+        "trace": 11.638,
+        "gpuCommand": 14.911,
+        "thermal": 0
+      },
+      {
+        "frame": 1320,
+        "trace": 11.626,
+        "gpuCommand": 14.816,
+        "thermal": 0
+      },
+      {
+        "frame": 1380,
+        "trace": 11.66,
+        "gpuCommand": 14.942,
+        "thermal": 0
+      },
+      {
+        "frame": 1440,
+        "trace": 11.949,
+        "gpuCommand": 15.153,
+        "thermal": 0
+      },
+      {
+        "frame": 1500,
+        "trace": 12.04,
+        "gpuCommand": 15.431,
+        "thermal": 0
+      },
+      {
+        "frame": 1560,
+        "trace": 11.743,
+        "gpuCommand": 15.055,
+        "thermal": 0
+      },
+      {
+        "frame": 1620,
+        "trace": 11.995,
+        "gpuCommand": 15.274,
+        "thermal": 0
+      },
+      {
+        "frame": 1680,
+        "trace": 11.97,
+        "gpuCommand": 15.124,
+        "thermal": 0
+      },
+      {
+        "frame": 1740,
+        "trace": 11.861,
+        "gpuCommand": 15.426,
+        "thermal": 0
+      }
+    ]
+  },
+  "on": {
+    "samples": 24,
+    "trace_median_ms": 11.933499999999999,
+    "gpu_command_median_ms": 15.215,
+    "thermal_states": [
+      0
+    ],
+    "rows": [
+      {
+        "frame": 300,
+        "trace": 11.768,
+        "gpuCommand": 15.025,
+        "thermal": 0
+      },
+      {
+        "frame": 360,
+        "trace": 11.51,
+        "gpuCommand": 14.767,
+        "thermal": 0
+      },
+      {
+        "frame": 420,
+        "trace": 11.743,
+        "gpuCommand": 15.012,
+        "thermal": 0
+      },
+      {
+        "frame": 480,
+        "trace": 11.797,
+        "gpuCommand": 15.067,
+        "thermal": 0
+      },
+      {
+        "frame": 540,
+        "trace": 11.702,
+        "gpuCommand": 14.989,
+        "thermal": 0
+      },
+      {
+        "frame": 600,
+        "trace": 11.871,
+        "gpuCommand": 15.084,
+        "thermal": 0
+      },
+      {
+        "frame": 660,
+        "trace": 11.981,
+        "gpuCommand": 15.146,
+        "thermal": 0
+      },
+      {
+        "frame": 720,
+        "trace": 11.747,
+        "gpuCommand": 15.105,
+        "thermal": 0
+      },
+      {
+        "frame": 780,
+        "trace": 11.624,
+        "gpuCommand": 14.776,
+        "thermal": 0
+      },
+      {
+        "frame": 840,
+        "trace": 11.829,
+        "gpuCommand": 15.049,
+        "thermal": 0
+      },
+      {
+        "frame": 900,
+        "trace": 11.855,
+        "gpuCommand": 15.188,
+        "thermal": 0
+      },
+      {
+        "frame": 960,
+        "trace": 11.971,
+        "gpuCommand": 15.237,
+        "thermal": 0
+      },
+      {
+        "frame": 1020,
+        "trace": 12.014,
+        "gpuCommand": 15.335,
+        "thermal": 0
+      },
+      {
+        "frame": 1080,
+        "trace": 11.979,
+        "gpuCommand": 15.193,
+        "thermal": 0
+      },
+      {
+        "frame": 1140,
+        "trace": 11.836,
+        "gpuCommand": 15.59,
+        "thermal": 0
+      },
+      {
+        "frame": 1200,
+        "trace": 11.999,
+        "gpuCommand": 15.32,
+        "thermal": 0
+      },
+      {
+        "frame": 1260,
+        "trace": 12.046,
+        "gpuCommand": 15.45,
+        "thermal": 0
+      },
+      {
+        "frame": 1320,
+        "trace": 12.269,
+        "gpuCommand": 15.411,
+        "thermal": 0
+      },
+      {
+        "frame": 1380,
+        "trace": 11.95,
+        "gpuCommand": 15.261,
+        "thermal": 0
+      },
+      {
+        "frame": 1440,
+        "trace": 12.092,
+        "gpuCommand": 15.414,
+        "thermal": 0
+      },
+      {
+        "frame": 1500,
+        "trace": 12.158,
+        "gpuCommand": 15.446,
+        "thermal": 0
+      },
+      {
+        "frame": 1560,
+        "trace": 11.978,
+        "gpuCommand": 15.291,
+        "thermal": 0
+      },
+      {
+        "frame": 1620,
+        "trace": 11.917,
+        "gpuCommand": 15.279,
+        "thermal": 0
+      },
+      {
+        "frame": 1680,
+        "trace": 12.374,
+        "gpuCommand": 15.531,
+        "thermal": 0
+      }
+    ]
+  },
+  "baseline": {
+    "samples": 24,
+    "trace_median_ms": 11.923,
+    "gpu_command_median_ms": 15.165,
+    "thermal_states": [
+      0
+    ],
+    "rows": [
+      {
+        "frame": 300,
+        "trace": 11.95,
+        "gpuCommand": 15.173,
+        "thermal": 0
+      },
+      {
+        "frame": 360,
+        "trace": 11.871,
+        "gpuCommand": 15.007,
+        "thermal": 0
+      },
+      {
+        "frame": 420,
+        "trace": 11.91,
+        "gpuCommand": 15.123,
+        "thermal": 0
+      },
+      {
+        "frame": 480,
+        "trace": 11.917,
+        "gpuCommand": 15.14,
+        "thermal": 0
+      },
+      {
+        "frame": 540,
+        "trace": 11.966,
+        "gpuCommand": 15.203,
+        "thermal": 0
+      },
+      {
+        "frame": 600,
+        "trace": 11.873,
+        "gpuCommand": 15.376,
+        "thermal": 0
+      },
+      {
+        "frame": 660,
+        "trace": 11.948,
+        "gpuCommand": 15.155,
+        "thermal": 0
+      },
+      {
+        "frame": 720,
+        "trace": 11.867,
+        "gpuCommand": 15.056,
+        "thermal": 0
+      },
+      {
+        "frame": 780,
+        "trace": 11.926,
+        "gpuCommand": 15.126,
+        "thermal": 0
+      },
+      {
+        "frame": 840,
+        "trace": 11.916,
+        "gpuCommand": 15.223,
+        "thermal": 0
+      },
+      {
+        "frame": 900,
+        "trace": 11.92,
+        "gpuCommand": 15.224,
+        "thermal": 0
+      },
+      {
+        "frame": 960,
+        "trace": 11.868,
+        "gpuCommand": 15.175,
+        "thermal": 0
+      },
+      {
+        "frame": 1020,
+        "trace": 11.986,
+        "gpuCommand": 15.208,
+        "thermal": 0
+      },
+      {
+        "frame": 1080,
+        "trace": 11.927,
+        "gpuCommand": 15.312,
+        "thermal": 0
+      },
+      {
+        "frame": 1140,
+        "trace": 11.96,
+        "gpuCommand": 15.203,
+        "thermal": 0
+      },
+      {
+        "frame": 1200,
+        "trace": 12.006,
+        "gpuCommand": 15.103,
+        "thermal": 0
+      },
+      {
+        "frame": 1260,
+        "trace": 11.877,
+        "gpuCommand": 15.154,
+        "thermal": 0
+      },
+      {
+        "frame": 1320,
+        "trace": 11.559,
+        "gpuCommand": 14.734,
+        "thermal": 0
+      },
+      {
+        "frame": 1380,
+        "trace": 12.201,
+        "gpuCommand": 15.408,
+        "thermal": 0
+      },
+      {
+        "frame": 1440,
+        "trace": 11.946,
+        "gpuCommand": 15.513,
+        "thermal": 0
+      },
+      {
+        "frame": 1500,
+        "trace": 11.925,
+        "gpuCommand": 15.157,
+        "thermal": 0
+      },
+      {
+        "frame": 1560,
+        "trace": 11.868,
+        "gpuCommand": 15.094,
+        "thermal": 0
+      },
+      {
+        "frame": 1620,
+        "trace": 11.921,
+        "gpuCommand": 15.134,
+        "thermal": 0
+      },
+      {
+        "frame": 1680,
+        "trace": 12.07,
+        "gpuCommand": 15.396,
+        "thermal": 0
+      }
+    ]
+  }
+}

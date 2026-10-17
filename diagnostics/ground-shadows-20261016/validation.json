@@ -1,0 +1,377 @@
+[
+  {
+    "name": "dm0_ground_rt_s0_baseline",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/baseline.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792197476.2309523,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_ground_rt_s0_baseline/manifest.json"
+  },
+  {
+    "name": "dm0_ground_rt_s0_v1",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792198929.6457462,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_ground_rt_s0_v1/manifest.json"
+  },
+  {
+    "name": "dm0_ground_rt_s1_v1",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792198929.6457462,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_ground_rt_s1_v1/manifest.json"
+  },
+  {
+    "name": "dm0_ground_rt_s1_v2",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792199189.163737,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_ground_rt_s1_v2/manifest.json"
+  },
+  {
+    "name": "dm0_mirror_final_rt_s0_baseline",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/baseline.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792197476.2309523,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_mirror_final_rt_s0_baseline/manifest.json"
+  },
+  {
+    "name": "dm0_mirror_final_rt_s1_v2",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792199189.163737,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_mirror_final_rt_s1_v2/manifest.json"
+  },
+  {
+    "name": "dm0_pickup_rt_s0_v1",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792198929.6457462,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_pickup_rt_s0_v1/manifest.json"
+  },
+  {
+    "name": "dm0_pickup_rt_s0_v2",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792199189.163737,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_pickup_rt_s0_v2/manifest.json"
+  },
+  {
+    "name": "dm0_pickup_rt_s1_shadowonly",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792199556.335041,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_pickup_rt_s1_shadowonly/manifest.json"
+  },
+  {
+    "name": "dm0_pickup_rt_s1_v1",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792198929.6457462,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_pickup_rt_s1_v1/manifest.json"
+  },
+  {
+    "name": "dm0_pickup_rt_s1_v2",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792199189.163737,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm0_pickup_rt_s1_v2/manifest.json"
+  },
+  {
+    "name": "dm1_rt_s1_combat",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792199556.335041,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm1_rt_s1_combat/manifest.json"
+  },
+  {
+    "name": "dm1_rt_s1_v2",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792199189.163737,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm1_rt_s1_v2/manifest.json"
+  },
+  {
+    "name": "dm2_water_rt_s0_baseline",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/baseline.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792197476.2309523,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm2_water_rt_s0_baseline/manifest.json"
+  },
+  {
+    "name": "dm2_water_rt_s1_v2",
+    "status": "CAPTURED",
+    "source_id": "ground-shadows-v1",
+    "executable": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT",
+    "executable_mtime": 1792199189.163737,
+    "capture_frames": [
+      140,
+      155,
+      170
+    ],
+    "frame_gpu_statuses": {
+      "140": 4,
+      "155": 4,
+      "170": 4
+    },
+    "api_validation": true,
+    "shader_validation": true,
+    "failed_gpu_frames": [],
+    "ready_marker": true,
+    "fixed_geometry_verified": true,
+    "metalfx4": true,
+    "bad_marker_count": 0,
+    "manifest": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/ground-shadows-20261016/frames/dm2_water_rt_s1_v2/manifest.json"
+  }
+]

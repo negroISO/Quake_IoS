@@ -1,0 +1,19 @@
+(lldb) process attach --pid 73670
+Process 73670 stopped
+* thread #1, queue = 'com.apple.main-thread', stop reason = signal SIGSTOP
+       frame #0: 0x000000019fd58308 libsystem_kernel.dylib`__semwait_signal + 8
+libsystem_kernel.dylib`__semwait_signal:
+->  0x19fd58308 <+8>:  b.lo   0x19fd58328               ; <+40>
+    0x19fd5830c <+12>: pacibsp 
+    0x19fd58310 <+16>: stp    x29, x30, [sp, #-0x10]!
+    0x19fd58314 <+20>: mov    x29, sp
+Target 0: (Q3_RT) stopped.
+Executable binary set to "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT".
+Architecture set to: arm64-apple-ios-macabi.
+(lldb) target variable cgs.mapname cg.predictedPlayerState.origin cg.refdefViewAngles
+(char[64]) cgs.mapname = "maps/q3dm0.bsp"
+(vec3_t) cg.predictedPlayerState.origin = ([0] = -676.311279, [1] = 486.981934, [2] = 24.125)
+(vec3_t) cg.refdefViewAngles = ([0] = 79.7277832, [1] = -142.245483, [2] = 0)
+(lldb) process detach
+Process 73670 detached
+(lldb) quit

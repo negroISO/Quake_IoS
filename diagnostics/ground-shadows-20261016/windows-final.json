@@ -1,0 +1,23 @@
+{
+  "screenCaptureAllowed": true,
+  "windows": [
+    {
+      "kCGWindowAlpha": 1,
+      "kCGWindowBounds": {
+        "Height": 765,
+        "Width": 1024,
+        "X": 629,
+        "Y": 107
+      },
+      "kCGWindowIsOnscreen": true,
+      "kCGWindowLayer": 0,
+      "kCGWindowMemoryUsage": 2432,
+      "kCGWindowName": "Q3_RT",
+      "kCGWindowNumber": 17488,
+      "kCGWindowOwnerName": "Q3_RT",
+      "kCGWindowOwnerPID": 73670,
+      "kCGWindowSharingState": 1,
+      "kCGWindowStoreType": 1
+    }
+  ]
+}
