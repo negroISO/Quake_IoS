@@ -1,0 +1,22 @@
+(lldb) settings set interpreter.stop-command-source-on-error false
+(lldb) process attach --pid 65745
+Process 65745 stopped
+* thread #1, queue = 'com.apple.main-thread', stop reason = signal SIGSTOP
+       frame #0: 0x000000019fd54c20 libsystem_kernel.dylib`mach_msg2_trap + 8
+libsystem_kernel.dylib`mach_msg2_trap:
+->  0x19fd54c20 <+8>: ret
+
+libsystem_kernel.dylib`macx_swapon:
+    0x19fd54c24 <+0>: mov    x16, #-0x30               ; =-48
+    0x19fd54c28 <+4>: svc    #0x80
+    0x19fd54c2c <+8>: ret
+Target 0: (Q3_RT) stopped.
+Executable binary set to "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT".
+Architecture set to: arm64-apple-ios-macabi.
+(lldb) target variable cgs.mapname cg.predictedPlayerState.origin cg.refdefViewAngles
+(char[64]) cgs.mapname = "maps/q3dm2.bsp"
+(vec3_t) cg.predictedPlayerState.origin = ([0] = -1842.448, [1] = -2364.37036, [2] = 24.125)
+(vec3_t) cg.refdefViewAngles = ([0] = -1.14257813, [1] = -119.723511, [2] = 0)
+(lldb) process detach
+Process 65745 detached
+(lldb) quit

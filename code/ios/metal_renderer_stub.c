@@ -7523,6 +7523,32 @@ static qboolean LoadWorldMapData(const char *name) {
     s_world.drawCount = drawCursor;
     Q_strncpyz(s_world.name, name, sizeof(s_world.name));
 
+    /* All BSP models share these source buffers. PVS traversal normally
+     * visits model 0 only, but RT consumes every index, so explicitly retain
+     * ownership of inline-model surfaces across all their shader-stage draws.
+     * The entity path still needs their original indices/UVs for each pose. */
+    {
+        int mi;
+        uint32_t inlineDraws = 0;
+        for (mi = 1; mi < s_world.inlineModelCount; ++mi) {
+            const metalInlineModel_t *model = &s_world.inlineModels[mi];
+            int si;
+            for (si = 0; si < model->numSurfaces; ++si) {
+                int surface = model->firstSurface + si;
+                Q3MetalSurfaceDrawRange range;
+                uint32_t di;
+                if (surface < 0 || surface >= s_world.surfaceDrawRangeCount) continue;
+                range = s_world.surfaceDrawRanges[surface];
+                for (di = range.firstDraw; di < s_world.drawCount && di - range.firstDraw < range.drawCount; ++di) {
+                    if ((s_world.draws[di].flags & Q3_METAL_WORLD_DRAWFLAG_INLINE_MODEL) == 0) inlineDraws++;
+                    s_world.draws[di].flags |= Q3_METAL_WORLD_DRAWFLAG_INLINE_MODEL;
+                }
+            }
+        }
+        ri.Printf(PRINT_ALL, "[Q3-BMODEL-OWNERSHIP] inlineDraws=%u models=%d\n",
+                  inlineDraws, s_world.inlineModelCount > 0 ? s_world.inlineModelCount - 1 : 0);
+    }
+
     {
         uint32_t di;
         uint32_t fogOnlyDraws = 0;

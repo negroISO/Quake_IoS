@@ -1,0 +1,89 @@
+Moving BSP door stationary RT duplicate fix — 2026-10-16
+
+Start: 0b00cec785af7b78ff71cbcbb9d1326cb58cf482, clean tracked tree.
+Final source: the commit containing this report.
+Catalyst Release executable SHA256:
+a5d9f78ce62de070e49c96328aae53af4fe6423e0de18e1df2ce5f5c264ff07d
+
+User reproduction: q3dm2, player (-1842.448, -2364.37036, 24.125),
+angles (-1.14257813, -119.723511, 0). Walking forward triggers the door.
+Live RT screenshot retained a closed-position door surface after opening;
+r_rt_mix 0 at that same position revealed the room correctly.
+
+Cause: BSP models *1 and above share source geometry with world model 0.
+Raster PVS and entity emission distinguish them, but the static RT world AS
+previously consumed every source index, creating stationary duplicates.
+
+Changes:
+- code/ios/metal_renderer_shared.h: add inline-model ownership flag bit 20.
+- code/ios/metal_renderer_stub.c: mark all shader-stage draws belonging to
+  inline BSP models at map load, preserving original vertices, UVs and indices.
+- Quake3-iOS/MetalView.swift: exclude those draws from static RT materials,
+  emissive selection and deformation scanning; degenerate their triangles in
+  the RT-only index copy. Primitive numbering and entity source buffers survive.
+No GPU struct layout or motion convention changes. Motion remains UV cur-prev,
+unjittered. No new per-frame GPU pass. No FPS improvement measured or claimed.
+
+Validation:
+Q3_BUILD_CONFIGURATION=Release ./script/build_and_run.sh --build-only
+BUILD SUCCEEDED: build/local-catalyst/run-20261016-190824-QXwky0/build.log
+Harness sources preserved alongside this report as .reference files; they
+import existing build/saved-map-materials-20261014/capture_catalyst.py unchanged.
+Native 1280x960, RT scale 1, TAA off, denoise off, fixedtime 50ms captures.
+Direct Catalyst launches use -ApplePersistenceIgnoreState YES.
+Seven accepted runs / 168 PNG frames listed in validation.json: baseline RT
+40, candidate RT door 40, raster control 40, q3tourney4 RT door 40, water 4,
+q3tourney5 heightmap 2 and fog 2. API and shader validation enabled; every
+sampled command buffer completed with GPU status 4, no failed GPU frames.
+Visually inspected own-window captures and rendered output.
+q3dm2: correct closed/open/closed sequence; moving panel retained; room revealed.
+q3tourney4: second door opens correctly. Ownership log: q3dm2 12 draws / 24
+triangles; q3tourney4 162 draws / 144 triangles excluded from static RT.
+Closed-door ROI MAE baseline vs candidate is exactly 0 at frames 100 and 275.
+Open-room ROI MAE 58.14 quantifies the intended large visual change, NOT an
+accuracy score. See metrics.json for coordinates and control comparison values.
+Water, authored height relief and fog visually retained. TAA-off stochastic
+control MAE: height 7.84, fog 4.16 vs prior accepted water build; these are
+supporting evidence, not a truth-set score or a universal threshold.
+Sky is excluded from visual acceptance (known Catalyst issue).
+No separate G-buffer debug-view run required: raster control isolated ownership.
+git diff --check passed.
+
+Evidence (local paths relative to repo unless absolute):
+- build/dm2-door-20261016/before.png, after_00.png..after_11.png,
+  raster-open.png: live reproduction and isolation.
+- build/saved-map-materials-20261014/frames/: exact seven run paths in validation.json.
+- build/dm2-door-20261016/before-after.mp4: left baseline, right fixed,
+  10 seconds / 2560x960 / 240 presentation frames at 24fps, from 40 source
+  captures per side at 4fps. ffprobe and full ffmpeg decode passed.
+- build/dm2-door-20261016/play-final.png: final running Q3_RT-only window capture.
+- play-final.json: interactive launch, restored original spot, normal collision,
+  native resolution, RT water/reflections/GI enabled, TAA and denoise off.
+- Demo: ~/Library/Containers/com.quake3ios.rt/Data/Documents/baseq3/demos/
+  door_q3dm2_20261016.dm_68
+
+Harness correction: preliminary *_before, *_after, *_before_open and *_after_open
+runs remained noclip and therefore never triggered the door. They are NOT
+accepted door tests. G_TouchTriggers is skipped for noclip in g_active.c.
+Accepted *_trigger runs toggle back to normal walking before forward movement.
+Release capture builds do not emit DEBUG-only per-frame camera JSON; fixed-time
+scripts/manifests and PNG sequences establish the reproduction instead.
+
+Ddemby: session brains_list and semantic search confirmed service live.
+Prior-verdict query for moving brush/static AS returned weak entity-ordering
+history. Source query for buildWorldAccelerationStructure/GetWorldAllDrawCommands/
+inlineModels/func_door found relevant shared-source architecture. Follow-up
+ClientThink_real/noclip/G_TouchTriggers/func_door explained the harness miss.
+Current source plus visual RT/raster isolation were decisive evidence.
+
+Would another engineer notice before/after? YES: the phantom closed door is gone
+while the open doorway and moving panel remain visible.
+Remaining limits, ranked:
+1. Existing hybrid moving-entity rendering is retained; not a full PBR rewrite
+   of brush models. This addresses the duplicated static geometry generally,
+   but only two door maps were directly exercised; arbitrary movers untested.
+2. Portal/environment capture moving-geometry ownership was not audited.
+3. Existing stochastic RT noise and Catalyst sky issues remain unchanged.
+Blockers: none for this bounded fix. No iPhone deployment or remote push.
+Next: test a moving platform/rotating brush and reflective views of movers;
+then resume separate reflection-denoiser improvements informed by NRD.

@@ -9186,7 +9186,9 @@ struct MetalView: UIViewRepresentable {
             }
 
             let drawCount = Int(Q3MetalRenderer_GetWorldAllDrawCommandCount())
-            let draws = UnsafeBufferPointer(start: drawsPtr, count: drawCount)
+            let draws = UnsafeBufferPointer(start: drawsPtr, count: drawCount).filter {
+                ($0.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_INLINE_MODEL)) == 0
+            }
             let classicLayersBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)
             rtClassicLayerHandles.removeAll(keepingCapacity: true)
             rtClassicReliefHandles.removeAll(keepingCapacity: true)
@@ -10340,6 +10342,7 @@ struct MetalView: UIViewRepresentable {
             var rayIndices = Array(UnsafeBufferPointer(start: sourceIndices, count: indexCount))
             var surfaceOwned = [Bool](repeating: false, count: indexCount / 3)
             var fogOwned = surfaceOwned
+            var inlineOwned = surfaceOwned
             rtWorldBulges.removeAll(keepingCapacity: true)
             rtWaterWaves.removeAll(keepingCapacity: true)
             let fogOnly = UInt32(Q3_METAL_WORLD_DRAWFLAG_FOG_ONLY)
@@ -10347,6 +10350,10 @@ struct MetalView: UIViewRepresentable {
                 let first = Int(draw.firstIndex)
                 let end = min(first + Int(draw.indexCount), indexCount)
                 guard first >= 0, first < end else { continue }
+                if (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_INLINE_MODEL)) != 0 {
+                    for tri in (first / 3)..<(end / 3) { inlineOwned[tri] = true }
+                    continue
+                }
                 let isFog = (draw.flags & fogOnly) != 0
                 for tri in (first / 3)..<(end / 3) {
                     if isFog { fogOwned[tri] = true } else { surfaceOwned[tri] = true }
@@ -10372,19 +10379,20 @@ struct MetalView: UIViewRepresentable {
                 }
             }
             var removed = 0
-            for tri in 0..<(indexCount / 3) where fogOwned[tri] && !surfaceOwned[tri] {
+            var removedInline = 0
+            for tri in 0..<(indexCount / 3) where inlineOwned[tri] || (fogOwned[tri] && !surfaceOwned[tri]) {
                 rayIndices[tri * 3 + 1] = rayIndices[tri * 3]
                 rayIndices[tri * 3 + 2] = rayIndices[tri * 3]
-                removed += 1
+                if inlineOwned[tri] { removedInline += 1 } else { removed += 1 }
             }
             guard let rayIndexBuffer = device.makeBuffer(bytes: rayIndices,
                                                           length: indexCount * MemoryLayout<UInt32>.stride,
                                                           options: .storageModeShared),
                   let vertices = deformedRTWorldVertices(device: device, time: snapshot.shaderTime) else { return nil }
-            rayIndexBuffer.label = "Q3.RT.worldIndices.withoutFogCarriers"
+            rayIndexBuffer.label = "Q3.RT.worldIndices.staticSurfaces"
             rtWorldGeometryTime = snapshot.shaderTime
             rtPreviousWorldVertexBuffer = vertices
-            print("[RT-GEOMETRY] fogCarrierTriangles=\(removed) bulgeVertices=\(rtWorldBulges.count) time=\(snapshot.shaderTime)")
+            print("[RT-GEOMETRY] fogCarrierTriangles=\(removed) inlineModelTriangles=\(removedInline) bulgeVertices=\(rtWorldBulges.count) time=\(snapshot.shaderTime)")
             buildRTPrimitiveMaterials(device: device, primitiveCount: indexCount / 3)
             let asDesc = rtWorldGeometryDescriptor(vertices: vertices, indices: rayIndexBuffer, indexCount: indexCount)
             let sizes = device.accelerationStructureSizes(descriptor: asDesc)

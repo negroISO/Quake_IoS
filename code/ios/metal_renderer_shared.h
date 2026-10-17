@@ -322,7 +322,11 @@ enum {
     Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER = 1u << 18,
     /* Expected stage count for validated two-stage teleporter carriers.
      * A missing flame stage must never be mistaken for a complete pair. */
-    Q3_METAL_WORLD_DRAWFLAG_RT_TWO_STAGE_CARRIER = 1u << 19
+    Q3_METAL_WORLD_DRAWFLAG_RT_TWO_STAGE_CARRIER = 1u << 19,
+    /* BSP models *1 and above are entity geometry (doors, platforms, etc.).
+     * Retain their source draws for entity emission, never trace them as
+     * stationary world surfaces at their BSP authoring positions. */
+    Q3_METAL_WORLD_DRAWFLAG_INLINE_MODEL = 1u << 20
 };
 
 enum {

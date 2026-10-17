@@ -1,0 +1,40 @@
+{
+  "100": {
+    "roi": [
+      420,
+      230,
+      760,
+      650
+    ],
+    "before_after_mae": 0.0,
+    "meaning": "Closed door retained"
+  },
+  "145": {
+    "roi": [
+      50,
+      150,
+      950,
+      850
+    ],
+    "before_after_mae": 58.139495849609375,
+    "meaning": "Large intended replacement of static duplicate by revealed room; not a lighting accuracy score"
+  },
+  "275": {
+    "roi": [
+      420,
+      230,
+      760,
+      650
+    ],
+    "before_after_mae": 0.0,
+    "meaning": "Closed door retained"
+  },
+  "high_authored": {
+    "mae": 7.836381912231445,
+    "note": "TAA-off stochastic samples, existing accepted water-build reference; sky region excluded where practical, not a truth image score"
+  },
+  "t5_fog": {
+    "mae": 4.16226863861084,
+    "note": "TAA-off stochastic samples, existing accepted water-build reference; sky region excluded where practical, not a truth image score"
+  }
+}

@@ -1,0 +1,23 @@
+from pathlib import Path
+from PIL import Image
+import numpy as np,json,re,hashlib,subprocess
+R=Path('/Users/targus/Projects/Quake_IoS_Phase9_Fork');B=R/'build/dm2-door-20261016';F=R/'build/saved-map-materials-20261014/frames'
+def im(name,frame):
+ return np.asarray(Image.open(next((F/name).glob(f'*frame_{frame:06}.png'))).convert('RGB'),dtype=np.float32)
+def mae(a,b,roi):
+ x0,y0,x1,y1=roi;return float(np.mean(abs(a[y0:y1,x0:x1]-b[y0:y1,x0:x1])))
+metrics={}
+for frame in [100,145,275]:
+ a=im('dm2_door_cycle_rt_door_before_trigger',frame);b=im('dm2_door_cycle_rt_door_after_trigger',frame)
+ roi=[420,230,760,650] if frame!=145 else [50,150,950,850]
+ metrics[str(frame)]=dict(roi=roi,before_after_mae=mae(a,b,roi),meaning='Closed door retained' if frame!=145 else 'Large intended replacement of static duplicate by revealed room; not a lighting accuracy score')
+for name in ['high_authored','t5_fog']:
+ metrics[name]=dict(mae=mae(im(name+'_rt_water_control_on',100),im(name+'_rt_door_regression',100),[0,150,1280,960]),note='TAA-off stochastic samples, existing accepted water-build reference; sky region excluded where practical, not a truth image score')
+accepted=['dm2_door_cycle_rt_door_before_trigger','dm2_door_cycle_rt_door_after_trigger','dm2_door_cycle_raster_door_raster_trigger','t4_door_cycle_rt_door_after_t4','dm2_water_rt_water_door_regression','high_authored_rt_door_regression','t5_fog_rt_door_regression']
+rows=[]
+for name in accepted:
+ m=json.loads((F/name/'manifest.json').read_text());assert m['status']=='CAPTURED' and not m['failed_gpu_frames'];assert m['api_validation'] and m['shader_validation'];assert all(x==4 for x in m['frame_gpu_statuses'].values())
+ rows.append(dict(name=name,frames=len(m['pngs']),api=True,shader=True,all_gpu_status4=True,path=str(F/name)))
+(B/'metrics.json').write_text(json.dumps(metrics,indent=2)+'\n');(B/'validation.json').write_text(json.dumps(rows,indent=2)+'\n')
+print(json.dumps(metrics,indent=2));print('accepted frames',sum(x['frames'] for x in rows))
+print('binary',hashlib.sha256((R/'build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app/Contents/MacOS/Q3_RT').read_bytes()).hexdigest())
