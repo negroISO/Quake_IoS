@@ -15595,6 +15595,7 @@ struct MetalView: UIViewRepresentable {
                     let subtractBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_SUBTRACT)
                     let tcGenEnvBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_TCGEN_ENV)
                     let scenePolyBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_SCENE_POLY)
+                    let polygonOffsetBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_POLYGON_OFFSET)
                     let aTestGT0Bit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_ATEST_GT0)
                     let entityFrameContext = buildEntityFrameContext(draws: allEntityDraws,
                                                                      first: first,
@@ -15608,6 +15609,7 @@ struct MetalView: UIViewRepresentable {
                     // 3 = additive (GL_SRC_ALPHA/GL_ONE — alpha-modulated),
                     // 4 = subtract (blood/bullet/shadow decals),
                     // 5 = additive-full (GL_ONE/GL_ONE — explosion cores).
+                    var entityPolygonOffsetActive = false
                     for entityPass in 0..<6 {
                     for drawIdx in first..<end {
                         let draw = allEntityDraws[drawIdx]
@@ -15671,6 +15673,7 @@ struct MetalView: UIViewRepresentable {
                          * scene polys — the shader's resolved genMode
                          * flows through verbatim from packEntityRgbGen. */
                         let isScenePoly = (draw.flags & scenePolyBit) != 0
+                        let usesPolygonOffset = (draw.flags & polygonOffsetBit) != 0
                         entityUniforms.fogColorDistance = SIMD4<Float>(0, 0, 0, 0)
                         entityUniforms.fogParams = SIMD4<Float>(0, 0, 0, 0)
                         entityUniforms.fogSurface = SIMD4<Float>(0, 0, 0, 0)
@@ -16041,6 +16044,31 @@ struct MetalView: UIViewRepresentable {
                             auditEntityDrawRecords.append(record)
                             encoder.pushDebugGroup("Q3.audit.entity pass=\(entityPass) tex=\(q3Name)")
                         }
+                        if usesPolygonOffset != entityPolygonOffsetActive {
+                            /* Faithful GL->Metal translation of Quake's
+                             * glPolygonOffset(factor, units), with the ioq3
+                             * defaults (1, -2) for the bare `polygonOffset`
+                             * directive used by every mark/decal shader
+                             * (bloodMark, bullet_mrk, burn/plasma/hole marks,
+                             * markShadow, projectionShadow, pentagram floors):
+                             *   GL:    bias = factor * slope + units * rmin
+                             *   Metal: bias = slopeScale * slope + constant
+                             * where both slopes are dZ/dX of [0,1]-normalized
+                             * depth in pixel units. rmin for a 24-bit depth
+                             * format is 2^-24 ~= 5.96e-8, so units=-2 becomes
+                             * constant = -2 * 5.96e-8 ~= -1.2e-7 and
+                             * factor=1 becomes slopeScale = 1.0. The slope
+                             * term keeps a coplanar mark attached to the
+                             * surface at every viewing angle; a constant-only
+                             * bias would float at range and sink close-up.
+                             * Keep this state local to flagged shaders to
+                             * avoid shifting ordinary entities or leaking
+                             * into later UI passes. */
+                            encoder.setDepthBias(usesPolygonOffset ? -1.2e-7 : 0,
+                                                 slopeScale: usesPolygonOffset ? 1.0 : 0,
+                                                 clamp: 0)
+                            entityPolygonOffsetActive = usesPolygonOffset
+                        }
                         encoder.drawIndexedPrimitives(
                             type: .triangle,
                             indexCount: Int(draw.indexCount),
@@ -16051,6 +16079,9 @@ struct MetalView: UIViewRepresentable {
                         if auditCaptureActive { encoder.popDebugGroup() }
                     }
                     } // end entityPass loop
+                    if entityPolygonOffsetActive {
+                        encoder.setDepthBias(0, slopeScale: 0, clamp: 0)
+                    }
                     setEntityDepthRangeHack(false)
                 }
             }

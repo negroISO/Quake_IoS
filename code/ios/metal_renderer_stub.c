@@ -239,6 +239,7 @@ typedef struct {
      * but the helper-based path keeps EntityFlagsForTexture self-
      * contained for now. */
     int wrapClampMode;
+    int polygonOffset; /* Shader-level `polygonOffset`; used by decals/marks. */
     /* deformVertexes wave (stage 0) — propagated to entity draws via
      * Q3MetalRenderer_GetTextureInfo so chrome shell shaders (powerups/
      * quad, quadWeapon, regen, battlesuit) apply the proper normal-axis
@@ -701,6 +702,7 @@ typedef struct {
     qhandle_t skyFaceTextures[6];
     int cullMode;
     qboolean isPortal;
+    qboolean polygonOffset;
     /* Fog volume parameters, extracted from 'fogparms ( r g b ) distance'.
      * hasFog=qtrue means this shader marks a fog volume; color + distance
      * define how much fog accumulates at the far plane. Not yet consumed
@@ -2201,6 +2203,7 @@ static int ShaderMap_FindAnimatedSlot(const char *name);
 static qhandle_t ShaderMap_AnimatedSlotCurrentHandle(int slot, float shaderTime);
 static const metalShaderMap_t *ShaderMap_LookupEntry(const char *name);
 static int ShaderMap_GetBlendMode(const char *name);
+static int ShaderMap_HasPolygonOffset(const char *name);
 static int ShaderMap_GetAlphaFunc(const char *name);
 static int ShaderMap_GetTcGenEnv(const char *name);
 static int ShaderMap_GetRgbGen(const char *name);
@@ -2559,6 +2562,7 @@ static qhandle_t RegisterTexture(const char *name) {
     /* Propagate blend mode from the shader-map entry that resolved
      * this texture. Used by entity draw to decide additive pipeline. */
     texture->blendMode = ShaderMap_GetBlendMode(name);
+    texture->polygonOffset = ShaderMap_HasPolygonOffset(name);
     texture->alphaFunc = ShaderMap_GetAlphaFunc(name);
     texture->tcGenEnv = ShaderMap_GetTcGenEnv(name);
     texture->rgbGen = ShaderMap_GetRgbGen(name);
@@ -3141,6 +3145,7 @@ static uint32_t EntityFlagsForTexture(qhandle_t textureHandle, uint32_t flags, q
         }
     }
     if (tex->tcGenEnv) flags |= Q3_METAL_ENTITY_DRAWFLAG_TCGEN_ENV;
+    if (tex->polygonOffset) flags |= Q3_METAL_ENTITY_DRAWFLAG_POLYGON_OFFSET;
     /* Sampler-wrap routing. Three triggers force clampToEdge:
      *   1. Explicit `clampmap` directive in the shader script
      *      (wrapClampMode == 1). Always clamps. HUD icons, dlight
@@ -7961,6 +7966,13 @@ static int ShaderMap_GetBlendMode(const char *name) {
     return entry->stages[0].blendMode;
 }
 
+static int ShaderMap_HasPolygonOffset(const char *name) {
+    const metalShaderMap_t *entry;
+    if (name == NULL || name[0] == '\0') return 0;
+    entry = ShaderMap_LookupEntry(name);
+    return entry != NULL && entry->polygonOffset ? 1 : 0;
+}
+
 /* blendMode enum used throughout the stub and the Q3MetalWorldStage:
  *   0 = opaque     (no blend)
  *   1 = additive   (GL_SRC_ALPHA/GL_ONE — alpha-modulated additive)
@@ -8471,6 +8483,7 @@ static void ParseShaderText(const char *text) {
         char skyBoxBase[MAX_QPATH];
         qboolean gotSkyParms;
         qboolean gotPortal;
+        qboolean gotPolygonOffset;
         qboolean gotFog;
         qboolean gotLightmapStage;
         qboolean gotFlare;
@@ -8517,6 +8530,7 @@ static void ParseShaderText(const char *text) {
         skyBoxBase[0] = '\0';
         gotSkyParms = qfalse;
         gotPortal = qfalse;
+        gotPolygonOffset = qfalse;
         gotFog = qfalse;
         gotLightmapStage = qfalse;
         gotFlare = qfalse;
@@ -8610,6 +8624,8 @@ static void ParseShaderText(const char *text) {
                     }
                 } else if (!gotPortal && !Q_stricmp(token, "portal")) {
                     gotPortal = qtrue;
+                } else if (!Q_stricmp(token, "polygonOffset")) {
+                    gotPolygonOffset = qtrue;
                 } else if (!Q_stricmp(token, "cull")) {
                     token = COM_ParseExt(&p, qfalse);
                     if (token[0] &&
@@ -9307,6 +9323,7 @@ static void ParseShaderText(const char *text) {
                 }
                 last->stageCount = stagesCount;
                 last->cullMode = cullMode;
+                last->polygonOffset = gotPolygonOffset;
                 /* STEP 6: stamp the shader's cullMode onto every stage
                  * so AddWorldDrawStage's single-pointer copy carries
                  * everything Swift needs to choose a cull state. Same
@@ -11488,6 +11505,7 @@ static void RE_RenderScene(const refdef_t *fd) {
 
                     ptex = FindTextureByHandle(poly->shader);
                     if (ptex != NULL) {
+                        if (ptex->polygonOffset) polyFlags |= Q3_METAL_ENTITY_DRAWFLAG_POLYGON_OFFSET;
                         if (ptex->blendMode == 1) polyFlags |= Q3_METAL_ENTITY_DRAWFLAG_ADDITIVE;
                         else if (ptex->blendMode == 2) polyFlags |= Q3_METAL_ENTITY_DRAWFLAG_ALPHA;
                         else if (ptex->blendMode == 3) polyFlags |= Q3_METAL_ENTITY_DRAWFLAG_FILTER;

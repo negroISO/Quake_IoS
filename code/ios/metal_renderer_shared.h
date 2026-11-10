@@ -381,7 +381,10 @@ enum {
     /* Bit 11 is the existing third-person exclusion flag in the bridge. */
     Q3_METAL_ENTITY_DRAWFLAG_INLINE_MODEL = 1u << 12,
     /* Mesh geometry eligible for RT direct-light shadows; never sprites/HUD. */
-    Q3_METAL_ENTITY_DRAWFLAG_SHADOW_CASTER = 1u << 13
+    Q3_METAL_ENTITY_DRAWFLAG_SHADOW_CASTER = 1u << 13,
+    /* Shader declares polygonOffset; bias coplanar scene-poly decals toward
+     * the camera so their depth test remains stable over BSP surfaces. */
+    Q3_METAL_ENTITY_DRAWFLAG_POLYGON_OFFSET = 1u << 14
 };
 
 typedef struct {
