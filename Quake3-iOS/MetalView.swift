@@ -725,7 +725,7 @@ struct MetalView: UIViewRepresentable {
             }
         }
 
-        private func normalDecodeMode(_ texture: MTLTexture?) -> Float {
+        func normalDecodeMode(_ texture: MTLTexture?) -> Float {
             // Preserve the recorded convention for native BC5 as well as
             // MetalKit's expanded texture; GPU format alone cannot encode it.
             if let texture, normalSourceEncodings[ObjectIdentifier(texture)] == 3 { return 3 }
@@ -783,7 +783,7 @@ struct MetalView: UIViewRepresentable {
             }
         }
 
-        private static func worldBlendClass(for stage: Q3MetalWorldStage) -> Int {
+        static func worldBlendClass(for stage: Q3MetalWorldStage) -> Int {
             Self.blendClass(src: stage.srcBlend, dst: stage.dstBlend)
         }
 
@@ -810,7 +810,7 @@ struct MetalView: UIViewRepresentable {
             attachment.destinationAlphaBlendFactor = Q3MetalStateMap.blendFactor(dst)
         }
 
-        private static func alphaTestThreshold(for alphaFunc: UInt32) -> Float {
+        static func alphaTestThreshold(for alphaFunc: UInt32) -> Float {
             switch alphaFunc {
             case 1: return 0.004 // GT0
             case 2: return 0.5   // GE128
@@ -819,7 +819,7 @@ struct MetalView: UIViewRepresentable {
             }
         }
 
-        private static func worldStage(_ draw: Q3MetalWorldDrawCmd, _ index: Int) -> Q3MetalWorldStage {
+        static func worldStage(_ draw: Q3MetalWorldDrawCmd, _ index: Int) -> Q3MetalWorldStage {
             switch index {
             case 0: return draw.stages.0
             case 1: return draw.stages.1
@@ -872,7 +872,7 @@ struct MetalView: UIViewRepresentable {
             }
         }
 
-        private func isClassicReliefStage(_ stage: Q3MetalWorldStage, drawFlags: UInt32) -> Bool {
+        func isClassicReliefStage(_ stage: Q3MetalWorldStage, drawFlags: UInt32) -> Bool {
             // Only the stationary masks of the shader shapes checked by the C
             // emitter own these sidecars. Fire/scrolling layers retain their UVs.
             guard pbrMaterialsEnabled,
@@ -898,11 +898,11 @@ struct MetalView: UIViewRepresentable {
                    name == "models/mapobjects/baph/baphomet_gold"
         }
 
-        private static func worldPBRMaterialHandle(for stage: Q3MetalWorldStage) -> UInt32 {
+        static func worldPBRMaterialHandle(for stage: Q3MetalWorldStage) -> UInt32 {
             (stage.pbrMaterialHandle != 0) ? stage.pbrMaterialHandle : stage.textureHandle
         }
 
-        private static func rtDebugSlotColor(slot: UInt32) -> SIMD3<Float> {
+        static func rtDebugSlotColor(slot: UInt32) -> SIMD3<Float> {
             var x = slot &+ 1
             x ^= x >> 16
             x &*= 0x7feb352d
@@ -915,13 +915,13 @@ struct MetalView: UIViewRepresentable {
                 Float((x >> 16) & 0xff) / 255.0)
         }
 
-        private static func isRTPostLightmapLayer(_ stage: Q3MetalWorldStage,
+        static func isRTPostLightmapLayer(_ stage: Q3MetalWorldStage,
                                                   drawFlags: UInt32) -> Bool {
             (drawFlags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS)) != 0 &&
             stage.useLightmap == 0 && Self.worldBlendClass(for: stage) == 5
         }
 
-        private static func rtRepresentativeStage(for draw: Q3MetalWorldDrawCmd) -> Q3MetalWorldStage? {
+        static func rtRepresentativeStage(for draw: Q3MetalWorldDrawCmd) -> Q3MetalWorldStage? {
             let stageCount = min(Int(draw.stageCount), Int(Q3_METAL_MAX_STAGES))
             guard stageCount > 0 else { return nil }
 
@@ -1037,7 +1037,7 @@ struct MetalView: UIViewRepresentable {
             hash ^= value &+ 0x9e3779b97f4a7c15 &+ (hash << 6) &+ (hash >> 2)
         }
 
-        private static func floatBits(_ value: Float) -> UInt64 {
+        static func floatBits(_ value: Float) -> UInt64 {
             UInt64(value.bitPattern)
         }
 
@@ -1205,7 +1205,7 @@ struct MetalView: UIViewRepresentable {
             )
         }
 
-        private static func fillTcMods(_ stage: Q3MetalWorldStage) -> TcModChainPack {
+        static func fillTcMods(_ stage: Q3MetalWorldStage) -> TcModChainPack {
             var types = SIMD4<Float>(0, 0, 0, 0)
             var p0 = SIMD4<Float>(0, 0, 0, 0)
             var p1 = SIMD4<Float>(0, 0, 0, 0)
@@ -4238,10 +4238,10 @@ struct MetalView: UIViewRepresentable {
         private var fiLoggedReady = false
         private var fiLoggedUnavailableReasons = Set<String>()
         private var fiLastRealFrameWallTime: CFTimeInterval?
-        private var fiLastRTMotionWasReset = true
-        private var fiLastRTMotionResetReason = "not-ready"
-        private var fiLastRTTraceWidth = 0
-        private var fiLastRTTraceHeight = 0
+        var fiLastRTMotionWasReset = true
+        var fiLastRTMotionResetReason = "not-ready"
+        var fiLastRTTraceWidth = 0
+        var fiLastRTTraceHeight = 0
         private var fiPresentedFrames: UInt64 = 0
         private var fiRenderedFrames: UInt64 = 0
         private var fiLastStatsTime: CFTimeInterval = CACurrentMediaTime()
@@ -4322,7 +4322,7 @@ struct MetalView: UIViewRepresentable {
         }
 
         @MainActor
-        private func resetFrameInterpolationHistory(reason: String) {
+        func resetFrameInterpolationHistory(reason: String) {
             fiPreviousSceneSlot = nil
             fiPendingDisplayTexture = nil
             fiPendingDisplaySlot = nil
@@ -4468,19 +4468,19 @@ struct MetalView: UIViewRepresentable {
         /// never hands the same allocator to two live command buffers.
         private var metal4CommandAllocators: [MTL4CommandAllocator?] = Array(repeating: nil, count: Coordinator.maxInflightFrames + 1)
         private var metal4AllocatorSlot = 0
-        private var metal4CommandPathFailed = false
+        var metal4CommandPathFailed = false
         private var metal4LoggedFallbacks = Set<String>()
         private var metal4LoggedBackends = Set<String>()
 
         @MainActor
-        private func metal4LogFallback(_ effect: String, _ reason: String) {
+        func metal4LogFallback(_ effect: String, _ reason: String) {
             if metal4LoggedFallbacks.insert("\(effect)|\(reason)").inserted {
                 print("[Q3-METALFX4] \(effect) fallback: \(reason)")
             }
         }
 
         @MainActor
-        private func metal4LogBackend(_ effect: String, _ backend: String, _ reason: String) {
+        func metal4LogBackend(_ effect: String, _ backend: String, _ reason: String) {
             if metal4LoggedBackends.insert("\(effect)|\(backend)|\(reason)").inserted {
                 print("[Q3-METALFX4] \(effect) backend=\(backend) reason=\(reason)")
             }
@@ -4488,7 +4488,7 @@ struct MetalView: UIViewRepresentable {
 
         /// True when the running OS can host MTL4FX effects at all.
         @MainActor
-        private func metal4Available() -> Bool {
+        func metal4Available() -> Bool {
             if #available(iOS 27.0, macOS 27.0, *) { return true }
             return false
         }
@@ -4497,7 +4497,7 @@ struct MetalView: UIViewRepresentable {
         /// nil means MTL4FX is unusable and the caller must keep its MTLFX
         /// backend. Recreated if the MTLDevice instance ever changes.
         @MainActor
-        private func ensureMetal4Compiler(device: MTLDevice, effect: String) -> MTL4Compiler? {
+        func ensureMetal4Compiler(device: MTLDevice, effect: String) -> MTL4Compiler? {
             if let compiler = metal4Compiler, metal4CompilerDevice === device { return compiler }
             metal4Compiler = nil
             metal4CompilerDevice = nil
@@ -4522,7 +4522,7 @@ struct MetalView: UIViewRepresentable {
         /// failure: once this cannot be built we stop retrying and every effect
         /// stays on MTLFX for the rest of the session.
         @MainActor
-        private func ensureMetal4CommandPath(device: MTLDevice, effect: String) -> Bool {
+        func ensureMetal4CommandPath(device: MTLDevice, effect: String) -> Bool {
             if metal4CommandPathFailed { return false }
             if metal4CommandQueue != nil, metal4ProduceEvent != nil, metal4ConsumeEvent != nil { return true }
             guard metal4Available() else {
@@ -4585,7 +4585,7 @@ struct MetalView: UIViewRepresentable {
         /// Returns false when the MTL4 command path is unavailable; the caller
         /// must then use its MTLFX backend.
         @MainActor
-        private func encodeMetal4Effect(effect: String,
+        func encodeMetal4Effect(effect: String,
                                         device: MTLDevice,
                                         commandBuffer: MTLCommandBuffer,
                                         resources: [MTLResource],
@@ -4992,14 +4992,14 @@ struct MetalView: UIViewRepresentable {
         private var entityPostExposureLogCount: Int = 0
         private var postprocessLastWallTime: CFTimeInterval?
 
-        private var worldAccelerationStructure: MTLAccelerationStructure?
-        private var rtPipelineState: MTLComputePipelineState?
+        var worldAccelerationStructure: MTLAccelerationStructure?
+        var rtPipelineState: MTLComputePipelineState?
         // Step 2a: argument encoder for the rtKernel RTTexTable (buffer index 8).
         // Cached at pipeline creation; used per-frame to encode albedo/lightmap
         // plus RT PBR sidecar textures into one argument buffer.
-        private var rtTexArgEncoder: MTLArgumentEncoder?
-        private var rtBlendPipelineState: MTLComputePipelineState?
-        private var rtAccumPipelineState: MTLComputePipelineState?
+        var rtTexArgEncoder: MTLArgumentEncoder?
+        var rtBlendPipelineState: MTLComputePipelineState?
+        var rtAccumPipelineState: MTLComputePipelineState?
         /* Negative cache for RT pipeline construction. Only SUCCESS used to be
          * cached, so a failing build re-entered every frame, recompiling the
          * ~1850-line RT Metal library from source each time. On iPhone 18
@@ -5007,93 +5007,93 @@ struct MetalView: UIViewRepresentable {
          * and that retry loop cost 1041 ms/frame (1.0 fps vs 8.3 ms / 120 fps with
          * RT off). Once set, all three ensure*Pipeline calls short-circuit. */
         /* RT kernels dispatch at 16x16; keep the PSO thread cap in lockstep. */
-        private static let rtMaxThreadsPerThreadgroup = 256
+        static let rtMaxThreadsPerThreadgroup = 256
         private let metal4TimingEnabled = ProcessInfo.processInfo.environment["Q3_METAL4_TIMING"] == "1"
-        private var rtMSLVersionLogged = false
-        private var rtProbesRun = false
-        private var rtPipelineBuildFailed = false
-        private var rtTexture: MTLTexture?
-        private var rtAccumTexture: MTLTexture?
-        private var rtHistoryTexture: MTLTexture?
-        private var rtDenoisedTexture: MTLTexture?
-        private var rtCompositeTexture: MTLTexture?
-        private var rtGNormalTexture: MTLTexture?
-        private var rtGDepthTexture: MTLTexture?
-        private var rtGAlbedoTexture: MTLTexture?
-        private var rtGRoughnessTexture: MTLTexture?
-        private var rtDenoiseMaskTexture: MTLTexture?
-        private var rtReactiveMaskTexture: MTLTexture?
-        private let rtReactiveFXEnabled = ProcessInfo.processInfo.environment["Q3_RT_REACTIVE_FX"] == "1"
-        private var rtMotionTexture: MTLTexture?
-        private var rtDenoiseFence: MTLFence?
+        var rtMSLVersionLogged = false
+        var rtProbesRun = false
+        var rtPipelineBuildFailed = false
+        var rtTexture: MTLTexture?
+        var rtAccumTexture: MTLTexture?
+        var rtHistoryTexture: MTLTexture?
+        var rtDenoisedTexture: MTLTexture?
+        var rtCompositeTexture: MTLTexture?
+        var rtGNormalTexture: MTLTexture?
+        var rtGDepthTexture: MTLTexture?
+        var rtGAlbedoTexture: MTLTexture?
+        var rtGRoughnessTexture: MTLTexture?
+        var rtDenoiseMaskTexture: MTLTexture?
+        var rtReactiveMaskTexture: MTLTexture?
+        let rtReactiveFXEnabled = ProcessInfo.processInfo.environment["Q3_RT_REACTIVE_FX"] == "1"
+        var rtMotionTexture: MTLTexture?
+        var rtDenoiseFence: MTLFence?
         #if canImport(MetalFX) && !os(visionOS)
-        private var rtTemporalDenoisedScaler: MTLFXTemporalDenoisedScaler?
-        private var frameInterpolator: MTLFXFrameInterpolator?
+        var rtTemporalDenoisedScaler: MTLFXTemporalDenoisedScaler?
+        var frameInterpolator: MTLFXFrameInterpolator?
         /* MTL4FX counterparts of the two effects above. They share every
          * configuration property with the MTLFX variants through the
          * MTLFX*Base protocols, but they encode into an MTL4CommandBuffer
          * rather than an MTLCommandBuffer (see the MTL4FX effect backend
          * block below), so each backend keeps its own cache slot and its own
          * encode path. */
-        private var rtTemporalDenoisedScaler4: MTL4FXTemporalDenoisedScaler?
-        private var frameInterpolator4: MTL4FXFrameInterpolator?
+        var rtTemporalDenoisedScaler4: MTL4FXTemporalDenoisedScaler?
+        var frameInterpolator4: MTL4FXFrameInterpolator?
         #endif
-        private var rtTemporalDenoisedScalerKey: (Int, Int, Int, Int, MTLPixelFormat) = (0, 0, 0, 0, .invalid)
-        private var rtTemporalDenoisedScaler4Key: (Int, Int, Int, Int, MTLPixelFormat) = (0, 0, 0, 0, .invalid)
-        private var frameInterpolatorKey: (Int, Int, Int, Int, MTLPixelFormat) = (0, 0, 0, 0, .invalid)
-        private var frameInterpolator4Key: (Int, Int, Int, Int, MTLPixelFormat) = (0, 0, 0, 0, .invalid)
-        private var rtWhiteTexture: MTLTexture?
-        private var pbrMissingTexture: MTLTexture?
+        var rtTemporalDenoisedScalerKey: (Int, Int, Int, Int, MTLPixelFormat) = (0, 0, 0, 0, .invalid)
+        var rtTemporalDenoisedScaler4Key: (Int, Int, Int, Int, MTLPixelFormat) = (0, 0, 0, 0, .invalid)
+        var frameInterpolatorKey: (Int, Int, Int, Int, MTLPixelFormat) = (0, 0, 0, 0, .invalid)
+        var frameInterpolator4Key: (Int, Int, Int, Int, MTLPixelFormat) = (0, 0, 0, 0, .invalid)
+        var rtWhiteTexture: MTLTexture?
+        var pbrMissingTexture: MTLTexture?
         private var sunShadowPipelineState: MTLRenderPipelineState?
         private var sunShadowTexture: MTLTexture?
         private var sunShadowTextureSize = MTLSize(width: 0, height: 0, depth: 1)
         private var sunShadowLoggedMaps = Set<String>()
-        private var rtTextureSize = MTLSize(width: 0, height: 0, depth: 1)
-        private var rtCompositeTextureSize = MTLSize(width: 0, height: 0, depth: 1)
-        private var rtTexturePixelFormat: MTLPixelFormat = .invalid
-        private var worldASBuilt = false
-        private var worldASGeneration: UInt32 = 0
-        private var rtWorldBulges: [Int: SIMD3<Float>] = [:]
-        private struct RTWaterWave {
+        var rtTextureSize = MTLSize(width: 0, height: 0, depth: 1)
+        var rtCompositeTextureSize = MTLSize(width: 0, height: 0, depth: 1)
+        var rtTexturePixelFormat: MTLPixelFormat = .invalid
+        var worldASBuilt = false
+        var worldASGeneration: UInt32 = 0
+        var rtWorldBulges: [Int: SIMD3<Float>] = [:]
+        struct RTWaterWave {
             let divisor: Float
             let base: Float
             let amplitude: Float
             let phase: Float
             let frequency: Float
         }
-        private var rtWaterWaves: [Int: RTWaterWave] = [:]
-        private let rtWaterEnabled = ProcessInfo.processInfo.environment["Q3_RT_WATER"] != "0"
-        private var rtWorldGeometryTime: Float?
-        private var rtPreviousWorldVertexBuffer: MTLBuffer?
-        private var rtASVertexBuffer: MTLBuffer?
-        private var rtASPositionBuffer: MTLBuffer?
-        private var rtASIndexBuffer: MTLBuffer?
-        private var entityAccelerationStructure: MTLAccelerationStructure?
-        private var entityASSize = 0
-        private var entityASLogCounter: UInt64 = 0
-        private var entityASRefitLogCounter: UInt64 = 0
-        private var entityASSkipLogCounter: UInt64 = 0
-        private var entityASDynamicFrameSerial: UInt64 = 0
-        private var entityASTopologySignature: UInt64 = 0
-        private var entityASVertexSignature: UInt64 = 0
-        private var entityASBufferSlot: Int = 0
-        private var entityASDemandSuspended = false
+        var rtWaterWaves: [Int: RTWaterWave] = [:]
+        let rtWaterEnabled = ProcessInfo.processInfo.environment["Q3_RT_WATER"] != "0"
+        var rtWorldGeometryTime: Float?
+        var rtPreviousWorldVertexBuffer: MTLBuffer?
+        var rtASVertexBuffer: MTLBuffer?
+        var rtASPositionBuffer: MTLBuffer?
+        var rtASIndexBuffer: MTLBuffer?
+        var entityAccelerationStructure: MTLAccelerationStructure?
+        var entityASSize = 0
+        var entityASLogCounter: UInt64 = 0
+        var entityASRefitLogCounter: UInt64 = 0
+        var entityASSkipLogCounter: UInt64 = 0
+        var entityASDynamicFrameSerial: UInt64 = 0
+        var entityASTopologySignature: UInt64 = 0
+        var entityASVertexSignature: UInt64 = 0
+        var entityASBufferSlot: Int = 0
+        var entityASDemandSuspended = false
         private var entityASDemandLowFrames = 0
-        private var entityASDemandSuspendCount: UInt64 = 0
-        private var entityASDemandResumeCount: UInt64 = 0
-        private var entityASDemandLastGatePass: UInt32 = 0
+        var entityASDemandSuspendCount: UInt64 = 0
+        var entityASDemandResumeCount: UInt64 = 0
+        var entityASDemandLastGatePass: UInt32 = 0
         private var entityASDemandLastCandidates: UInt32 = 0
         private var entityASDemandLastFrameId: UInt64 = 0
         private var entityASDemandFrameSerial: UInt64 = 0
         private var entityASDemandLogSerial: UInt64 = 0
         private let entityASDemandReadback = RTEntityASDemandReadback()
-        private var rtPrimitiveMaterialBuffer: MTLBuffer?
-        private var rtEntityPrimitiveMaterialBuffer: MTLBuffer?
-        private var rtEntityReflectionMaterialLogCounter: UInt64 = 0
-        private var rtPrimitiveMaterialBufferCache: [UInt64: MTLBuffer] = [:]
+        var rtPrimitiveMaterialBuffer: MTLBuffer?
+        var rtEntityPrimitiveMaterialBuffer: MTLBuffer?
+        var rtEntityReflectionMaterialLogCounter: UInt64 = 0
+        var rtPrimitiveMaterialBufferCache: [UInt64: MTLBuffer] = [:]
         // Animated frames change slot assignments as well as material records.
         // Cache the complete immutable world state, before entity slots are added.
-        private struct RTAnimatedMaterialState {
+        struct RTAnimatedMaterialState {
             // Large maps repeat the same material over many adjacent triangles.
             // Keep those states as exact byte runs, expanding into a fresh immutable
             // GPU buffer on a hit. Small maps retain the zero-copy buffer cache.
@@ -5110,33 +5110,33 @@ struct MetalView: UIViewRepresentable {
             let animMapHandles: Set<UInt32>
             let emissive: RTEmissiveLightCache
         }
-        private var rtAnimatedMaterialCache: [UInt64: RTAnimatedMaterialState] = [:]
-        private var rtAnimatedMaterialLRU: [UInt64] = []
-        private var rtAnimatedMaterialCacheBytes = 0
-        private var rtAnimatedMaterialCacheHits = 0
-        private let rtAnimatedMaterialCacheEnabled = ProcessInfo.processInfo.environment["Q3_RT_ANIM_MATERIAL_CACHE"] != "0"
-        private let rtCompactMaterialCacheEnabled = ProcessInfo.processInfo.environment["Q3_RT_COMPACT_MATERIAL_CACHE"] != "0"
-        private let rtAnimatedMaterialCacheDiagnostics = ProcessInfo.processInfo.environment["Q3_RT_ANIM_MATERIAL_CACHE_DIAG"] == "1"
-        private let rtMaxAlbedoSlots = 176
-        private let rtMaxLightmapSlots = 64
+        var rtAnimatedMaterialCache: [UInt64: RTAnimatedMaterialState] = [:]
+        var rtAnimatedMaterialLRU: [UInt64] = []
+        var rtAnimatedMaterialCacheBytes = 0
+        var rtAnimatedMaterialCacheHits = 0
+        let rtAnimatedMaterialCacheEnabled = ProcessInfo.processInfo.environment["Q3_RT_ANIM_MATERIAL_CACHE"] != "0"
+        let rtCompactMaterialCacheEnabled = ProcessInfo.processInfo.environment["Q3_RT_COMPACT_MATERIAL_CACHE"] != "0"
+        let rtAnimatedMaterialCacheDiagnostics = ProcessInfo.processInfo.environment["Q3_RT_ANIM_MATERIAL_CACHE_DIAG"] == "1"
+        let rtMaxAlbedoSlots = 176
+        let rtMaxLightmapSlots = 64
         /* RT texture argument buffer tables. `rtAlbedoHandles[i]` is the
          * material handle for every parallel sidecar table slot: albedo,
          * normal, height, emissive, roughness, and metallic. Do not reserve
          * albedo slots for sidecar-only maps; authored sidecars are sampled
          * from their dedicated `texTable.*[i]` arrays. */
-        private var rtClassicLayerHandles = Set<UInt32>()
-        private var rtClassicReliefHandles = Set<UInt32>()
-        private var rtPostLightmapLayerHandles = Set<UInt32>()
-        private var rtClassicAnimMapHandles = Set<UInt32>()
-        private var rtHasClassicAnimMapMaterials = false
-        private var rtLastAnimatedMaterialGeneration: UInt32 = 0
-        private var rtAlbedoHandles = [UInt32](repeating: 0, count: 176)
-        private var rtLightmapHandles = [UInt32](repeating: 0, count: 64)
-        private var rtLogPrintedOnce = false
-        private var rtOverlayLogPrintedOnce = false
-        private var rtDebugViewLogSignature = ""
-        private var rtEmissiveTableLogPrintedOnce = false
-        private var rtRoughMetalTableLogSignature = ""
+        var rtClassicLayerHandles = Set<UInt32>()
+        var rtClassicReliefHandles = Set<UInt32>()
+        var rtPostLightmapLayerHandles = Set<UInt32>()
+        var rtClassicAnimMapHandles = Set<UInt32>()
+        var rtHasClassicAnimMapMaterials = false
+        var rtLastAnimatedMaterialGeneration: UInt32 = 0
+        var rtAlbedoHandles = [UInt32](repeating: 0, count: 176)
+        var rtLightmapHandles = [UInt32](repeating: 0, count: 64)
+        var rtLogPrintedOnce = false
+        var rtOverlayLogPrintedOnce = false
+        var rtDebugViewLogSignature = ""
+        var rtEmissiveTableLogPrintedOnce = false
+        var rtRoughMetalTableLogSignature = ""
         // P0.2: one-shot log gate for the r_rt_preserve_entities mode line.
         private var rtPreserveEntitiesLogged = false
         // P1: per-map RT light set (RTX Remix authored, baked to JSON).
@@ -5163,33 +5163,33 @@ struct MetalView: UIViewRepresentable {
 
         // Stage24: compact triangle area lights harvested from authored
         // emissive RT materials. Bound to rtKernel at buffer(9).
-        private let rtMaxEmissiveLights = 64
+        let rtMaxEmissiveLights = 64
         private var rtEmissiveLightBuffer: MTLBuffer?
         private var rtEmissiveLightBufferCapacity: Int = 0
-        private var rtEmissiveLightsCPU: [RTEmissiveLightGPU] = []
-        private var rtEmissiveLightCount: Int = 0
-        private var rtEmissiveLightCandidateCount: Int = 0
-        private var rtEmissiveLightDroppedCount: Int = 0
+        var rtEmissiveLightsCPU: [RTEmissiveLightGPU] = []
+        var rtEmissiveLightCount: Int = 0
+        var rtEmissiveLightCandidateCount: Int = 0
+        var rtEmissiveLightDroppedCount: Int = 0
         private var rtEmissiveNEELogSignature: String = ""
-        private var rtEmissiveAuditLogSignature: String = ""
+        var rtEmissiveAuditLogSignature: String = ""
 
-        private struct RTEmissiveLightGPU {
+        struct RTEmissiveLightGPU {
             var p0Area: SIMD4<Float>       // xyz = p0, w = triangle area
             var edge1Weight: SIMD4<Float>  // xyz = p1-p0, w = luma*area
             var edge2Primitive: SIMD4<Float> // xyz = p2-p0, w = primitive id
             var colorIntensity: SIMD4<Float> // rgb = authored emissive radiance, w = luma
         }
 
-        private struct RTEmissiveLightCache {
+        struct RTEmissiveLightCache {
             var lights: [RTEmissiveLightGPU]
             var candidateCount: Int
             var droppedCount: Int
             var mapName: String
         }
 
-        private var rtEmissiveLightCache: [UInt64: RTEmissiveLightCache] = [:]
+        var rtEmissiveLightCache: [UInt64: RTEmissiveLightCache] = [:]
 
-        private enum RTPerfSample: Int, CaseIterable {
+        enum RTPerfSample: Int, CaseIterable {
             case rasterStart = 0
             case rasterEnd
             case entityASBuildStart
@@ -5208,7 +5208,7 @@ struct MetalView: UIViewRepresentable {
             case postEnd
         }
 
-        private final class RTPerfFrame: @unchecked Sendable {
+        final class RTPerfFrame: @unchecked Sendable {
             let sampleBuffer: MTLCounterSampleBuffer
             let frameId: UInt64
             let fpsEstimate: Double
@@ -5234,8 +5234,8 @@ struct MetalView: UIViewRepresentable {
             private let lock = NSLock()
             private var hasValue = false
             private var gatePass: UInt32 = 0
-            private var candidates: UInt32 = 0
-            private var frameId: UInt64 = 0
+            var candidates: UInt32 = 0
+            var frameId: UInt64 = 0
 
             func store(gatePass: UInt32, candidates: UInt32, frameId: UInt64) {
                 lock.lock()
@@ -5345,7 +5345,7 @@ struct MetalView: UIViewRepresentable {
         }
 
         @MainActor
-        private func makeRTPerfComputeEncoder(commandBuffer: MTLCommandBuffer,
+        func makeRTPerfComputeEncoder(commandBuffer: MTLCommandBuffer,
                                               frame: RTPerfFrame?,
                                               start: RTPerfSample,
                                               end: RTPerfSample,
@@ -5371,7 +5371,7 @@ struct MetalView: UIViewRepresentable {
         }
 
         @MainActor
-        private func encodeRTPerfPoint(commandBuffer: MTLCommandBuffer,
+        func encodeRTPerfPoint(commandBuffer: MTLCommandBuffer,
                                        frame: RTPerfFrame?,
                                        sample: RTPerfSample) {
             guard let frame else { return }
@@ -5468,7 +5468,7 @@ struct MetalView: UIViewRepresentable {
         /// so the kernel can always-sample the sun. Cached per map; an empty
         /// 1-entry buffer is returned for maps with no light file so the
         /// kernel's buffer(6) slot is always valid.
-        private func ensureRTLightBuffer(device: MTLDevice) -> (buffer: MTLBuffer?, count: Int) {
+        func ensureRTLightBuffer(device: MTLDevice) -> (buffer: MTLBuffer?, count: Int) {
             let raw = Q3MetalRenderer_GetWorldMapName().flatMap { String(cString: $0) } ?? ""
             let base = (raw as NSString).lastPathComponent
             let map = (base as NSString).deletingPathExtension
@@ -5578,14 +5578,14 @@ struct MetalView: UIViewRepresentable {
             return (rtLightBuffer, rtLightCount)
         }
 
-        private func currentRTMapName() -> String {
+        func currentRTMapName() -> String {
             let raw = Q3MetalRenderer_GetWorldMapName().flatMap { String(cString: $0) } ?? ""
             let base = (raw as NSString).lastPathComponent
             return (base as NSString).deletingPathExtension
         }
 
         @MainActor
-        private func applyRTEmissiveLightCache(_ cache: RTEmissiveLightCache,
+        func applyRTEmissiveLightCache(_ cache: RTEmissiveLightCache,
                                                device: MTLDevice) {
             rtEmissiveLightsCPU = cache.lights
             rtEmissiveLightCount = cache.lights.count
@@ -5597,7 +5597,7 @@ struct MetalView: UIViewRepresentable {
         /// Uploads the Stage24 emissive-triangle area-light list. The kernel
         /// always receives a valid buffer(9); count 0 means the NEE block is off.
         @MainActor
-        private func ensureRTEmissiveLightBuffer(device: MTLDevice,
+        func ensureRTEmissiveLightBuffer(device: MTLDevice,
                                                  mapName: String? = nil) -> (buffer: MTLBuffer?, count: Int) {
             let count = max(rtEmissiveLightCount, 1)
             let length = count * MemoryLayout<RTEmissiveLightGPU>.stride
@@ -5632,7 +5632,7 @@ struct MetalView: UIViewRepresentable {
         }
 
         @MainActor
-        private func entityASDemandEnabled() -> Bool {
+        func entityASDemandEnabled() -> Bool {
             Q3_RTEntityReflections() != 0 &&
             Q3_RTEntities() == 0 &&
             Q3_RTEntityShadows() == 0 &&
@@ -5660,14 +5660,14 @@ struct MetalView: UIViewRepresentable {
         }
 
         @MainActor
-        private func entityASDemandMaintenanceSuspended() -> Bool {
+        func entityASDemandMaintenanceSuspended() -> Bool {
             drainEntityASDemandReadback()
             refreshEntityASDemandEligibility()
             return entityASDemandSuspended
         }
 
         @MainActor
-        private func annotateEntityASDemandPerf(_ frame: RTPerfFrame?) {
+        func annotateEntityASDemandPerf(_ frame: RTPerfFrame?) {
             guard let frame else { return }
             frame.entityASDemandSuspended = entityASDemandSuspended
             frame.entityASDemandGatePass = entityASDemandLastGatePass
@@ -5727,7 +5727,7 @@ struct MetalView: UIViewRepresentable {
         }
 
         @MainActor
-        private func attachEntityASDemandCounterCompletion(commandBuffer: MTLCommandBuffer,
+        func attachEntityASDemandCounterCompletion(commandBuffer: MTLCommandBuffer,
                                                            counterBuffer: MTLBuffer,
                                                            frame: RTPerfFrame?) {
             guard entityASDemandEnabled() else { return }
@@ -5746,11 +5746,11 @@ struct MetalView: UIViewRepresentable {
         private let rtSunShadowCountersOverride: Bool? =
             ProcessInfo.processInfo.environment["Q3_RT_SUN_COUNTERS"].map { $0 == "1" }
 
-        private var rtSunShadowCountersEnabled: Bool {
+        var rtSunShadowCountersEnabled: Bool {
             rtSunShadowCountersOverride ?? (Q3_RTPerfHUD() > 1)
         }
 
-        private func nextRTShadowCounterBuffer(device: MTLDevice) -> MTLBuffer? {
+        func nextRTShadowCounterBuffer(device: MTLDevice) -> MTLBuffer? {
             let counterCount = 18
             let length = counterCount * MemoryLayout<UInt32>.stride
             while rtShadowCounterBuffers.count < 3 {
@@ -5834,10 +5834,10 @@ struct MetalView: UIViewRepresentable {
                                              sun.colorIntensity.z,
                                              1.0)
         }
-        private var rtLastMaterialRefreshTime: Float = 0
-        private var rtLastMaterialSignature: UInt64 = 0
-        private var rtPortalMaterialExclusionActive = false
-        private struct RTMaterialSignatureCacheKey: Equatable {
+        var rtLastMaterialRefreshTime: Float = 0
+        var rtLastMaterialSignature: UInt64 = 0
+        var rtPortalMaterialExclusionActive = false
+        struct RTMaterialSignatureCacheKey: Equatable {
             var worldGeneration: UInt32
             var drawCount: UInt32
             var pbrEmitMaxBits: UInt64
@@ -5851,25 +5851,25 @@ struct MetalView: UIViewRepresentable {
             var normalMapsEnabled: Bool
             var animatedMaterialGeneration: UInt32
         }
-        private var rtMaterialSignatureCacheKey: RTMaterialSignatureCacheKey?
-        private var rtMaterialSignatureCacheValue: UInt64 = 0
-        private var rtLastEnvCubeLabel: String?
-        private var rtHistoryValid = false
-        private var rtJitterFrame: UInt32 = 0
-        private var rtMetricsFrame: UInt64 = 0
-        private var rtLastMetricsLogTime: CFTimeInterval = 0
-        private var rtDenoiseBackendLogPrinted = false
-        private var rtDenoiseFallbackLogPrinted = false
-        private var rtDenoiseCatalystDisabledLogPrinted = false
-        private var rtLastCameraPos: SIMD3<Float>?
-        private var rtLastCameraForward: SIMD3<Float>?
-        private var rtPrevViewProjection: simd_float4x4?
-        private var rtPrevViewProjectionWorldGeneration: UInt32?
-        private var rtGBufferReadyLogPrinted = false
-        private var rtGBufferPrevCurrentLogPrinted = false
-        private var loggedPBROnlyWorldMisses: Set<UInt32> = []
-        private var loggedWorldOwnerMaterialRoutes: Set<UInt64> = []
-        private var loggedPBROnlyEntityMisses: Set<UInt32> = []
+        var rtMaterialSignatureCacheKey: RTMaterialSignatureCacheKey?
+        var rtMaterialSignatureCacheValue: UInt64 = 0
+        var rtLastEnvCubeLabel: String?
+        var rtHistoryValid = false
+        var rtJitterFrame: UInt32 = 0
+        var rtMetricsFrame: UInt64 = 0
+        var rtLastMetricsLogTime: CFTimeInterval = 0
+        var rtDenoiseBackendLogPrinted = false
+        var rtDenoiseFallbackLogPrinted = false
+        var rtDenoiseCatalystDisabledLogPrinted = false
+        var rtLastCameraPos: SIMD3<Float>?
+        var rtLastCameraForward: SIMD3<Float>?
+        var rtPrevViewProjection: simd_float4x4?
+        var rtPrevViewProjectionWorldGeneration: UInt32?
+        var rtGBufferReadyLogPrinted = false
+        var rtGBufferPrevCurrentLogPrinted = false
+        var loggedPBROnlyWorldMisses: Set<UInt32> = []
+        var loggedWorldOwnerMaterialRoutes: Set<UInt64> = []
+        var loggedPBROnlyEntityMisses: Set<UInt32> = []
         /// RING-DIAG: dedup per (handle, pass) so the center2trn overlay diag
         /// fires once per surface stage, not every frame. Keyed by
         /// `(UInt64(handle) << 8) | UInt64(pass)`.
@@ -5898,7 +5898,7 @@ struct MetalView: UIViewRepresentable {
             var taaSharpen: Float
         }
 
-        private struct RTBlendUniforms {
+        struct RTBlendUniforms {
             var mixAmount: Float
             var bloomIntensity: Float
             var bloomThreshold: Float
@@ -6375,5547 +6375,6 @@ struct MetalView: UIViewRepresentable {
         }
 
 
-        @MainActor
-        private func makeRTLibrary(device: MTLDevice) -> MTLLibrary? {
-            let src = """
-            #include <metal_stdlib>
-            #include <metal_raytracing>
-            using namespace metal;
-            using namespace raytracing;
-
-            float3 q3DecodeNormal(float3 sampled, float encoding) {
-                // BC5 has no blue channel. Reconstruct the positive tangent Z;
-                // RGB textures (including flat fallbacks) retain their own Z.
-                if (encoding > 0.5) {
-                    bool signedBC5 = encoding > 1.5 && encoding < 2.5;
-                    float2 xy = signedBC5 ? sampled.xy : sampled.xy * 2.0 - 1.0;
-                    if (encoding > 2.5 && encoding < 3.5) xy.y = -xy.y;
-                    return float3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
-                }
-                return sampled * 2.0 - 1.0;
-            }
-
-            struct RayTracingUniforms {
-                float4x4 viewProjection;
-                float4x4 invViewProjection;
-                float4 cameraPos;
-                float4 cameraForward;
-                float4 cameraRight;
-                float4 cameraUp;
-                float4 jitterNearFar;
-                float4 fovParams;
-                float4 rtToneParams;
-                float4 rtControlParams;
-                // P1/P3: x = light count, y = r_rt_light_scale,
-                // z = r_rt_reflections (0/1), w = r_rt_refl_roughness_max.
-                float4 rtLightParams;
-                // x = atmosphere density, y = neutral grey color,
-                // z = sky/miss alpha override, w = max surface fog factor.
-                float4 rtAtmosphereParams;
-                // Step 2c/global controls. x = r_rt_normal_scale (0 = off),
-                // y = r_rt_debug_gbuffer (0 off / 1 motion / 2 normal / 3 depth),
-                // z = lightmap scale, w = direct light scale.
-                float4 rtPBRGlobal;
-                // Stage 17 append-only tail field. Do not insert fields above
-                // this; Swift and MSL structs are byte-bound.
-                float4x4 prevViewProjection;
-                // Stage 19/24 append-only controls:
-                // x = local-light shadow budget, y = emissive NEE light count,
-                // z = emissive NEE enabled, w = r_rt_debug_view.
-                float4 rtBudgetParams;
-                // Stage 60/61 append-only controls:
-                // x = r_rt_entity_refl_roughness_max,
-                // y = entity-reflection counter enabled,
-                // z = r_rt_entity_reflections requested even if AS maintenance is suspended,
-                // w = sun-shadow diagnostic counters enabled; xyz gates ENTITY-AS traversal only.
-                float4 rtEntityReflectionParams;
-                // Stage 67 append-only controls:
-                // x = r_rt_gi strength, y = r_rt_gi_clamp firefly ceiling,
-                // z = r_rt_dark_desat_strength, w = r_rt_dark_desat_luma.
-                float4 rtGIParams;
-                // Stage 75 append-only controls:
-                // x = r_rt_gi_bounces (1=current, 2=one extra diffuse bounce).
-                float4 rtGIExtraParams;
-                // Scene animation time for texture transforms.
-                // x = world scene shaderTime, y = atlas animation time, in seconds.
-                // Do not insert fields above this; Swift and MSL are byte-bound.
-                float4 sceneAnimationTime;
-                float4 rtEntityShadowParams; // x=entity direct-light shadows
-            };
-
-            // P1: RTX Remix authored per-map light (baked from
-            // <map>_lights.usda by scripts/rt_lights_from_usda.py).
-            // type (dirType.w): 0 = distant/sun, 1 = sphere, 2 = disk,
-            // 3 = rect (radius pre-converted to equivalent-area disk),
-            // 4 = transient gameplay light (finite influence radius).
-            struct RTLight {
-                float4 posRadius;       // xyz world pos, w radius
-                float4 colorIntensity;  // rgb linear color, w intensity
-                float4 dirType;         // xyz emission dir, w type
-            };
-
-            struct RTEmissiveLight {
-                float4 p0Area;          // xyz p0, w triangle area
-                float4 edge1Weight;     // xyz p1-p0, w selection base weight
-                float4 edge2Primitive;  // xyz p2-p0, w primitive id
-                float4 colorIntensity;  // rgb authored radiance, w luma
-            };
-
-            struct RTWorldVertex {
-                packed_float3 position;
-                float2 texCoord;
-                float2 lightmapTexCoord;
-                packed_float3 normal;
-                float4 color;
-                float4 autospriteCenter;
-                float4 autospriteLongAxis;
-                packed_float3 lightingDiffuse;
-            };
-
-            struct RTPrimitiveMaterial {
-                uint albedoSlot;
-                uint lightmapSlot;
-                uint tcModCount;
-                uint _pad0;
-                float4 alphaTcModControl; // x=alpha threshold, y=tcCount, z=classic rgbGen
-                uint4 materialFlags;
-                float4 materialParams;
-                uint4 tcModTypes;
-                float4 tcModParams0;
-                float4 tcModParams1;
-                float4 tcModParams2;
-                float4 tcModParams3;
-                float4 spriteAtlasParams; // x=cols, y=rows, z=fps, w=pad; 0 cols = not an atlas
-                // Step 1 (RT PBR sidecars) — must mirror the Swift struct exactly.
-                uint4 pbrSlots;      // x=normal y=roughness z=metallic w=height slot; 0xFFFFFFFF = none
-                float4 rtPBRParams;  // x=parallaxScale, y=normalScale, z=normalEncoding, w=pad
-                float4 emissiveTintMode; // xyz=tint, w=1 sample texTable.emissive[albedoSlot]
-                uint4 rasterCullMode; // x: 0 none, 1 back, 2 front; append-only tail
-                uint4 postLightmapLayer; // x=next/head, y=rgbGen, z=wave func, w=clamp
-                float4 postLightmapWaveParams; // base, amplitude, phase, frequency
-                uint4 additiveCarrier; // x=1: validated full-additive flame; offset 256
-                float4 displacementRange; // x=in, y=out, z=enabled; offset 272
-            };
-
-            struct RTEntityPrimitiveMaterial {
-                uint albedoSlot;
-                uint flags; // bit0=valid, bit1=sample albedo slot, bit2=tcGen env, bit3=PBR albedo
-                uint _pad0;
-                uint _pad1;
-                float4 color;
-                float4 params; // x=alphaTestThreshold, y=blendMode, z=PBR albedo, w reserved
-                float4 shadow; // x=slot, y=alpha test, z=caster, w=clamp
-            };
-
-            struct RTEntityVertex {
-                float3 position;
-                float2 texCoord;
-                float4 color;
-                float3 normal;
-                float2 lightmapTexCoord;
-            };
-
-            // Step 2a: RT texture table moved into an argument buffer so the
-            // 128 direct-binding limit no longer caps the table. Albedo gets
-            // [[id(0..175)]], lightmap [[id(176..239)]], then sidecars.
-            // Swift mirrors this id layout when encoding (see encodeRTOverlay).
-            struct RTTexTable {
-                array<texture2d<float>, 176> albedo;    // id 0..175
-                array<texture2d<float>, 64> lightmap;   // id 176..239
-                // Step 2b+: PBR sidecar tables, PARALLEL to albedo: sidecar[i]
-                // corresponds to the material at albedo slot i.
-                array<texture2d<float>, 176> normal;    // id 240..415
-                array<texture2d<float>, 176> height;    // id 416..591
-                // RT emissive Increment 2: real authored emissive maps, parallel
-                // to albedo. Missing authored maps bind a 1x1 black default.
-                array<texture2d<float>, 176> emissive;  // id 592..767
-                // Stage77: authored scalar maps, parallel to albedo. Missing
-                // maps bind 1x1 defaults, but the kernel samples them only
-                // when mat.pbrSlots.y/z mark a valid authored sidecar.
-                array<texture2d<float>, 176> roughness; // id 768..943
-                array<texture2d<float>, 176> metallic;  // id 944..1119
-            };
-
-            float3 rtLightmapFactor(RTPrimitiveMaterial mat, float3 lightmap,
-                                     float scale, float ambient) {
-                float3 factor = lightmap * 2.0;
-                // Classic layer stacks finish with a destination-color/zero
-                // raster blend into BGRA8Unorm. That blend clamps its source
-                // before multiplication. Preserve float overbright for the
-                // ordinary combined-lightmap materials.
-                if (mat._pad0 != 0xffffffffu) factor = saturate(factor);
-                return max(factor * scale, float3(ambient));
-            }
-
-            float3 rtEmissionSample(const device RTTexTable& texTable,
-                                    RTPrimitiveMaterial mat,
-                                    float3 legacyRGB,
-                                    sampler textureSampler,
-                                    float2 uv) {
-                if (mat.emissiveTintMode.w > 0.5 && mat.albedoSlot < 176) {
-                    return texTable.emissive[mat.albedoSlot].sample(textureSampler, uv).rgb * mat.emissiveTintMode.xyz;
-                }
-                return legacyRGB;
-            }
-
-            float rtMaterialRoughness(const device RTTexTable& texTable,
-                                      RTPrimitiveMaterial mat,
-                                      sampler textureSampler,
-                                      float2 uv) {
-                float rough = mat.materialParams.z;
-                if (mat.pbrSlots.y < 176u) {
-                    rough = texTable.roughness[mat.pbrSlots.y].sample(textureSampler, uv).r;
-                }
-                return clamp(rough, 0.0, 1.0);
-            }
-
-            float rtMaterialMetallic(const device RTTexTable& texTable,
-                                     RTPrimitiveMaterial mat,
-                                     sampler textureSampler,
-                                     float2 uv) {
-                float metal = mat.materialParams.w;
-                if (mat.pbrSlots.z < 176u) {
-                    metal = texTable.metallic[mat.pbrSlots.z].sample(textureSampler, uv).r;
-                }
-                return clamp(metal, 0.0, 1.0);
-            }
-
-            float rtMax3(float3 v) {
-                return max(v.x, max(v.y, v.z));
-            }
-
-            float rtLuma(float3 v) {
-                return dot(max(v, float3(0.0)), float3(0.2126, 0.7152, 0.0722));
-            }
-
-            float rtSaturation(float3 v) {
-                v = max(v, float3(0.0));
-                float peak = rtMax3(v);
-                if (peak <= 1.0e-5) { return 0.0; }
-                float trough = min(v.x, min(v.y, v.z));
-                return saturate((peak - trough) / peak);
-            }
-
-            float rtCoolMagentaCastGate(float3 v) {
-                v = max(v, float3(0.0));
-                float peak = rtMax3(v);
-                if (peak <= 1.0e-5) { return 0.0; }
-                float3 h = v / peak;
-                float blueCast = saturate((h.z - min(h.x, h.y) * 0.80) * 2.0);
-                float cyanCast = saturate((min(h.y, h.z) - h.x) * 2.0);
-                float magentaCast = saturate((min(h.x, h.z) - h.y) * 2.0);
-                return max(blueCast, max(cyanCast, magentaCast));
-            }
-
-            float3 rtDarkDirectChromaBlend(float3 directTerm,
-                                           float3 fillColor,
-                                           float strength,
-                                           float lumaKnee) {
-                strength = saturate(strength);
-                if (strength <= 0.0) { return directTerm; }
-
-                float directLum = rtLuma(directTerm);
-                if (directLum <= 1.0e-6) { return directTerm; }
-
-                float fillLum = rtLuma(fillColor);
-                float finalLum = directLum + fillLum;
-                float knee = max(lumaKnee, 0.02);
-                float dark = 1.0 - smoothstep(knee, knee * 2.5, finalLum);
-                float directDominance = saturate(directLum / max(directLum + fillLum, 1.0e-5));
-                float w = strength * dark * directDominance;
-                if (w <= 1.0e-5) { return directTerm; }
-
-                float3 target = (fillLum > 1.0e-5)
-                    ? max(fillColor, float3(0.0)) * (directLum / fillLum)
-                    : float3(directLum);
-                return mix(directTerm, target, w);
-            }
-
-            float3 rtDarkLightingChromaBlend(float3 lightTerm,
-                                             float3 albedo,
-                                             float strength,
-                                             float lumaKnee) {
-                strength = saturate(strength);
-                if (strength <= 0.0) { return lightTerm; }
-
-                float litLum = rtLuma(albedo * lightTerm);
-                float knee = max(lumaKnee, 0.02);
-                float dark = 1.0 - smoothstep(knee, knee * 2.5, litLum);
-                if (dark <= 1.0e-5) { return lightTerm; }
-
-                float peak = rtMax3(max(lightTerm, float3(0.0)));
-                if (peak <= 1.0e-5) { return lightTerm; }
-                float trough = min(lightTerm.x, min(lightTerm.y, lightTerm.z));
-                float lightSat = saturate((peak - trough) / peak);
-                float chromaGate = saturate((lightSat - 0.04) * 3.0) *
-                                   rtCoolMagentaCastGate(lightTerm);
-                float w = strength * dark * chromaGate;
-                if (w <= 1.0e-5) { return lightTerm; }
-
-                float lightLum = rtLuma(lightTerm);
-                return mix(lightTerm, float3(lightLum), w);
-            }
-
-            float3 rtDarkMaterialChromaBlend(float3 shaded,
-                                             float3 albedo,
-                                             float strength,
-                                             float lumaKnee) {
-                strength = saturate(strength);
-                if (strength <= 0.0) { return shaded; }
-
-                float shadedLum = rtLuma(shaded);
-                if (shadedLum <= 1.0e-6) { return shaded; }
-
-                float knee = max(lumaKnee, 0.02);
-                float dark = 1.0 - smoothstep(knee, knee * 2.5, shadedLum);
-                if (dark <= 1.0e-5) { return shaded; }
-
-                /* Stage72: only neutral/low-chroma materials get strong
-                 * low-luma cast removal. This is the measured failure class
-                 * (neutral albedo, saturated lighting); high-chroma authored
-                 * surfaces keep their material hue/GI bleed. */
-                float albedoSat = rtSaturation(albedo);
-                float neutralMaterial = 1.0 - smoothstep(0.18, 0.62, albedoSat);
-                float castGate = saturate((rtSaturation(shaded) - max(albedoSat, 0.10)) * 2.5);
-                float w = strength * dark * neutralMaterial * castGate *
-                          rtCoolMagentaCastGate(shaded);
-                if (w <= 1.0e-5) { return shaded; }
-
-                float3 materialColor = max(albedo, float3(0.02));
-                float materialLum = rtLuma(materialColor);
-                float3 target = materialColor * (shadedLum / max(materialLum, 1.0e-5));
-                return mix(shaded, target, w);
-            }
-
-            float3 rtSoftMaxCap(float3 value, float cap, float knee) {
-                value = max(value, float3(0.0));
-                float peak = rtMax3(value);
-                if (peak <= cap) { return value; }
-                float excess = peak - cap;
-                float softPeak = cap + (excess * knee) / max(excess + knee, 1.0e-4);
-                return value * (softPeak / max(peak, 1.0e-4));
-            }
-
-            float3 rtSoftEmissiveCap(float3 value, float3 emitSample, float intensity) {
-                float ePeak = rtMax3(max(emitSample, float3(0.0)));
-                float eMin = min(emitSample.x, min(emitSample.y, emitSample.z));
-                float neutral = 1.0 - saturate(((ePeak - eMin) / max(ePeak, 1.0e-4)) * 3.0);
-                float fixtureGate = neutral * saturate(ePeak * max(intensity, 0.0) * 2.0);
-                float cap = mix(1.25, 0.45, fixtureGate);
-                float knee = mix(0.75, 0.20, fixtureGate);
-                return rtSoftMaxCap(value, cap, knee);
-            }
-
-            float2 rtApplyTcMod(float2 uv, float3 worldPos, int type, float4 params, float timeSeconds) {
-                if (type == 1) {
-                    float2 adj = params.xy * timeSeconds;
-                    adj -= floor(adj);
-                    return uv + adj;
-                } else if (type == 2) {
-                    float s = sin(timeSeconds * params.w) * params.y;
-                    return uv + float2(s, s);
-                } else if (type == 3) {
-                    float degrees = fmod(params.x * timeSeconds, 360.0);
-                    float a = degrees * (3.14159265 / 180.0);
-                    float c = cos(a);
-                    float sn = sin(a);
-                    float2 p = uv - 0.5;
-                    return float2(p.x * c - p.y * sn, p.x * sn + p.y * c) + 0.5;
-                } else if (type == 4) {
-                    return uv * params.xy;
-                } else if (type == 5) {
-                    float amp = params.x;
-                    float freq = params.y;
-                    float phase = params.z;
-                    float now = fract(phase + timeSeconds * freq);
-                    float kX = (worldPos.x + worldPos.z) * (1.0 / 1024.0) + now;
-                    float kY = worldPos.y * (1.0 / 1024.0) + now;
-                    float twoPi = 2.0 * 3.14159265;
-                    return uv + float2(sin(kX * twoPi) * amp, sin(kY * twoPi) * amp);
-                } else if (type == 6) {
-                    float angle = 2.0 * 3.14159265 * (params.z + timeSeconds * params.w);
-                    float eval = params.x + sin(angle) * params.y;
-                    if (abs(eval) < 0.0001) eval = 1.0;
-                    return (uv - 0.5) * (1.0 / eval) + 0.5;
-                } else if (type == 7) {
-                    return float2(uv.x * params.x + uv.y * params.y,
-                                  uv.x * params.z + uv.y * params.w);
-                } else if (type == 8) {
-                    return uv + params.xy;
-                }
-                return uv;
-            }
-
-            float rtHash12(float2 p) {
-                float3 p3 = fract(float3(p.xyx) * 0.1031);
-                p3 += dot(p3, p3.yzx + 33.33);
-                return fract((p3.x + p3.y) * p3.z);
-            }
-
-            float3 rtDebugSlotColor(uint slot) {
-                if (slot >= 176u) {
-                    return float3(0.0);
-                }
-                uint x = slot + 1u;
-                x ^= x >> 16u;
-                x *= 0x7feb352du;
-                x ^= x >> 15u;
-                x *= 0x846ca68bu;
-                x ^= x >> 16u;
-                return float3(float((x >> 0u) & 0xffu),
-                              float((x >> 8u) & 0xffu),
-                              float((x >> 16u) & 0xffu)) / 255.0;
-            }
-
-            float3 rtCosineHemisphere(float3 n, float2 randv) {
-                float phi = 6.2831853 * randv.x;
-                float cosTheta = sqrt(max(0.0, 1.0 - randv.y));
-                float sinTheta = sqrt(max(0.0, randv.y));
-                float3 up = (abs(n.z) < 0.999) ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
-                float3 tangent = normalize(cross(up, n));
-                float3 bitangent = cross(n, tangent);
-                return normalize(tangent * cos(phi) * sinTheta + bitangent * sin(phi) * sinTheta + n * cosTheta);
-            }
-
-            struct RTEntityShadeResult {
-                float3 color;
-                float3 albedo;
-                float alpha;
-                uint flags; // bit0=valid material, bit1=alpha passed, bit2=additive
-            };
-
-            RTEntityShadeResult rtShadeEntityReflection(uint primitiveID,
-                                                        float hitDistance,
-                                                        float3 rayOrigin,
-                                                        float3 rayDir,
-                                                        float2 bary,
-                                                        const device uint *entityIndices,
-                                                        const device RTEntityVertex *entityVertices,
-                                                        const device RTEntityPrimitiveMaterial *entityMaterials,
-                                                        const device RTTexTable& texTable,
-                                                        sampler textureSampler) {
-                RTEntityShadeResult result;
-                result.color = float3(0.03);
-                result.albedo = float3(0.0);
-                result.alpha = 0.0;
-                result.flags = 0u;
-                RTEntityPrimitiveMaterial mat = entityMaterials[primitiveID];
-                if ((mat.flags & 1u) == 0u) {
-                    return result;
-                }
-                result.flags = 1u;
-                uint i0 = entityIndices[primitiveID * 3u + 0u];
-                uint i1 = entityIndices[primitiveID * 3u + 1u];
-                uint i2 = entityIndices[primitiveID * 3u + 2u];
-                float w = 1.0 - bary.x - bary.y;
-                float2 uv = entityVertices[i0].texCoord * w +
-                            entityVertices[i1].texCoord * bary.x +
-                            entityVertices[i2].texCoord * bary.y;
-                float3 c = entityVertices[i0].color.rgb * w +
-                           entityVertices[i1].color.rgb * bary.x +
-                           entityVertices[i2].color.rgb * bary.y;
-                float3 tint = max(mat.color.rgb, float3(0.0));
-                if (dot(tint, tint) < 1.0e-6) { tint = float3(1.0); }
-                float3 N = entityVertices[i0].normal * w +
-                           entityVertices[i1].normal * bary.x +
-                           entityVertices[i2].normal * bary.y;
-                if (dot(N, N) < 1.0e-6) {
-                    float3 p0 = entityVertices[i0].position;
-                    float3 p1 = entityVertices[i1].position;
-                    float3 p2 = entityVertices[i2].position;
-                    N = cross(p1 - p0, p2 - p0);
-                }
-                if (dot(N, N) > 1.0e-6) {
-                    N = normalize(N);
-                } else {
-                    N = normalize(-rayDir);
-                }
-                if ((mat.flags & 4u) != 0u) {
-                    float3 hitPosEntity = rayOrigin + rayDir * hitDistance;
-                    float3 viewer = normalize(rayOrigin - hitPosEntity);
-                    float d = 2.0 * dot(viewer, N);
-                    float3 refl = N * d - viewer;
-                    uv = float2(0.5 + refl.y * 0.5, 0.5 - refl.z * 0.5);
-                }
-                float4 texel = float4(1.0);
-                if ((mat.flags & 2u) != 0u && mat.albedoSlot < 176u) {
-                    texel = texTable.albedo[mat.albedoSlot].sample(textureSampler, uv);
-                }
-                float alpha = saturate(texel.a);
-                result.alpha = alpha;
-                float alphaThreshold = mat.params.x;
-                if (alphaThreshold > 0.0) {
-                    if (alpha < alphaThreshold) { return result; }
-                } else if (alphaThreshold < 0.0) {
-                    if (alpha >= -alphaThreshold) { return result; }
-                }
-                result.flags |= 2u;
-                uint blendMode = uint(max(mat.params.y + 0.5, 0.0));
-                bool additive = (blendMode == 1u || blendMode == 5u);
-                if (additive) { result.flags |= 4u; }
-                float facing = additive ? 1.0 : (0.35 + 0.65 * saturate(abs(dot(N, -rayDir))));
-                float alphaWeight = (blendMode == 5u) ? 1.0 : (additive ? alpha : max(alpha, 0.15));
-                float3 vertexColor = additive ? max(c, float3(0.35)) : max(c, float3(0.08));
-                float3 albedo = texel.rgb * vertexColor * tint;
-                result.albedo = max(albedo * alphaWeight, float3(0.0));
-                result.color = additive ? max(albedo * alphaWeight, float3(0.0))
-                                        : max(albedo * facing * alphaWeight, float3(0.01));
-                return result;
-            }
-
-            float2 rtHeightViewTS(const device RTWorldVertex* vertices,
-                                   const device uint* indices, uint primitive,
-                                   float3 viewDirection) {
-                uint i0 = indices[primitive * 3], i1 = indices[primitive * 3 + 1], i2 = indices[primitive * 3 + 2];
-                float3 e1 = float3(vertices[i1].position) - float3(vertices[i0].position);
-                float3 e2 = float3(vertices[i2].position) - float3(vertices[i0].position);
-                float2 d1 = vertices[i1].texCoord - vertices[i0].texCoord;
-                float2 d2 = vertices[i2].texCoord - vertices[i0].texCoord;
-                float det = d1.x * d2.y - d1.y * d2.x;
-                float3 N = cross(e1, e2);
-                float3 authoredN = float3(vertices[i0].normal) + float3(vertices[i1].normal) + float3(vertices[i2].normal);
-                if (abs(det) < 1.0e-8 || dot(N, N) < 1.0e-8 || dot(authoredN, authoredN) < 1.0e-8 ||
-                    !all(isfinite(N)) || !all(isfinite(authoredN)) || !all(isfinite(viewDirection))) return float2(0.0);
-                N = normalize(N);
-                // Q3's index winding is opposite its authored floor normal.
-                // Orient by the material surface, never turn a back face into relief.
-                if (dot(N, authoredN) < 0.0) N = -N;
-                float facing = dot(N, viewDirection);
-                if (facing <= 0.02) return float2(0.0);
-                float3 T = (e1 * d2.y - e2 * d1.y) / det;
-                T -= N * dot(N, T);
-                float3 rawB = (e2 * d1.x - e1 * d2.x) / det;
-                if (dot(T, T) < 1.0e-8 || dot(rawB, rawB) < 1.0e-8 ||
-                    !all(isfinite(T)) || !all(isfinite(rawB))) return float2(0.0);
-                T = normalize(T);
-                float handedness = dot(cross(N, T), rawB) < 0.0 ? -1.0 : 1.0;
-                float3 B = cross(N, T) * handedness;
-                float2 result = float2(dot(viewDirection, T), dot(viewDirection, B)) / max(facing, 0.08);
-                // Fade at the horizon where a shading-only height field cannot
-                // provide a real silhouette. Keep the existing bounded slope.
-                result = clamp(result, float2(-4.0), float2(4.0)) * smoothstep(0.02, 0.08, facing);
-                return all(isfinite(result)) ? result : float2(0.0);
-            }
-
-            float2 rtParallaxOcclusionUV(RTPrimitiveMaterial mat, float2 baseUV,
-                                          const device RTTexTable& texTable,
-                                          sampler textureSampler, float2 heightViewTS) {
-                if (mat.pbrSlots.w >= 176u || mat.rtPBRParams.x <= 0.0001 ||
-                    !isfinite(mat.rtPBRParams.x) || !all(isfinite(baseUV)) ||
-                    !all(isfinite(heightViewTS))) return baseUV;
-                // White-high height. Authored black lies `in` below the plane,
-                // white lies `out` above it; missing metadata keeps legacy POM.
-                bool authored = mat.displacementRange.z > 0.5;
-                float thickness = authored ? mat.displacementRange.x + mat.displacementRange.y
-                                           : mat.rtPBRParams.x * 0.15;
-                if (!isfinite(thickness) || thickness <= 0.0) return baseUV;
-                float topPlane = authored ? mat.displacementRange.y / thickness : 0.5;
-                float2 rayUV = heightViewTS * thickness;
-                float rayLength = length(rayUV);
-                if (!isfinite(rayLength) || rayLength < 1.0e-8) return baseUV;
-                // Bound total travel to a quarter tile even for extreme cvars.
-                // This does not clamp repeating UVs or change their wrap mode.
-                if (rayLength > 0.25) rayUV *= 0.25 / rayLength;
-                float2 topUV = baseUV + rayUV * topPlane;
-                float topHeight = texTable.height[mat.pbrSlots.w].sample(textureSampler, topUV, level(0.0)).r;
-                if (!isfinite(topHeight)) return baseUV;
-                if (saturate(topHeight) >= 1.0) return topUV;
-                float previousDepth = 0.0;
-                float previousGap = 1.0 - saturate(topHeight);
-                // Fixed bounded search favors visibility correctness over cost.
-                // Refine the FIRST crossing, so a nearer ridge hides a groove.
-                for (uint step = 1u; step <= 256u; ++step) {
-                    float depth = float(step) / 256.0;
-                    float2 sampleUV = topUV - rayUV * depth;
-                    float h = texTable.height[mat.pbrSlots.w].sample(textureSampler, sampleUV, level(0.0)).r;
-                    if (!isfinite(h)) return baseUV;
-                    float gap = 1.0 - depth - saturate(h);
-                    if (gap <= 0.0) {
-                        float lo = previousDepth;
-                        float hi = depth;
-                        float loGap = previousGap;
-                        float hiGap = gap;
-                        for (uint refine = 0u; refine < 6u; ++refine) {
-                            float mid = (lo + hi) * 0.5;
-                            float2 midUV = topUV - rayUV * mid;
-                            float midHeight = texTable.height[mat.pbrSlots.w].sample(textureSampler, midUV, level(0.0)).r;
-                            if (!isfinite(midHeight)) return baseUV;
-                            float midGap = 1.0 - mid - saturate(midHeight);
-                            if (midGap <= 0.0) { hi = mid; hiGap = midGap; }
-                            else { lo = mid; loGap = midGap; }
-                        }
-                        // Interpolate the bracket to preserve the authored
-                        // neutral plane (in / total), including asymmetric depth.
-                        float denom = loGap - hiGap;
-                        float hitDepth = denom > 1.0e-8 ? mix(lo, hi, saturate(loGap / denom)) : hi;
-                        return baseUV + rayUV * (topPlane - hitDepth);
-                    }
-                    previousDepth = depth;
-                    previousGap = gap;
-                }
-                return baseUV;
-            }
-
-            float2 rtClassicLayerUV(RTPrimitiveMaterial layer, float2 baseUV,
-                                     float3 worldPos, float sceneTime,
-                                     const device RTTexTable& texTable,
-                                     sampler textureSampler, float2 heightViewTS) {
-                float2 uv = baseUV;
-                for (uint j = 0; j < layer.tcModCount && j < 4; j++) {
-                    int type = int(layer.tcModTypes[j]);
-                    float4 params;
-                    if (j == 0) params = layer.tcModParams0;
-                    else if (j == 1) params = layer.tcModParams1;
-                    else if (j == 2) params = layer.tcModParams2;
-                    else params = layer.tcModParams3;
-                    uv = rtApplyTcMod(uv, worldPos, type, params, sceneTime);
-                }
-                return rtParallaxOcclusionUV(layer, uv, texTable, textureSampler, heightViewTS);
-            }
-
-            float3 rtVertexColor(const device RTWorldVertex* vertices,
-                                 const device uint* indices, uint primitive, float2 bary) {
-                return vertices[indices[primitive * 3]].color.rgb * (1.0 - bary.x - bary.y) +
-                       vertices[indices[primitive * 3 + 1]].color.rgb * bary.x +
-                       vertices[indices[primitive * 3 + 2]].color.rgb * bary.y;
-            }
-
-            float4 rtCompositeClassicLayers(
-                float4 base,
-                float2 baseUV,
-                float3 worldPos,
-                float sceneTime,
-                uint nextLayer,
-                const device RTPrimitiveMaterial* materials,
-                const device RTTexTable& texTable,
-                sampler textureSampler, float2 heightViewTS, float3 vertexColor, float baseRGBGen)
-            {
-                float4 result = base;
-                if (baseRGBGen == 1.0) result.rgb *= vertexColor;
-
-                for (uint i = 0; i < 3; i++) {
-                    if (nextLayer == 0xffffffffu) break;
-
-                    const device RTPrimitiveMaterial& layer = materials[nextLayer];
-                    uint slot = layer.albedoSlot;
-                    if (slot >= 176) break;
-
-                    float2 uv = rtClassicLayerUV(layer, baseUV, worldPos, sceneTime,
-                                                texTable, textureSampler, heightViewTS);
-
-                    float4 src = texTable.albedo[slot].sample(textureSampler, uv);
-                    if (layer.alphaTcModControl.z == 1.0) src.rgb *= vertexColor;
-
-                    uint blendClass = uint(layer.materialParams.y + 0.5);
-                    if (blendClass == 2) {
-                        result.rgb = src.rgb * src.a + result.rgb * (1.0 - src.a);
-                    } else if (blendClass == 3) {
-                        result.rgb = src.rgb * result.rgb;
-                    } else if (blendClass == 5) {
-                        // Only the exact stock panel admits a pre-mask additive
-                        // layer. Clip its sum BEFORE the following alpha mask.
-                        result.rgb = saturate(result.rgb + src.rgb);
-                    }
-
-                    nextLayer = layer._pad0;
-                }
-
-                return result;
-            }
-
-            // Same parser-local wave enum and evaluation as raster evalWave.
-            float rtStageWave(uint func, float4 params, float sceneTime) {
-                float f = fract(params.z + sceneTime * params.w);
-                float wave;
-                if (func == 3u) wave = (f < 0.5) ? 1.0 : -1.0;
-                else if (func == 4u) wave = f;
-                else if (func == 5u) wave = 1.0 - f;
-                else if (func == 2u) {
-                    wave = (f < 0.25) ? 4.0 * f
-                         : (f < 0.75) ? 2.0 - 4.0 * f : 4.0 * f - 4.0;
-                } else wave = sin(2.0 * 3.14159265 * f);
-                return clamp(params.x + wave * params.y, 0.0, 1.0);
-            }
-
-            float3 rtPostLightmapAdditive(float2 baseUV, float3 worldPos,
-                                          float sceneTime, uint nextLayer,
-                                          const device RTPrimitiveMaterial* materials,
-                                          const device RTTexTable& texTable) {
-                constexpr sampler repeatStageSampler(filter::linear, address::repeat);
-                constexpr sampler clampStageSampler(filter::linear, address::clamp_to_edge);
-                float3 radiance = float3(0.0);
-                // Opaque programs start at the first overlay (up to two).
-                // A validated flame starts at its primitive root (three stages).
-                // Each stage starts with the surface UV in authored order.
-                for (uint i = 0; i < 3 && nextLayer != 0xffffffffu; ++i) {
-                    const device RTPrimitiveMaterial& layer = materials[nextLayer];
-                    if (layer.albedoSlot >= 176u) break;
-                    float2 uv = baseUV;
-                    for (uint j = 0; j < min(layer.tcModCount, 4u); ++j) {
-                        float4 params = layer.tcModParams0;
-                        if (j == 1) params = layer.tcModParams1;
-                        else if (j == 2) params = layer.tcModParams2;
-                        else if (j == 3) params = layer.tcModParams3;
-                        uv = rtApplyTcMod(uv, worldPos, int(layer.tcModTypes[j]), params, sceneTime);
-                    }
-                    float3 sampleRGB = layer.postLightmapLayer.w != 0
-                        ? texTable.albedo[layer.albedoSlot].sample(clampStageSampler, uv).rgb
-                        : texTable.albedo[layer.albedoSlot].sample(repeatStageSampler, uv).rgb;
-                    float wave = layer.postLightmapLayer.y == 3u
-                        ? rtStageWave(layer.postLightmapLayer.z, layer.postLightmapWaveParams, sceneTime)
-                        : 1.0;
-                    // GL_ONE/GL_ONE is full RGB addition: no alpha synthesis,
-                    // no lightmap multiplication, and no opaque-owner emission.
-                    radiance += sampleRGB * wave;
-                    nextLayer = layer.postLightmapLayer.x;
-                }
-                return radiance;
-            }
-
-            float rtGameplayLightWeight(float3 position, float3 normal, float3 lightPosition, float radius) {
-                float r = max(radius, 1.0);
-                float3 toL = lightPosition - position;
-                float dist = length(toL);
-
-                float attenuation = saturate(1.0 - dist / r);
-                attenuation *= attenuation;
-
-                bool normalValid = (length(normal) > 1e-4f);
-                if (normalValid && dist > 1e-4f) {
-                    float3 n = normalize(normal);
-                    float3 lDir = toL / dist;
-                    float facing = clamp(dot(n, lDir), 0.0, 1.0);
-                    attenuation *= (0.15 + 0.85 * facing);
-                }
-
-                return attenuation * 0.65;
-            }
-
-
-            // Preserve a function boundary around traversal to avoid the AGXMetalG19P
-            // code-emission abort on iOS 27.2; queries keep default intersector settings.
-            __attribute__((noinline)) intersection_result<triangle_data> rtIntersect(ray r, acceleration_structure<> accel) {
-                intersector<triangle_data> query;
-                return query.intersect(r, accel);
-            }
-            bool rtPrimaryRasterCulled(uint primitive, float3 rayDirection,
-                                       const device uint* indices,
-                                       const device RTWorldVertex* vertices,
-                                       const device RTPrimitiveMaterial* materials) {
-                uint cull = materials[primitive].rasterCullMode.x;
-                if (cull == 0u) return false;
-                uint i0 = indices[primitive * 3u];
-                uint i1 = indices[primitive * 3u + 1u];
-                uint i2 = indices[primitive * 3u + 2u];
-                float3 p0 = float3(vertices[i0].position);
-                float3 p1 = float3(vertices[i1].position);
-                float3 p2 = float3(vertices[i2].position);
-                // Q3's uploaded index order + makeWorldViewProjection project
-                // positive dot(cross(e1,e2), rayDirection) as clockwise, the
-                // main raster pass's front-facing winding. Use geometry rather
-                // than interpolated/PBR normals so curved lighting cannot cull.
-                float facing = dot(cross(p1 - p0, p2 - p0), rayDirection);
-                bool frontFacing = facing > 0.0;
-                return (cull == 2u) ? frontFacing : !frontFacing;
-            }
-
-            struct RTWorldTraceResult {
-                intersection_result<triangle_data> hit;
-                float3 additiveRGB;
-                float3 transmission;
-                intersection_result<triangle_data> waterHit;
-                bool exhausted;
-            };
-
-            // Closest-hit traversal with bounded skips: the shared entity AS also
-            // contains viewmodels, sprites and alpha holes which cannot cast shadows.
-            bool rtEntityShadowed(ray r, acceleration_structure<> entityAS,
-                                  const device uint* indices, const device RTEntityVertex* vertices,
-                                  const device RTEntityPrimitiveMaterial* materials,
-                                  const device RTTexTable& texTable) {
-                constexpr sampler repeatSampler(filter::linear, address::repeat);
-                constexpr sampler clampSampler(filter::linear, address::clamp_to_edge);
-                float start = r.min_distance;
-                for (uint skip = 0u; skip < 16u && start < r.max_distance; ++skip) {
-                    auto hit = rtIntersect(ray(r.origin, r.direction, start, r.max_distance), entityAS);
-                    if (hit.type != intersection_type::triangle) return false;
-                    float4 shadow = materials[hit.primitive_id].shadow;
-                    if (shadow.z > 0.5) {
-                        if (shadow.y == 0.0) return true;
-                        uint slot = uint(max(shadow.x, 0.0));
-                        float2 b = hit.triangle_barycentric_coord;
-                        uint base = hit.primitive_id * 3u;
-                        float2 uv = vertices[indices[base]].texCoord * (1.0 - b.x - b.y) +
-                                    vertices[indices[base + 1u]].texCoord * b.x +
-                                    vertices[indices[base + 2u]].texCoord * b.y;
-                        if (shadow.x >= 0.0 && slot < 176u) {
-                            float alpha = shadow.w > 0.5 ? texTable.albedo[slot].sample(clampSampler, uv).a
-                                                        : texTable.albedo[slot].sample(repeatSampler, uv).a;
-                            if (shadow.y > 0.0 ? alpha >= shadow.y : alpha < -shadow.y) return true;
-                        }
-                    }
-                    start = hit.distance + 0.05;
-                }
-                // Exhaustion is unshadowed, avoiding dark artifacts from effect stacks.
-                return false;
-            }
-
-            // Same default rtIntersect boundary as before. Secondary queries
-            // pass validated flame/water layers; raster culling and
-            // the older generic additive skip remain primary-ray behavior only.
-            __attribute__((noinline)) RTWorldTraceResult rtTraceWorld(
-                ray r, acceleration_structure<> worldAS,
-                const device uint* indices, const device RTWorldVertex* vertices,
-                const device RTPrimitiveMaterial* materials,
-                const device RTTexTable& texTable, float sceneTime,
-                bool primaryRay, bool gatherAdditive) {
-                RTWorldTraceResult result = {};
-                result.hit.type = intersection_type::none;
-                result.hit.distance = r.max_distance;
-                result.waterHit.type = intersection_type::none;
-                result.transmission = float3(1.0);
-                if (!(r.max_distance > r.min_distance)) return result;
-                result.hit = rtIntersect(r, worldAS);
-                float minDistance = r.min_distance;
-                for (uint stepIndex = 0; stepIndex < 8u; ++stepIndex) {
-                    if (result.hit.type != intersection_type::triangle) return result;
-                    uint tri = result.hit.primitive_id;
-                    RTPrimitiveMaterial mat = materials[tri];
-                    bool carrier = mat.additiveCarrier.x != 0u;
-                    bool water = mat.materialFlags.w == 3u;
-                    bool culled = primaryRay && rtPrimaryRasterCulled(tri, r.direction,
-                                                                      indices, vertices, materials);
-                    float blend = mat.materialParams.y;
-                    bool legacyAdditive = primaryRay &&
-                        (abs(blend - 1.0) < 0.5 || abs(blend - 5.0) < 0.5);
-                    if (!water && !carrier && !culled && !legacyAdditive) return result;
-                    if (water && !culled) {
-                        if (result.waterHit.type == intersection_type::none) result.waterHit = result.hit;
-                        uint i0 = indices[tri * 3u];
-                        uint i1 = indices[tri * 3u + 1u];
-                        uint i2 = indices[tri * 3u + 2u];
-                        float2 b = result.hit.triangle_barycentric_coord;
-                        float2 uv = vertices[i0].texCoord * (1.0 - b.x - b.y) +
-                                    vertices[i1].texCoord * b.x + vertices[i2].texCoord * b.y;
-                        float3 position = r.origin + r.direction * result.hit.distance;
-                        constexpr sampler waterSampler(filter::linear, address::repeat);
-                        float3 filter = float3(1.0);
-                        float3 highlight = float3(0.0);
-                        uint record = tri;
-                        for (uint layerIndex = 0u; layerIndex < 4u && record != 0xffffffffu; ++layerIndex) {
-                            RTPrimitiveMaterial layer = materials[record];
-                            float2 layerUV = uv;
-                            for (uint i = 0; i < min(layer.tcModCount, 4u); ++i) {
-                                float4 params = i == 0u ? layer.tcModParams0 : (i == 1u ? layer.tcModParams1 : (i == 2u ? layer.tcModParams2 : layer.tcModParams3));
-                                layerUV = rtApplyTcMod(layerUV, position, int(layer.tcModTypes[i]), params, sceneTime);
-                            }
-                            float3 sample = texTable.albedo[layer.albedoSlot].sample(waterSampler, layerUV).rgb;
-                            if (layer.materialParams.y == 5.0 || layer.materialParams.y == 1.0) highlight += sample;
-                            else { filter *= sample; highlight *= sample; }
-                            record = layer._pad0;
-                        }
-                        if (gatherAdditive) result.additiveRGB += result.transmission * highlight;
-                        result.transmission *= filter;
-                    }
-                    if (carrier && !culled && gatherAdditive) {
-                        uint i0 = indices[tri * 3u];
-                        uint i1 = indices[tri * 3u + 1u];
-                        uint i2 = indices[tri * 3u + 2u];
-                        float2 b = result.hit.triangle_barycentric_coord;
-                        float w = 1.0 - b.x - b.y;
-                        float2 baseUV = vertices[i0].texCoord * w +
-                                        vertices[i1].texCoord * b.x + vertices[i2].texCoord * b.y;
-                        float3 position = r.origin + r.direction * result.hit.distance;
-                        // Start at the primitive root: adjacent animMap frames
-                        // with inverse-saw/saw weights, then the flameball stage.
-                        result.additiveRGB += result.transmission * rtPostLightmapAdditive(baseUV, position, sceneTime,
-                                                                     tri, materials, texTable);
-                    }
-                    float step = (water || carrier || culled) ? max(0.001, result.hit.distance * 1.0e-6) : 0.5;
-                    float nextMin = max(result.hit.distance + step, minDistance + step);
-                    if (!isfinite(nextMin)) break;
-                    if (nextMin >= r.max_distance) {
-                        result.hit.type = intersection_type::none;
-                        result.hit.distance = r.max_distance;
-                        return result;
-                    }
-                    minDistance = nextMin;
-                    result.hit = rtIntersect(ray(r.origin, r.direction, minDistance, r.max_distance), worldAS);
-                }
-                // Preserve the old bounded primary walk. Never shade its last
-                // rejected carrier as an opaque surface or use an unresolved
-                // secondary walk as open visibility to an environment/light.
-                if (result.hit.type == intersection_type::triangle) {
-                    RTPrimitiveMaterial mat = materials[result.hit.primitive_id];
-                    float blend = mat.materialParams.y;
-                    bool rejected = mat.materialFlags.w == 3u || mat.additiveCarrier.x != 0u || (primaryRay &&
-                        ((abs(blend - 1.0) < 0.5 || abs(blend - 5.0) < 0.5) ||
-                         rtPrimaryRasterCulled(result.hit.primitive_id, r.direction, indices, vertices, materials)));
-                    if (rejected) {
-                        result.exhausted = true;
-                        result.additiveRGB = float3(0.0);
-                        result.transmission = float3(0.0);
-                        result.hit.type = intersection_type::none;
-                        result.hit.distance = r.max_distance;
-                    }
-                }
-                return result;
-            }
-
-            // One reflected world ray, with the same lightmap/emissive/ambient
-            // hit shading used by the existing P3 reflection path. Water crossed
-            // by this ray is filtered by rtTraceWorld rather than treated opaque.
-            float3 rtWaterReflection(ray r, acceleration_structure<> worldAS,
-                                     const device uint* indices, const device RTWorldVertex* vertices,
-                                     const device RTPrimitiveMaterial* materials, const device RTTexTable& texTable,
-                                     texturecube<float> envCube, constant RayTracingUniforms& uniforms,
-                                     acceleration_structure<> entityAS, bool includeEntities,
-                                     const device uint* entityIndices, const device RTEntityVertex* entityVertices,
-                                     const device RTEntityPrimitiveMaterial* entityMaterials,
-                                     device atomic_uint* counters) {
-                constexpr sampler repeatSampler(filter::linear, address::repeat);
-                constexpr sampler clampSampler(filter::linear, address::clamp_to_edge);
-                auto trace = rtTraceWorld(r, worldAS, indices, vertices, materials, texTable,
-                                          uniforms.sceneAnimationTime.x, false, true);
-                auto hit = trace.hit;
-                if (trace.exhausted) return float3(0.0);
-                float3 color = is_null_texture(envCube) ? float3(0.03) : envCube.sample(clampSampler, r.direction).rgb;
-                float3 entityAdditive = float3(0.0);
-                if (includeEntities) {
-                    float end = hit.type == intersection_type::triangle ? hit.distance : r.max_distance;
-                    float start = r.min_distance;
-                    for (uint i = 0u; i < 8u && start < end; ++i) {
-                        if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[8], 1u, memory_order_relaxed);
-                        auto entityHit = rtIntersect(ray(r.origin, r.direction, start, end), entityAS);
-                        if (entityHit.type != intersection_type::triangle) break;
-                        if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[9], 1u, memory_order_relaxed);
-                        auto shaded = rtShadeEntityReflection(entityHit.primitive_id, entityHit.distance,
-                                                              r.origin, r.direction, entityHit.triangle_barycentric_coord,
-                                                              entityIndices, entityVertices, entityMaterials, texTable, repeatSampler);
-                        start = entityHit.distance + 0.05;
-                        if ((shaded.flags & 3u) != 3u) continue;
-                        auto visible = rtTraceWorld(ray(r.origin, r.direction, r.min_distance, entityHit.distance),
-                                                    worldAS, indices, vertices, materials, texTable,
-                                                    uniforms.sceneAnimationTime.x, false, true);
-                        if (visible.exhausted) return float3(0.0);
-                        if ((shaded.flags & 4u) != 0u) {
-                            if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[11], 1u, memory_order_relaxed);
-                            entityAdditive += visible.transmission * shaded.color;
-                            continue;
-                        }
-                        if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[10], 1u, memory_order_relaxed);
-                        return visible.transmission * shaded.color + visible.additiveRGB + entityAdditive;
-                    }
-                }
-                if (hit.type == intersection_type::triangle) {
-                    RTPrimitiveMaterial mat = materials[hit.primitive_id];
-                    if (mat.albedoSlot < 176u && mat.materialFlags.x == 0u) {
-                        uint i0 = indices[hit.primitive_id * 3u];
-                        uint i1 = indices[hit.primitive_id * 3u + 1u];
-                        uint i2 = indices[hit.primitive_id * 3u + 2u];
-                        float2 b = hit.triangle_barycentric_coord;
-                        float w = 1.0 - b.x - b.y;
-                        float2 baseUV = vertices[i0].texCoord * w + vertices[i1].texCoord * b.x + vertices[i2].texCoord * b.y;
-                        float2 lmUV = vertices[i0].lightmapTexCoord * w + vertices[i1].lightmapTexCoord * b.x + vertices[i2].lightmapTexCoord * b.y;
-                        float3 position = r.origin + r.direction * hit.distance;
-                        float2 uv = baseUV;
-                        for (uint i = 0u; i < min(mat.tcModCount, 4u); ++i) {
-                            float4 params = i == 0u ? mat.tcModParams0 : (i == 1u ? mat.tcModParams1 : (i == 2u ? mat.tcModParams2 : mat.tcModParams3));
-                            uv = rtApplyTcMod(uv, position, int(mat.tcModTypes[i]), params, uniforms.sceneAnimationTime.x);
-                        }
-                        if (mat.spriteAtlasParams.x > 0.5) {
-                            float2 grid = mat.spriteAtlasParams.xy;
-                            float frame = fmod(floor(uniforms.sceneAnimationTime.y * mat.spriteAtlasParams.z), max(1.0, grid.x * grid.y));
-                            uv = (fract(uv) + float2(fmod(frame, grid.x), floor(frame / grid.x))) / grid;
-                        }
-                        uv = rtParallaxOcclusionUV(mat, uv, texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -r.direction));
-                        float4 sample = texTable.albedo[mat.albedoSlot].sample(repeatSampler, uv);
-                        float3 albedo = rtCompositeClassicLayers(sample, baseUV, position, uniforms.sceneAnimationTime.x,
-                                                                 mat._pad0, materials, texTable, repeatSampler,
-                                                                 rtHeightViewTS(vertices, indices, hit.primitive_id, -r.direction),
-                                                                 rtVertexColor(vertices, indices, hit.primitive_id, b), mat.alphaTcModControl.z).rgb;
-                        float3 lightmap = mat.lightmapSlot < 64u ? texTable.lightmap[mat.lightmapSlot].sample(clampSampler, lmUV).rgb : float3(1.0);
-                        color = albedo * rtLightmapFactor(mat, lightmap, 1.0, uniforms.rtToneParams.z);
-                        if (mat.materialFlags.y != 0u) color += rtEmissionSample(texTable, mat, albedo, repeatSampler, uv) * mat.materialParams.x;
-                        color += rtPostLightmapAdditive(baseUV, position, uniforms.sceneAnimationTime.x, mat.postLightmapLayer.x, materials, texTable);
-                        color += min(albedo * (uniforms.rtToneParams.z * max(uniforms.rtGIParams.x, 0.0) * 3.0), float3(max(uniforms.rtGIParams.y, 0.05)));
-                    }
-                }
-                return color * trace.transmission + trace.additiveRGB + entityAdditive;
-            }
-
-            kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
-                                 texturecube<float> envCube [[texture(1)]],
-                                 texture2d<float, access::write> gNormal [[texture(2)]],
-                                 texture2d<float, access::write> gDepth [[texture(3)]],
-                                 texture2d<float, access::write> gAlbedo [[texture(4)]],
-                                 texture2d<float, access::write> gMotion [[texture(5)]],
-                                 texture2d<float, access::write> gRoughness [[texture(6)]],
-                                 texture2d<float, access::write> gDenoiseMask [[texture(7)]],
-                                 texture2d<float, access::write> gReactiveMask [[texture(8)]],
-                                 const device RTTexTable& texTable [[buffer(8)]],
-                                 constant RayTracingUniforms &uniforms [[buffer(0)]],
-                                 acceleration_structure<> worldAS [[buffer(1)]],
-                                 const device uint *indices [[buffer(2)]],
-                                 const device RTWorldVertex *vertices [[buffer(3)]],
-                                 const device RTPrimitiveMaterial *primitiveMaterials [[buffer(4)]],
-                                 acceleration_structure<> entityAS [[buffer(5)]],
-                                 const device RTLight *rtLights [[buffer(6)]],
-                                 device atomic_uint *rtShadowCounters [[buffer(7)]],
-                                 const device RTEmissiveLight *rtEmissiveLights [[buffer(9)]],
-                                 const device uint *entityIndices [[buffer(10)]],
-                                 const device RTEntityVertex *entityVertices [[buffer(11)]],
-                                 const device RTEntityPrimitiveMaterial *entityPrimitiveMaterials [[buffer(12)]],
-                                 const device RTWorldVertex *previousWorldVertices [[buffer(13)]],
-                                 uint2 tid [[thread_position_in_grid]]) {
-                if (tid.x >= output.get_width() || tid.y >= output.get_height()) return;
-                float2 curUv = (float2(tid) + 0.5) / float2(output.get_width(), output.get_height());
-                float2 uv = curUv + uniforms.jitterNearFar.xy;
-                float2 ndc = uv * 2.0 - 1.0;
-                float4 farClip = float4(ndc.x, -ndc.y, 1.0, 1.0);
-                float4 farWorld = uniforms.invViewProjection * farClip;
-                farWorld.xyz /= max(abs(farWorld.w), 1.0e-6);
-                float3 rayDir = normalize(farWorld.xyz - uniforms.cameraPos.xyz);
-                ray r(uniforms.cameraPos.xyz, rayDir, uniforms.jitterNearFar.z, uniforms.jitterNearFar.w);
-                // 2026-06-09: force_opaque + assume_geometry_type were
-                // attempted as intersector hints but don't exist on the
-                // Metal version shipping with the iPad M4 toolchain — the
-                // RT library failed to compile at runtime
-                // ("no member named 'force_opaque' in
-                // metal::raytracing::intersector<triangle_data>"). Reverted
-                // to the default-configured intersector. The hints are
-                // available on macOS Metal 3.x but not the iOS variant we
-                // build against; revisit if Apple ships them in a later
-                // iOS toolchain update.
-
-                auto primaryTrace = rtTraceWorld(r, worldAS, indices, vertices, primitiveMaterials,
-                                                 texTable, uniforms.sceneAnimationTime.x, true, true);
-                auto hit = primaryTrace.hit;
-                bool primaryCullUnresolved = primaryTrace.exhausted;
-                float3 primaryAdditive = primaryTrace.additiveRGB;
-                float3 primaryTransmission = primaryTrace.transmission;
-                auto primaryWaterHit = primaryTrace.waterHit;
-                float entityASMode = round(uniforms.fovParams.w);
-                bool entityPrimaryEnabled = (entityASMode == 1.0 || entityASMode == 3.0);
-                bool entityReflectionEnabled = (entityASMode == 2.0 || entityASMode == 3.0);
-                auto entityHit = hit;
-                bool useEntityHit = false;
-                if (entityPrimaryEnabled) {
-                    entityHit = rtIntersect(r, entityAS);
-                    useEntityHit = entityHit.type == intersection_type::triangle &&
-                        (hit.type != intersection_type::triangle || entityHit.distance < hit.distance);
-                }
-
-                if (useEntityHit) {
-                    // Flame geometry behind an opaque entity must not shine
-                    // through it. Retain only world carriers before that hit.
-                    ray visibleRay(r.origin, r.direction, r.min_distance, entityHit.distance);
-                    auto visibleTrace = rtTraceWorld(visibleRay, worldAS, indices, vertices, primitiveMaterials,
-                                                     texTable, uniforms.sceneAnimationTime.x, true, true);
-                    primaryAdditive = visibleTrace.additiveRGB;
-                    primaryTransmission = visibleTrace.transmission;
-                    primaryWaterHit = visibleTrace.waterHit;
-                    primaryCullUnresolved = visibleTrace.exhausted;
-                }
-                float3 color;
-                float outputAlpha = 1.0;
-                float primaryDistance = uniforms.jitterNearFar.w;
-                float3 gNormalValue = float3(0.0, 0.0, 1.0);
-                // Diagnostic color only: preserve geometric gNormal for MetalFX.
-                float3 mappedNormalDebugValue = gNormalValue;
-                float3 gAlbedoValue = float3(0.0);
-                float3 gLightmapValue = float3(0.0);
-                float2 gMotionValue = float2(0.0);
-                float gRoughnessValue = 0.55;
-                float gDenoiseMaskValue = 0.0;
-                // UV scroll and authored wave changes have no geometric
-                // motion vector. Mark only the validated animated FX paths.
-                float gReactiveValue = any(primaryAdditive > float3(0.0001)) ? 1.0 : 0.0;
-                uint gMaterialSlotValue = 0xFFFFFFFFu;
-                float rtDebugViewMode = round(uniforms.rtBudgetParams.w);
-                bool gHasPrimaryHit = false;
-                if (useEntityHit) {
-                    gDenoiseMaskValue = 1.0;
-                    primaryDistance = entityHit.distance;
-                    float3 hitWorld = uniforms.cameraPos.xyz + rayDir * primaryDistance;
-                    float4 pc = uniforms.prevViewProjection * float4(hitWorld, 1.0);
-                    float2 pndc = pc.xy / max(pc.w, 1.0e-6);
-                    float2 pUv = float2(pndc.x, -pndc.y) * 0.5 + 0.5;
-                    // Stage 17 MV convention: UV-space, cur-prev, unjittered.
-                    // The hit projects to the jittered ray position in the
-                    // unjittered current camera; static geometry must have zero motion.
-                    gMotionValue = curUv + uniforms.jitterNearFar.xy - pUv;
-                    gAlbedoValue = float3(0.65, 0.65, 0.68);
-                    gHasPrimaryHit = true;
-                    float shade = 1.0 - saturate(entityHit.distance / uniforms.jitterNearFar.w);
-                    color = mix(float3(0.35, 0.35, 0.38), float3(0.9, 0.9, 0.95), shade);
-                } else if (hit.type == intersection_type::triangle && !primaryCullUnresolved) {
-                    primaryDistance = hit.distance;
-                    uint tri = hit.primitive_id;
-                    uint i0 = indices[tri * 3 + 0];
-                    uint i1 = indices[tri * 3 + 1];
-                    uint i2 = indices[tri * 3 + 2];
-                    float3 n0 = float3(vertices[i0].normal);
-                    float3 n1 = float3(vertices[i1].normal);
-                    float3 n2 = float3(vertices[i2].normal);
-                    float2 bary = hit.triangle_barycentric_coord;
-                    float w = 1.0 - bary.x - bary.y;
-                    float3 N = n0 * w + n1 * bary.x + n2 * bary.y;
-                    if (dot(N, N) < 1.0e-6) {
-                        float3 p0 = float3(vertices[i0].position);
-                        float3 p1 = float3(vertices[i1].position);
-                        float3 p2 = float3(vertices[i2].position);
-                        N = cross(p1 - p0, p2 - p0);
-                    }
-                    N = normalize(N);
-                    gNormalValue = N;
-                    mappedNormalDebugValue = N;
-                    float3 normalColor = N * 0.5 + 0.5;
-
-                    RTPrimitiveMaterial mat = primitiveMaterials[tri];
-                    gMaterialSlotValue = mat.albedoSlot;
-                    constexpr sampler envSampler(filter::linear, address::clamp_to_edge);
-                    if (mat.materialFlags.x != 0) {
-                        if (!is_null_texture(envCube)) {
-                            color = envCube.sample(envSampler, rayDir).rgb;
-                        } else {
-                            color = float3(0.04, 0.07, 0.13) + float3(0.01, 0.03, 0.06) * (1.0 - ndc.y);
-                        }
-                        // Hybrid RT mode must not replace the authored Q3 sky.
-                        // The raster sky pipeline already renders the correct
-                        // multi-stage shader/cloud dome. RT's envCube is only
-                        // an IBL/reflection source and is often procedural or
-                        // stale; compositing it with alpha=1 turns q3dm1/q3dm17
-                        // skies black/wrong between Q3.world.additiveFull and
-                        // Q3.render.postRT. Preserve the raster sky for primary
-                        // camera rays while still letting reflective rays sample
-                        // envCube in the reflection/miss paths.
-                        outputAlpha = (uniforms.rtAtmosphereParams.x > 0.0)
-                            ? saturate(uniforms.rtAtmosphereParams.z)
-                            : 0.0;
-                        primaryDistance = uniforms.jitterNearFar.w;
-                    } else if (mat.albedoSlot < 176) {
-                        float2 uv0 = vertices[i0].texCoord;
-                        float2 uv1 = vertices[i1].texCoord;
-                        float2 uv2 = vertices[i2].texCoord;
-                        float2 lm0 = vertices[i0].lightmapTexCoord;
-                        float2 lm1 = vertices[i1].lightmapTexCoord;
-                        float2 lm2 = vertices[i2].lightmapTexCoord;
-                        float3 hitPos = uniforms.cameraPos.xyz + rayDir * hit.distance;
-                        float3 previousHit = float3(previousWorldVertices[i0].position) * w +
-                                             float3(previousWorldVertices[i1].position) * bary.x +
-                                             float3(previousWorldVertices[i2].position) * bary.y;
-                        float4 pc = uniforms.prevViewProjection * float4(previousHit, 1.0);
-                        float2 pndc = pc.xy / max(pc.w, 1.0e-6);
-                        float2 pUv = float2(pndc.x, -pndc.y) * 0.5 + 0.5;
-                        // Stage 17 MV convention: UV-space, cur-prev,
-                        // unjittered. Compare the ray's current projected hit with
-                        // the previous hit, so sampling jitter does not become motion.
-                        gMotionValue = curUv + uniforms.jitterNearFar.xy - pUv;
-                        gHasPrimaryHit = true;
-                        float2 uv = uv0 * w + uv1 * bary.x + uv2 * bary.y;
-                        float2 uvForLayers = uv;
-                        float2 lmuv = lm0 * w + lm1 * bary.x + lm2 * bary.y;
-                        uint tcCount = min(mat.tcModCount, 4u);
-                        for (uint mi = 0; mi < tcCount; ++mi) {
-                            uint type = mat.tcModTypes[mi];
-                            if (type == 0) { continue; }
-                            float4 params = mat.tcModParams0;
-                            if (mi == 1) { params = mat.tcModParams1; }
-                            else if (mi == 2) { params = mat.tcModParams2; }
-                            else if (mi == 3) { params = mat.tcModParams3; }
-                            uv = rtApplyTcMod(uv, hitPos, int(type), params, uniforms.sceneAnimationTime.x);
-                        }
-                        constexpr sampler repeatSampler(filter::linear, address::repeat);
-                        constexpr sampler clampSampler(filter::linear, address::clamp_to_edge);
-                        // PBR animation atlases (jump pads, teleporters, lamp flares) are stored
-                        // as cols×rows sprite sheets. Raster world/entity shaders already remap
-                        // to the current frame; pure RT must do the same or it samples the whole
-                        // sheet, producing the vertical comb/strip seen in r_rt_mix 1.
-                        if (mat.spriteAtlasParams.x > 0.5) {
-                            float aCols  = mat.spriteAtlasParams.x;
-                            float aRows  = mat.spriteAtlasParams.y;
-                            float aFps   = mat.spriteAtlasParams.z;
-                            float aTotal = max(1.0, aCols * aRows);
-                            float frame  = (aFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * aFps) : 0.0;
-                            float idx    = fmod(frame, aTotal);
-                            if (idx < 0.0) { idx += aTotal; }
-                            float col = fmod(idx, aCols);
-                            float row = floor(idx / aCols);
-                            float2 localUV = fract(uv);
-                            uv = float2((localUV.x + col) / aCols,
-                                        (localUV.y + row) / aRows);
-                        }
-                        // One visible height-field UV drives the base color,
-                        // normal, roughness, metallic and emissive samples below.
-                        // Ray hit position/depth and the AS remain unchanged.
-                        uv = rtParallaxOcclusionUV(mat, uv, texTable, repeatSampler,
-                                                  rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir));
-                        float4 albedoSample = texTable.albedo[mat.albedoSlot].sample(repeatSampler, uv);
-                        albedoSample = rtCompositeClassicLayers(albedoSample, uvForLayers, hitPos, uniforms.sceneAnimationTime.x, mat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir), rtVertexColor(vertices, indices, hit.primitive_id, hit.triangle_barycentric_coord), mat.alphaTcModControl.z);
-                        gAlbedoValue = albedoSample.rgb;
-                        float rough = rtMaterialRoughness(texTable, mat, repeatSampler, uv);
-                        float metal = rtMaterialMetallic(texTable, mat, repeatSampler, uv);
-                        gRoughnessValue = rough;
-                        // Step 2c: RT normal mapping. Gated by r_rt_normal_scale
-                        // (rtPBRGlobal.x); 0 = exact no-op. Samples the per-material
-                        // normal DDS (parallel to albedo), builds an analytic TBN from
-                        // the hit triangle's positions + base UVs, and perturbs N. The
-                        // existing NEE sun/light dot(N,L) terms then pick up the bump.
-                        if (uniforms.rtPBRGlobal.x > 0.0) {
-                            RTPrimitiveMaterial normalMat = mat;
-                            float2 normalUV = uv;
-                            float normalWeight = 1.0;
-                            uint normalLayer = mat._pad0;
-                            for (uint ni = 0; ni < 3 && normalLayer != 0xffffffffu; ni++) {
-                                RTPrimitiveMaterial layer = primitiveMaterials[normalLayer];
-                                if (layer.pbrSlots.x < 176) {
-                                    normalMat = layer;
-                                    normalUV = rtClassicLayerUV(layer, uvForLayers, hitPos, uniforms.sceneAnimationTime.x,
-                                                               texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir));
-                                    normalWeight = texTable.albedo[layer.albedoSlot].sample(repeatSampler, normalUV).a;
-                                }
-                                normalLayer = layer._pad0;
-                            }
-                            uint normalSlot = normalMat.pbrSlots.x < 176 ? normalMat.pbrSlots.x : normalMat.albedoSlot;
-                            float3 p0n = float3(vertices[i0].position);
-                            float3 p1n = float3(vertices[i1].position);
-                            float3 p2n = float3(vertices[i2].position);
-                            float3 e1 = p1n - p0n;
-                            float3 e2 = p2n - p0n;
-                            float2 du1 = uv1 - uv0;
-                            float2 du2 = uv2 - uv0;
-                            float det = du1.x * du2.y - du2.x * du1.y;
-                            if (abs(det) > 1.0e-8) {
-                                float3 T = (e1 * du2.y - e2 * du1.y) / det;
-                                T = T - N * dot(N, T);            // Gram-Schmidt orthonormalize
-                                if (dot(T, T) > 1.0e-8) {
-                                    T = normalize(T);
-                                    float3 bitangent = (e2 * du1.x - e1 * du2.x) / det;
-                                    float handedness = dot(cross(N, T), bitangent) < 0.0 ? -1.0 : 1.0;
-                                    float3 Bn = cross(N, T) * handedness;
-                                    float3 nTan = q3DecodeNormal(texTable.normal[normalSlot].sample(repeatSampler, normalUV).rgb, normalMat.rtPBRParams.z);
-                                    nTan.xy *= uniforms.rtPBRGlobal.x;
-                                    float3 pN = T * nTan.x + Bn * nTan.y + N * nTan.z;
-                                    if (dot(pN, pN) > 1.0e-8) { N = normalize(mix(N, normalize(pN), normalWeight)); }
-                                }
-                            }
-                        }
-                        // Capture the exact normal consumed by primary lighting,
-                        // after decoded sidecar, UV/TBN and classic alpha weighting.
-                        // No G-buffer or lighting input is changed by this copy.
-                        mappedNormalDebugValue = N;
-                        float blendMode = mat.materialParams.y;
-                        bool additiveBlend = (abs(blendMode - 1.0) < 0.5 || abs(blendMode - 5.0) < 0.5);
-                        bool alphaSensitive = (mat.materialFlags.z != 0 || mat.materialFlags.w != 0 || additiveBlend);
-                        float sampledAlpha = albedoSample.a;
-                        // Several RTX/effect DDS captures are effectively RGB-only even though
-                        // the original Q3 shader expects luminance alpha. Synthesize alpha in
-                        // shader for effect/blended/alpha-test materials so smoke, flares and
-                        // sprites do not become opaque white quads.
-                        float luminanceAlpha = max(max(albedoSample.r, albedoSample.g), albedoSample.b);
-                        float effectiveAlpha = (alphaSensitive && sampledAlpha >= 0.995) ? luminanceAlpha : sampledAlpha;
-                        float alphaThreshold = mat.alphaTcModControl.x;
-                        bool alphaReject = (alphaThreshold > 0.0 && effectiveAlpha < alphaThreshold) ||
-                                           (alphaThreshold < 0.0 && effectiveAlpha >= -alphaThreshold);
-                        if (mat.materialFlags.w == 2u) {
-                            // Validated calm_poollight: retain raster's destination
-                            // filters, additive highlight and deformVertexes wave.
-                            // This is a primary-view fallback, not RT refraction.
-                            color = float3(0.0);
-                            outputAlpha = 0.0;
-                        } else if (alphaReject) {
-                            // Let the already-rasterized world show through. A primitive AS
-                            // cannot alpha-discard and continue traversal without custom
-                            // intersection/multi-hit logic, so alpha holes preserve raster.
-                            color = float3(0.0);
-                            outputAlpha = 0.0;
-                        } else if (additiveBlend) {
-                            // Additive Q3 stages are raster effect overlays, not opaque
-                            // primary-hit surfaces. The triangle AS cannot continue past
-                            // this hit without custom intersection traversal, so any RT
-                            // contribution here replaces the real geometry behind the
-                            // effect (projection beams become solid grey slabs). Preserve
-                            // the already-correct raster composite for the entire additive
-                            // class; opaque authored emissive fixtures remain RT-shaded.
-                            color = float3(0.0);
-                            outputAlpha = 0.0;
-                        } else if (mat.materialFlags.w != 0) {
-                            // First-pass translucency: shade blended surfaces but emit partial
-                            // alpha so the composite pass preserves raster behind/through them.
-                            float3 lightmap = float3(1.0);
-                            if (mat.lightmapSlot < 64) {
-                                lightmap = texTable.lightmap[mat.lightmapSlot].sample(clampSampler, lmuv).rgb;
-                            }
-                            gLightmapValue = lightmap;
-                            float ambientFloor = uniforms.rtToneParams.z;
-                            // Match the raster world's Quake 3 2x lightmap overbright.
-                            // rtPBRGlobal.z remains the user scale on top of that invariant.
-                            float3 baseLight = rtLightmapFactor(mat, lightmap, uniforms.rtPBRGlobal.z, ambientFloor);
-                            baseLight = rtDarkLightingChromaBlend(baseLight,
-                                                                  albedoSample.rgb,
-                                                                  uniforms.rtGIParams.z,
-                                                                  uniforms.rtGIParams.w);
-                            color = albedoSample.rgb * baseLight;
-                            if (mat.materialFlags.y != 0) {
-                                float3 emitSample = rtEmissionSample(texTable, mat, albedoSample.rgb, repeatSampler, uv);
-                                color += emitSample * mat.materialParams.x * effectiveAlpha;
-                                color = rtSoftEmissiveCap(color, emitSample, mat.materialParams.x * effectiveAlpha);
-                            }
-                            outputAlpha = clamp(effectiveAlpha, 0.0, 0.70);
-                        } else {
-                            float3 lightmap = float3(1.0);
-                            if (mat.lightmapSlot < 64) {
-                                lightmap = texTable.lightmap[mat.lightmapSlot].sample(clampSampler, lmuv).rgb;
-                            }
-                            gLightmapValue = lightmap;
-                            float ambientFloor = uniforms.rtToneParams.z;
-                            // Match the raster world's Quake 3 2x lightmap overbright.
-                            // rtPBRGlobal.z remains the user scale on top of that invariant.
-                            float3 baseLight = rtLightmapFactor(mat, lightmap, uniforms.rtPBRGlobal.z, ambientFloor);
-                            baseLight = rtDarkLightingChromaBlend(baseLight,
-                                                                  albedoSample.rgb,
-                                                                  uniforms.rtGIParams.z,
-                                                                  uniforms.rtGIParams.w);
-                            color = albedoSample.rgb * baseLight;
-                            if (mat.materialFlags.y != 0) {
-                                float3 emitSample = rtEmissionSample(texTable, mat, albedoSample.rgb, repeatSampler, uv);
-                                color += emitSample * mat.materialParams.x;
-                                color = rtSoftEmissiveCap(color, emitSample, mat.materialParams.x);
-                            }
-                            bool emissiveNEEEnabled = uniforms.rtBudgetParams.z > 0.5 &&
-                                                       uniforms.rtBudgetParams.y > 0.5;
-                            /* Stage67 colored GI: r_rt_gi owns the single
-                             * secondary diffuse bounce when enabled. The old
-                             * r_rt_bounces path below is left byte-for-byte in
-                             * the r_rt_gi==0 case for exact legacy A/B. */
-                            /* Q3's LDR lightmaps + one stochastic secondary
-                             * ray under-estimate the Remix truth set's
-                             * higher-order diffuse recirculation by ~3x at
-                             * NV15 dark ROIs. Keep the user cvar simple:
-                             * r_rt_gi 1 = calibrated Stage67 visible
-                             * single-bounce transport; r_rt_gi 0 remains an
-                             * exact no-op and leaves legacy r_rt_bounces. */
-                            const float stage67GIScale = 3.0;
-                            float giStrength = max(uniforms.rtGIParams.x, 0.0) * stage67GIScale;
-                            if (giStrength > 0.0) {
-                                float rnd0 = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(17.0, 31.0));
-                                float rnd1 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(47.0, 11.0));
-                                float3 bounceDir = rtCosineHemisphere(N, float2(rnd0, rnd1));
-                                float3 bounceOrigin = hitPos + N * 0.75;
-                                ray bounceRay(bounceOrigin, bounceDir, 0.1, 2048.0);
-                                auto bounceTrace = rtTraceWorld(bounceRay, worldAS, indices, vertices, primitiveMaterials,
-                                                                texTable, uniforms.sceneAnimationTime.x, false, true);
-                                auto bounceHit = bounceTrace.hit;
-                                float3 bounceRadiance = float3(0.0);
-                                if (bounceHit.type == intersection_type::triangle) {
-                                    uint btri = bounceHit.primitive_id;
-                                    RTPrimitiveMaterial bounceMat = primitiveMaterials[btri];
-                                    if (bounceMat.materialFlags.x != 0) {
-                                        if (!is_null_texture(envCube)) {
-                                            bounceRadiance = envCube.sample(envSampler, bounceDir).rgb * 0.06;
-                                        }
-                                    } else if (bounceMat.albedoSlot < 176) {
-                                        uint bi0 = indices[btri * 3 + 0];
-                                        uint bi1 = indices[btri * 3 + 1];
-                                        uint bi2 = indices[btri * 3 + 2];
-                                        float2 bb = bounceHit.triangle_barycentric_coord;
-                                        float bw = 1.0 - bb.x - bb.y;
-                                        float3 bp0 = float3(vertices[bi0].position);
-                                        float3 bp1 = float3(vertices[bi1].position);
-                                        float3 bp2 = float3(vertices[bi2].position);
-                                        float3 bN = float3(vertices[bi0].normal) * bw +
-                                                    float3(vertices[bi1].normal) * bb.x +
-                                                    float3(vertices[bi2].normal) * bb.y;
-                                        if (dot(bN, bN) < 1.0e-6) {
-                                            bN = cross(bp1 - bp0, bp2 - bp0);
-                                        }
-                                        if (dot(bN, bN) > 1.0e-8) {
-                                            bN = normalize(bN);
-                                            if (dot(bN, -bounceDir) < 0.0) { bN = -bN; }
-                                        } else {
-                                            bN = -bounceDir;
-                                        }
-                                        float3 bHitPos = bounceOrigin + bounceDir * bounceHit.distance;
-                                        float2 buv = vertices[bi0].texCoord * bw +
-                                                     vertices[bi1].texCoord * bb.x +
-                                                     vertices[bi2].texCoord * bb.y;
-                                        float2 buvForLayers = buv;
-                                        float2 blm = vertices[bi0].lightmapTexCoord * bw +
-                                                     vertices[bi1].lightmapTexCoord * bb.x +
-                                                     vertices[bi2].lightmapTexCoord * bb.y;
-                                        uint btcCount = min(bounceMat.tcModCount, 4u);
-                                        for (uint mi = 0; mi < btcCount; ++mi) {
-                                            uint btype = bounceMat.tcModTypes[mi];
-                                            if (btype == 0) { continue; }
-                                            float4 bparams = bounceMat.tcModParams0;
-                                            if (mi == 1) { bparams = bounceMat.tcModParams1; }
-                                            else if (mi == 2) { bparams = bounceMat.tcModParams2; }
-                                            else if (mi == 3) { bparams = bounceMat.tcModParams3; }
-                                            buv = rtApplyTcMod(buv, bHitPos, int(btype), bparams, uniforms.sceneAnimationTime.x);
-                                        }
-                                        if (bounceMat.spriteAtlasParams.x > 0.5) {
-                                            float bCols = bounceMat.spriteAtlasParams.x;
-                                            float bRows = bounceMat.spriteAtlasParams.y;
-                                            float bFps = bounceMat.spriteAtlasParams.z;
-                                            float bTotal = max(1.0, bCols * bRows);
-                                            float bFrame = (bFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * bFps) : 0.0;
-                                            float bIdx = fmod(bFrame, bTotal);
-                                            if (bIdx < 0.0) { bIdx += bTotal; }
-                                            float bCol = fmod(bIdx, bCols);
-                                            float bRow = floor(bIdx / bCols);
-                                            float2 bLocalUV = fract(buv);
-                                            buv = float2((bLocalUV.x + bCol) / bCols,
-                                                         (bLocalUV.y + bRow) / bRows);
-                                        }
-                                        buv = rtParallaxOcclusionUV(bounceMat, buv, texTable, repeatSampler,
-                                                                   rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir));
-                                        float4 bAlbedoSample = texTable.albedo[bounceMat.albedoSlot].sample(repeatSampler, buv);
-                                        bAlbedoSample = rtCompositeClassicLayers(bAlbedoSample, buvForLayers, bHitPos, uniforms.sceneAnimationTime.x, bounceMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir), rtVertexColor(vertices, indices, bounceHit.primitive_id, bounceHit.triangle_barycentric_coord), bounceMat.alphaTcModControl.z);
-                                        float bBlendMode = bounceMat.materialParams.y;
-                                        bool bAdditive = (abs(bBlendMode - 1.0) < 0.5 || abs(bBlendMode - 5.0) < 0.5);
-                                        bool bAlphaSensitive = (bounceMat.materialFlags.z != 0 || bounceMat.materialFlags.w != 0 || bAdditive);
-                                        float bLumaAlpha = max(max(bAlbedoSample.r, bAlbedoSample.g), bAlbedoSample.b);
-                                        float bEffectiveAlpha = (bAlphaSensitive && bAlbedoSample.a >= 0.995) ? bLumaAlpha : bAlbedoSample.a;
-                                        float bAlphaThreshold = bounceMat.alphaTcModControl.x;
-                                        bool bAlphaReject = (bAlphaThreshold > 0.0 && bEffectiveAlpha < bAlphaThreshold) ||
-                                                            (bAlphaThreshold < 0.0 && bEffectiveAlpha >= -bAlphaThreshold);
-                                        if (!bAlphaReject) {
-                                            if (!bAdditive) {
-                                                float3 bLightmap = float3(1.0);
-                                                if (bounceMat.lightmapSlot < 64) {
-                                                    bLightmap = texTable.lightmap[bounceMat.lightmapSlot].sample(clampSampler, blm).rgb;
-                                                }
-                                                /* Renderer-space lightmaps are already the
-                                                 * surface's baked exitant light term in the
-                                                 * primary RT path (`albedo * lightmap*2`).
-                                                 * Carry that colored surface radiance as-is;
-                                                 * only the live one-sample direct term below
-                                                 * is an irradiance estimate that needs the
-                                                 * diffuse 1/pi BRDF factor. */
-                                                float3 bLightmapExitant = rtLightmapFactor(bounceMat, bLightmap, uniforms.rtPBRGlobal.z, ambientFloor);
-                                                float3 bDirectIncident = float3(0.0);
-                                                uint lightCountGI = (uint)uniforms.rtLightParams.x;
-                                                if (lightCountGI > 0) {
-                                                    float lightScaleGI = uniforms.rtLightParams.y;
-                                                    uint firstLocalGI = (rtLights[0].dirType.w < 0.5) ? 1u : 0u;
-                                                    uint bestLocal = 0xFFFFFFFFu;
-                                                    float bestLocalScore = 0.0;
-                                                    for (uint li = firstLocalGI; li < lightCountGI; ++li) {
-                                        if (rtLights[li].dirType.w > 3.5) { continue; }
-                                                        float3 toL = rtLights[li].posRadius.xyz - bHitPos;
-                                                        float d2 = max(dot(toL, toL), 1.0);
-                                                        float ndl = max(dot(bN, toL * rsqrt(d2)), 0.0);
-                                                        float r = rtLights[li].posRadius.w;
-                                                        float score = rtLights[li].colorIntensity.w * ndl /
-                                                                      (d2 + r * r + 1.0);
-                                                        if (score > bestLocalScore) {
-                                                            bestLocalScore = score;
-                                                            bestLocal = li;
-                                                        }
-                                                    }
-                                                    bool useSunGI = (bestLocal == 0xFFFFFFFFu && firstLocalGI == 1u);
-                                                    uint chosenGI = useSunGI ? 0u : bestLocal;
-                                                    if (chosenGI != 0xFFFFFFFFu) {
-                                                        float3 L;
-                                                        float maxDistance;
-                                                        float3 directGI = float3(0.0);
-                                                        if (useSunGI) {
-                                                            L = -normalize(rtLights[0].dirType.xyz);
-                                                            maxDistance = 20000.0;
-                                                            float ndl = max(dot(bN, L), 0.0);
-                                                            if (ndl > 0.0) {
-                                                                directGI = rtLights[0].colorIntensity.rgb *
-                                                                           (rtLights[0].colorIntensity.w * 0.3 * lightScaleGI) * ndl;
-                                                            }
-                                                        } else {
-                                                            RTLight Lgt = rtLights[chosenGI];
-                                                            float3 toL = Lgt.posRadius.xyz - bHitPos;
-                                                            float d2 = max(dot(toL, toL), 1.0);
-                                                            float dist = sqrt(d2);
-                                                            L = toL / dist;
-                                                            float ndl = max(dot(bN, L), 0.0);
-                                                            float r = Lgt.posRadius.w;
-                                                            float E = Lgt.colorIntensity.w * 60.0 * lightScaleGI /
-                                                                      (d2 + r * r + 1.0);
-                                                            maxDistance = max(dist - r - 1.0, 0.2);
-                                                            if (ndl > 0.0 && E * ndl > 0.004) {
-                                                                directGI = Lgt.colorIntensity.rgb * min(E * ndl, 3.0);
-                                                            }
-                                                        }
-                                                        if (rtMax3(directGI) > 0.0) {
-                                                            ray bsray(bHitPos + bN * 0.75, L, 0.1, maxDistance);
-                                                            auto bShadowTrace = rtTraceWorld(bsray, worldAS, indices, vertices, primitiveMaterials,
-                                                                                            texTable, uniforms.sceneAnimationTime.x, false, false);
-                                                            auto bsh = bShadowTrace.hit;
-                                                            bool bShadowBlocked = bShadowTrace.exhausted || (bsh.type == intersection_type::triangle &&
-                                                                                  primitiveMaterials[bsh.primitive_id].materialFlags.x == 0);
-                                                            if (!bShadowBlocked) {
-                                                                bDirectIncident += directGI * bShadowTrace.transmission * uniforms.rtPBRGlobal.w;
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                float bAlphaWeight = (bounceMat.materialFlags.w != 0) ? clamp(bEffectiveAlpha, 0.0, 1.0) : 1.0;
-                                                bounceRadiance = bAlbedoSample.rgb * bAlphaWeight *
-                                                                 (bLightmapExitant + bDirectIncident * 0.31830988618);
-                                                if (uniforms.rtGIExtraParams.x > 1.5) {
-                                                    float rnd2 = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(71.0, 19.0) + bHitPos.xz * 0.013);
-                                                    float rnd3 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(29.0, 83.0) + bHitPos.zy * 0.017);
-                                                    float3 secondDir = rtCosineHemisphere(bN, float2(rnd2, rnd3));
-                                                    ray secondRay(bHitPos + bN * 0.75, secondDir, 0.1, 2048.0);
-                                                    auto secondTrace = rtTraceWorld(secondRay, worldAS, indices, vertices, primitiveMaterials,
-                                                                                    texTable, uniforms.sceneAnimationTime.x, false, true);
-                                                    auto secondHit = secondTrace.hit;
-                                                    float3 secondRadiance = float3(0.0);
-                                                    if (secondHit.type == intersection_type::triangle) {
-                                                        uint stri = secondHit.primitive_id;
-                                                        RTPrimitiveMaterial secondMat = primitiveMaterials[stri];
-                                                        if (secondMat.materialFlags.x != 0) {
-                                                            if (!is_null_texture(envCube)) {
-                                                                secondRadiance = envCube.sample(envSampler, secondDir).rgb * 0.06;
-                                                            }
-                                                        } else if (secondMat.albedoSlot < 176) {
-                                                            uint si0 = indices[stri * 3 + 0];
-                                                            uint si1 = indices[stri * 3 + 1];
-                                                            uint si2 = indices[stri * 3 + 2];
-                                                            float2 sbc = secondHit.triangle_barycentric_coord;
-                                                            float sw = 1.0 - sbc.x - sbc.y;
-                                                            float3 sp0 = float3(vertices[si0].position);
-                                                            float3 sp1 = float3(vertices[si1].position);
-                                                            float3 sp2 = float3(vertices[si2].position);
-                                                            float3 sN = float3(vertices[si0].normal) * sw +
-                                                                        float3(vertices[si1].normal) * sbc.x +
-                                                                        float3(vertices[si2].normal) * sbc.y;
-                                                            if (dot(sN, sN) < 1.0e-6) {
-                                                                sN = cross(sp1 - sp0, sp2 - sp0);
-                                                            }
-                                                            if (dot(sN, sN) > 1.0e-8) {
-                                                                sN = normalize(sN);
-                                                                if (dot(sN, -secondDir) < 0.0) { sN = -sN; }
-                                                            } else {
-                                                                sN = -secondDir;
-                                                            }
-                                                            float3 sHitPos = bHitPos + secondDir * secondHit.distance;
-                                                            float2 suv = vertices[si0].texCoord * sw +
-                                                                         vertices[si1].texCoord * sbc.x +
-                                                                         vertices[si2].texCoord * sbc.y;
-                                                            float2 suvForLayers = suv;
-                                                            float2 slm = vertices[si0].lightmapTexCoord * sw +
-                                                                         vertices[si1].lightmapTexCoord * sbc.x +
-                                                                         vertices[si2].lightmapTexCoord * sbc.y;
-                                                            uint stcCount = min(secondMat.tcModCount, 4u);
-                                                            for (uint smi = 0; smi < stcCount; ++smi) {
-                                                                uint stype = secondMat.tcModTypes[smi];
-                                                                if (stype == 0) { continue; }
-                                                                float4 sparams = secondMat.tcModParams0;
-                                                                if (smi == 1) { sparams = secondMat.tcModParams1; }
-                                                                else if (smi == 2) { sparams = secondMat.tcModParams2; }
-                                                                else if (smi == 3) { sparams = secondMat.tcModParams3; }
-                                                                suv = rtApplyTcMod(suv, sHitPos, int(stype), sparams, uniforms.sceneAnimationTime.x);
-                                                            }
-                                                            if (secondMat.spriteAtlasParams.x > 0.5) {
-                                                                float sCols = secondMat.spriteAtlasParams.x;
-                                                                float sRows = secondMat.spriteAtlasParams.y;
-                                                                float sFps = secondMat.spriteAtlasParams.z;
-                                                                float sTotal = max(1.0, sCols * sRows);
-                                                                float sFrame = (sFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * sFps) : 0.0;
-                                                                float sIdx = fmod(sFrame, sTotal);
-                                                                if (sIdx < 0.0) { sIdx += sTotal; }
-                                                                float sCol = fmod(sIdx, sCols);
-                                                                float sRow = floor(sIdx / sCols);
-                                                                float2 sLocalUV = fract(suv);
-                                                                suv = float2((sLocalUV.x + sCol) / sCols,
-                                                                             (sLocalUV.y + sRow) / sRows);
-                                                            }
-                                                            suv = rtParallaxOcclusionUV(secondMat, suv, texTable, repeatSampler,
-                                                                                       rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir));
-                                                            float4 sAlbedoSample = texTable.albedo[secondMat.albedoSlot].sample(repeatSampler, suv);
-                                                            sAlbedoSample = rtCompositeClassicLayers(sAlbedoSample, suvForLayers, sHitPos, uniforms.sceneAnimationTime.x, secondMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir), rtVertexColor(vertices, indices, secondHit.primitive_id, secondHit.triangle_barycentric_coord), secondMat.alphaTcModControl.z);
-                                                            float sBlendMode = secondMat.materialParams.y;
-                                                            bool sAdditive = (abs(sBlendMode - 1.0) < 0.5 || abs(sBlendMode - 5.0) < 0.5);
-                                                            bool sAlphaSensitive = (secondMat.materialFlags.z != 0 || secondMat.materialFlags.w != 0 || sAdditive);
-                                                            float sLumaAlpha = max(max(sAlbedoSample.r, sAlbedoSample.g), sAlbedoSample.b);
-                                                            float sEffectiveAlpha = (sAlphaSensitive && sAlbedoSample.a >= 0.995) ? sLumaAlpha : sAlbedoSample.a;
-                                                            float sAlphaThreshold = secondMat.alphaTcModControl.x;
-                                                            bool sAlphaReject = (sAlphaThreshold > 0.0 && sEffectiveAlpha < sAlphaThreshold) ||
-                                                                                (sAlphaThreshold < 0.0 && sEffectiveAlpha >= -sAlphaThreshold);
-                                                            if (!sAlphaReject) {
-                                                                if (!sAdditive) {
-                                                                    float3 sLightmap = float3(1.0);
-                                                                    if (secondMat.lightmapSlot < 64) {
-                                                                        sLightmap = texTable.lightmap[secondMat.lightmapSlot].sample(clampSampler, slm).rgb;
-                                                                    }
-                                                                    float3 sLightmapExitant = rtLightmapFactor(secondMat, sLightmap, uniforms.rtPBRGlobal.z, ambientFloor);
-                                                                    float3 sDirectIncident = float3(0.0);
-                                                                    uint lightCountSecond = (uint)uniforms.rtLightParams.x;
-                                                                    if (lightCountSecond > 0) {
-                                                                        float lightScaleSecond = uniforms.rtLightParams.y;
-                                                                        uint firstLocalSecond = (rtLights[0].dirType.w < 0.5) ? 1u : 0u;
-                                                                        uint bestSecond = 0xFFFFFFFFu;
-                                                                        float bestSecondScore = 0.0;
-                                                                        for (uint sli = firstLocalSecond; sli < lightCountSecond; ++sli) {
-                                        if (rtLights[sli].dirType.w > 3.5) { continue; }
-                                                                            float3 stoL = rtLights[sli].posRadius.xyz - sHitPos;
-                                                                            float sd2 = max(dot(stoL, stoL), 1.0);
-                                                                            float sndl = max(dot(sN, stoL * rsqrt(sd2)), 0.0);
-                                                                            float sr = rtLights[sli].posRadius.w;
-                                                                            float sscore = rtLights[sli].colorIntensity.w * sndl /
-                                                                                           (sd2 + sr * sr + 1.0);
-                                                                            if (sscore > bestSecondScore) {
-                                                                                bestSecondScore = sscore;
-                                                                                bestSecond = sli;
-                                                                            }
-                                                                        }
-                                                                        bool useSunSecond = (bestSecond == 0xFFFFFFFFu && firstLocalSecond == 1u);
-                                                                        uint chosenSecond = useSunSecond ? 0u : bestSecond;
-                                                                        if (chosenSecond != 0xFFFFFFFFu) {
-                                                                            float3 sL;
-                                                                            float sMaxDistance;
-                                                                            float3 sDirect = float3(0.0);
-                                                                            if (useSunSecond) {
-                                                                                sL = -normalize(rtLights[0].dirType.xyz);
-                                                                                sMaxDistance = 20000.0;
-                                                                                float sndl = max(dot(sN, sL), 0.0);
-                                                                                if (sndl > 0.0) {
-                                                                                    sDirect = rtLights[0].colorIntensity.rgb *
-                                                                                              (rtLights[0].colorIntensity.w * 0.3 * lightScaleSecond) * sndl;
-                                                                                }
-                                                                            } else {
-                                                                                RTLight SLgt = rtLights[chosenSecond];
-                                                                                float3 stoL = SLgt.posRadius.xyz - sHitPos;
-                                                                                float sd2 = max(dot(stoL, stoL), 1.0);
-                                                                                float sdist = sqrt(sd2);
-                                                                                sL = stoL / sdist;
-                                                                                float sndl = max(dot(sN, sL), 0.0);
-                                                                                float sr = SLgt.posRadius.w;
-                                                                                float sE = SLgt.colorIntensity.w * 60.0 * lightScaleSecond /
-                                                                                           (sd2 + sr * sr + 1.0);
-                                                                                sMaxDistance = max(sdist - sr - 1.0, 0.2);
-                                                                                if (sndl > 0.0 && sE * sndl > 0.004) {
-                                                                                    sDirect = SLgt.colorIntensity.rgb * min(sE * sndl, 3.0);
-                                                                                }
-                                                                            }
-                                                                            if (rtMax3(sDirect) > 0.0) {
-                                                                                ray ssray(sHitPos + sN * 0.75, sL, 0.1, sMaxDistance);
-                                                                                auto sShadowTrace = rtTraceWorld(ssray, worldAS, indices, vertices, primitiveMaterials,
-                                                                                                                texTable, uniforms.sceneAnimationTime.x, false, false);
-                                                                                auto ssh = sShadowTrace.hit;
-                                                                                bool sShadowBlocked = sShadowTrace.exhausted || (ssh.type == intersection_type::triangle &&
-                                                                                                      primitiveMaterials[ssh.primitive_id].materialFlags.x == 0);
-                                                                                if (!sShadowBlocked) {
-                                                                                    sDirectIncident += sDirect * sShadowTrace.transmission * uniforms.rtPBRGlobal.w;
-                                                                                }
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                    float sAlphaWeight = (secondMat.materialFlags.w != 0) ? clamp(sEffectiveAlpha, 0.0, 1.0) : 1.0;
-                                                                    secondRadiance = sAlbedoSample.rgb * sAlphaWeight *
-                                                                                     (sLightmapExitant + sDirectIncident * 0.31830988618);
-                                                                }
-                                                                if (secondMat.materialFlags.y != 0) {
-                                                                    float3 sEmitSample = rtEmissionSample(texTable, secondMat, sAlbedoSample.rgb, repeatSampler, suv);
-                                                                    secondRadiance += sEmitSample * secondMat.materialParams.x;
-                                                                }
-                                                                secondRadiance += rtPostLightmapAdditive(suvForLayers, sHitPos, uniforms.sceneAnimationTime.x,
-                                                                                                         secondMat.postLightmapLayer.x, primitiveMaterials, texTable);
-                                                            }
-                                                        }
-                                                    } else if (!secondTrace.exhausted && !is_null_texture(envCube)) {
-                                                        secondRadiance = envCube.sample(envSampler, secondDir).rgb * 0.06;
-                                                    }
-                                                    secondRadiance = secondRadiance * secondTrace.transmission + secondTrace.additiveRGB;
-                                                    float giCeilingInner = max(uniforms.rtGIParams.y, 0.05);
-                                                    bounceRadiance += min(bAlbedoSample.rgb * bAlphaWeight * secondRadiance,
-                                                                          float3(giCeilingInner));
-                                                }
-                                            }
-                                            if (bounceMat.materialFlags.y != 0) {
-                                                float3 bEmitSample = rtEmissionSample(texTable, bounceMat, bAlbedoSample.rgb, repeatSampler, buv);
-                                                bounceRadiance += bEmitSample * bounceMat.materialParams.x;
-                                            }
-                                            bounceRadiance += rtPostLightmapAdditive(buvForLayers, bHitPos, uniforms.sceneAnimationTime.x,
-                                                                                     bounceMat.postLightmapLayer.x, primitiveMaterials, texTable);
-                                        }
-                                    }
-                                } else if (!bounceTrace.exhausted && !is_null_texture(envCube)) {
-                                    bounceRadiance = envCube.sample(envSampler, bounceDir).rgb * 0.06;
-                                }
-                                bounceRadiance = bounceRadiance * bounceTrace.transmission + bounceTrace.additiveRGB;
-                                /* The bounce direction is cosine-hemisphere sampled at the
-                                 * primary hit, so diffuse throughput collapses to the primary
-                                 * albedo term (BRDF*cos/pdf = albedo). Clamp only the final
-                                 * one-sample add; this guards fireflies without desaturating
-                                 * normal colored bleed. */
-                                float giCeiling = max(uniforms.rtGIParams.y, 0.05);
-                                float3 gi = albedoSample.rgb * bounceRadiance * giStrength;
-                                color += min(gi, float3(giCeiling));
-                            } else if (uniforms.rtControlParams.y > 0.5) {
-                                float rnd0 = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(17.0, 31.0));
-                                float rnd1 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(47.0, 11.0));
-                                float3 bounceDir = rtCosineHemisphere(N, float2(rnd0, rnd1));
-                                ray bounceRay(hitPos + N * 0.75, bounceDir, 0.1, 2048.0);
-                                auto bounceTrace = rtTraceWorld(bounceRay, worldAS, indices, vertices, primitiveMaterials,
-                                                                texTable, uniforms.sceneAnimationTime.x, false, true);
-                                auto bounceHit = bounceTrace.hit;
-                                float3 indirect = float3(0.0);
-                                if (bounceHit.type == intersection_type::triangle) {
-                                    uint btri = bounceHit.primitive_id;
-                                    RTPrimitiveMaterial bounceMat = primitiveMaterials[btri];
-                                    if (bounceMat.materialFlags.y != 0 && bounceMat.albedoSlot < 176) {
-                                        if (!emissiveNEEEnabled) {
-                                            uint bi0 = indices[btri * 3 + 0];
-                                            uint bi1 = indices[btri * 3 + 1];
-                                            uint bi2 = indices[btri * 3 + 2];
-                                            float2 bb = bounceHit.triangle_barycentric_coord;
-                                            float bw = 1.0 - bb.x - bb.y;
-                                            float2 buv = vertices[bi0].texCoord * bw + vertices[bi1].texCoord * bb.x + vertices[bi2].texCoord * bb.y;
-                                            float3 emitAlbedo = texTable.albedo[bounceMat.albedoSlot].sample(repeatSampler, buv).rgb;
-                                            float3 emitSample = rtEmissionSample(texTable, bounceMat, emitAlbedo, repeatSampler, buv);
-                                            indirect = emitSample * max(bounceMat.materialParams.x, 0.8) * 0.22;
-                                        }
-                                        /* Stage24 bias note: when emissive NEE is enabled, skip the
-                                         * old one-bounce emissive-hit add instead of MIS-weighting it.
-                                         * Direct visibility of the emissive primary surface is unchanged. */
-                                    } else {
-                                        indirect = float3(0.035);
-                                    }
-                                    if (bounceMat.postLightmapLayer.x != 0xffffffffu) {
-                                        uint bi0 = indices[btri * 3 + 0];
-                                        uint bi1 = indices[btri * 3 + 1];
-                                        uint bi2 = indices[btri * 3 + 2];
-                                        float2 bb = bounceHit.triangle_barycentric_coord;
-                                        float bw = 1.0 - bb.x - bb.y;
-                                        float2 baseUV = vertices[bi0].texCoord * bw + vertices[bi1].texCoord * bb.x + vertices[bi2].texCoord * bb.y;
-                                        float3 bouncePos = bounceRay.origin + bounceDir * bounceHit.distance;
-                                        indirect += rtPostLightmapAdditive(baseUV, bouncePos, uniforms.sceneAnimationTime.x,
-                                                                           bounceMat.postLightmapLayer.x, primitiveMaterials, texTable) * 0.22;
-                                    }
-                                } else if (!bounceTrace.exhausted && !is_null_texture(envCube)) {
-                                    indirect = envCube.sample(envSampler, bounceDir).rgb * 0.06;
-                                } else if (!bounceTrace.exhausted) {
-                                    indirect = float3(0.01, 0.015, 0.025);
-                                }
-                                indirect = indirect * bounceTrace.transmission + bounceTrace.additiveRGB * 0.22;
-                                color += albedoSample.rgb * indirect;
-                            }
-                            /* P1 — NEE direct lighting from the RTX Remix
-                             * authored per-map light set, with a real shadow
-                             * ray per sample. Two samples max per pixel:
-                             * the sun (lights[0] when type==0, always), plus
-                             * one stochastically picked local light. */
-                            float3 preDirectColor = color;
-                            uint lightCount = (uint)uniforms.rtLightParams.x;
-                            if (lightCount > 0) {
-                                float lightScale = uniforms.rtLightParams.y;
-                                uint localShadowBudget = min((uint)max(uniforms.rtBudgetParams.x, 0.0), 4u);
-                                float3 direct = float3(0.0);
-                                uint firstLocal = 0;
-                                // Sun: always sampled when present (loader
-                                // sorts distant lights to slot 0).
-                                if (rtLights[0].dirType.w < 0.5) {
-                                    firstLocal = 1;
-                                    if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[3], 1u, memory_order_relaxed); }
-                                    float3 L = -normalize(rtLights[0].dirType.xyz);
-                                    float ndl = max(dot(N, L), 0.0);
-                                    if (ndl > 0.0) {
-                                        if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[0], 1u, memory_order_relaxed); }
-                                        ray sray(hitPos + N * 0.75, L, 0.1, 20000.0);
-                                        auto shadowTrace = rtTraceWorld(sray, worldAS, indices, vertices, primitiveMaterials,
-                                                                        texTable, uniforms.sceneAnimationTime.x, false, false);
-                                        auto sh = shadowTrace.hit;
-                                        bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
-                                                             primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
-                                        if (!shadowBlocked && uniforms.rtEntityShadowParams.x > 0.5) {
-                                            shadowBlocked = rtEntityShadowed(sray, entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
-                                        }
-                                        if (!shadowBlocked) {
-                                            if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[2], 1u, memory_order_relaxed); }
-                                            direct += shadowTrace.transmission * rtLights[0].colorIntensity.rgb *
-                                                      (rtLights[0].colorIntensity.w * 0.3 * lightScale) * ndl;
-                                        } else {
-                                            if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[1], 1u, memory_order_relaxed); }
-                                        }
-                                    }
-                                }
-                                /* Deterministic top-K light selection: scan
-                                 * the whole list with cheap ALU scoring, cast
-                                 * shadow rays ONLY for the strongest local
-                                 * contributors. No stochastic pick → no pdf
-                                 * multiply → no firefly noise (the v1 sampler
-                                 * picked 1 of N and multiplied by N, which
-                                 * sparkled at N≈90). ~100 lights × ~15 flops
-                                 * is far cheaper than one shadow ray. */
-                                if (localShadowBudget > 0) {
-                                    uint bestIdx0 = 0xFFFFFFFFu, bestIdx1 = 0xFFFFFFFFu;
-                                    uint bestIdx2 = 0xFFFFFFFFu, bestIdx3 = 0xFFFFFFFFu;
-                                    float bestS0 = 0.0, bestS1 = 0.0, bestS2 = 0.0, bestS3 = 0.0;
-                                    for (uint li = firstLocal; li < lightCount; ++li) {
-                                        if (rtLights[li].dirType.w > 3.5) { continue; }
-                                        float3 toL = rtLights[li].posRadius.xyz - hitPos;
-                                        float d2 = max(dot(toL, toL), 1.0);
-                                        float ndl = max(dot(N, toL * rsqrt(d2)), 0.0);
-                                        float r = rtLights[li].posRadius.w;
-                                        float s = rtLights[li].colorIntensity.w * ndl /
-                                                  (d2 + r * r + 1.0);
-                                        if (s > bestS0) {
-                                            bestS3 = bestS2; bestIdx3 = bestIdx2;
-                                            bestS2 = bestS1; bestIdx2 = bestIdx1;
-                                            bestS1 = bestS0; bestIdx1 = bestIdx0;
-                                            bestS0 = s; bestIdx0 = li;
-                                        } else if (s > bestS1) {
-                                            bestS3 = bestS2; bestIdx3 = bestIdx2;
-                                            bestS2 = bestS1; bestIdx2 = bestIdx1;
-                                            bestS1 = s; bestIdx1 = li;
-                                        } else if (s > bestS2) {
-                                            bestS3 = bestS2; bestIdx3 = bestIdx2;
-                                            bestS2 = s; bestIdx2 = li;
-                                        } else if (s > bestS3) {
-                                            bestS3 = s; bestIdx3 = li;
-                                        }
-                                    }
-                                    for (uint k = 0; k < localShadowBudget; ++k) {
-                                        uint li = (k == 0) ? bestIdx0 : ((k == 1) ? bestIdx1 : ((k == 2) ? bestIdx2 : bestIdx3));
-                                        if (li == 0xFFFFFFFFu) { continue; }
-                                        RTLight Lgt = rtLights[li];
-                                        float3 toL = Lgt.posRadius.xyz - hitPos;
-                                        float d2 = max(dot(toL, toL), 1.0);
-                                        float dist = sqrt(d2);
-                                        float3 L = toL / dist;
-                                        float ndl = max(dot(N, L), 0.0);
-                                        float r = Lgt.posRadius.w;
-                                        float E = Lgt.colorIntensity.w * 60.0 * lightScale /
-                                                  (d2 + r * r + 1.0);
-                                        if (ndl > 0.0 && E * ndl > 0.004) {
-                                            ray sray(hitPos + N * 0.75, L, 0.1, max(dist - r - 1.0, 0.2));
-                                            auto shadowTrace = rtTraceWorld(sray, worldAS, indices, vertices, primitiveMaterials,
-                                                                            texTable, uniforms.sceneAnimationTime.x, false, false);
-                                            auto sh = shadowTrace.hit;
-                                            bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
-                                                                 primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
-                                            if (!shadowBlocked && uniforms.rtEntityShadowParams.x > 0.5) {
-                                                shadowBlocked = rtEntityShadowed(sray, entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
-                                            }
-                                            if (!shadowBlocked) {
-                                                direct += shadowTrace.transmission * Lgt.colorIntensity.rgb * min(E * ndl, 3.0);
-                                            }
-                                        }
-                                    }
-                                }
-                                // RT lighting rebalance: rtPBRGlobal.w boosts the
-                                // ray-traced direct (sun + local NEE, shadowed) term.
-                                float3 directTerm = albedoSample.rgb * direct * uniforms.rtPBRGlobal.w;
-                                directTerm = rtDarkDirectChromaBlend(directTerm,
-                                                                     preDirectColor,
-                                                                     uniforms.rtGIParams.z,
-                                                                     uniforms.rtGIParams.w);
-                                color += directTerm;
-                                // Native gameplay dlights use a finite influence volume,
-                                // not a large physical emitter radius. Keep their color
-                                // separate from authored-light top-K and dark chroma blending.
-                                float3 gameplay = float3(0.0);
-                                for (uint li = 0; li < lightCount; ++li) {
-                                    RTLight light = rtLights[li];
-                                    if (light.dirType.w < 3.5) { continue; }
-                                    float weight = rtGameplayLightWeight(hitPos, N, light.posRadius.xyz, light.posRadius.w);
-                                    if (weight <= 0.0001) { continue; }
-                                    float3 delta = light.posRadius.xyz - hitPos;
-                                    float distance = length(delta);
-                                    bool blocked = false;
-                                    float3 visibility = float3(1.0);
-                                    if (distance > 1.0) {
-                                        ray shadowRay(hitPos + N * 0.75, delta / distance, 0.1, max(distance - 1.0, 0.2));
-                                        auto gameplayShadowTrace = rtTraceWorld(shadowRay, worldAS, indices, vertices, primitiveMaterials,
-                                                                        texTable, uniforms.sceneAnimationTime.x, false, false);
-                                        auto shadowHit = gameplayShadowTrace.hit;
-                                        visibility = gameplayShadowTrace.transmission;
-                                        blocked = gameplayShadowTrace.exhausted || (shadowHit.type == intersection_type::triangle &&
-                                                  primitiveMaterials[shadowHit.primitive_id].materialFlags.x == 0);
-                                    }
-                                    if (!blocked && distance > 1.0 && uniforms.rtEntityShadowParams.x > 0.5) {
-                                        blocked = rtEntityShadowed(ray(hitPos + N * 0.75, delta / distance, 0.1, max(distance - 1.0, 0.2)),
-                                                                  entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
-                                    }
-                                    if (!blocked) { gameplay += visibility * light.colorIntensity.rgb * weight; }
-                                }
-                                color += min(gameplay, float3(0.85)) * lightScale * uniforms.rtPBRGlobal.w;
-                            }
-                            if (emissiveNEEEnabled) {
-                                uint emissiveCount = min((uint)max(uniforms.rtBudgetParams.y, 0.0), 64u);
-                                float totalWeight = 0.0;
-                                for (uint li = 0; li < emissiveCount; ++li) {
-                                    RTEmissiveLight el = rtEmissiveLights[li];
-                                    float3 center = el.p0Area.xyz + (el.edge1Weight.xyz + el.edge2Primitive.xyz) * (1.0 / 3.0);
-                                    float3 toC = center - hitPos;
-                                    float d2 = max(dot(toC, toC), 1.0);
-                                    totalWeight += max(el.edge1Weight.w, 0.0) / d2;
-                                }
-                                if (totalWeight > 0.0) {
-                                    float pick = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(71.0, 13.0)) * totalWeight;
-                                    RTEmissiveLight chosen = rtEmissiveLights[0];
-                                    float chosenWeight = 0.0;
-                                    float accumWeight = 0.0;
-                                    for (uint li = 0; li < emissiveCount; ++li) {
-                                        RTEmissiveLight el = rtEmissiveLights[li];
-                                        float3 center = el.p0Area.xyz + (el.edge1Weight.xyz + el.edge2Primitive.xyz) * (1.0 / 3.0);
-                                        float3 toC = center - hitPos;
-                                        float d2 = max(dot(toC, toC), 1.0);
-                                        float wLight = max(el.edge1Weight.w, 0.0) / d2;
-                                        accumWeight += wLight;
-                                        if (pick <= accumWeight || li + 1u == emissiveCount) {
-                                            chosen = el;
-                                            chosenWeight = wLight;
-                                            break;
-                                        }
-                                    }
-                                    float area = max(chosen.p0Area.w, 0.0005);
-                                    float pdfSelect = max(chosenWeight / totalWeight, 0.0001);
-                                    float r0 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(97.0, 23.0));
-                                    float r1 = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(43.0, 89.0));
-                                    float su = sqrt(max(r0, 0.0));
-                                    float b1 = su * (1.0 - r1);
-                                    float b2 = su * r1;
-                                    float3 lp = chosen.p0Area.xyz + chosen.edge1Weight.xyz * b1 + chosen.edge2Primitive.xyz * b2;
-                                    float3 toL = lp - hitPos;
-                                    float d2 = max(dot(toL, toL), 1.0);
-                                    float dist = sqrt(d2);
-                                    float3 L = toL / dist;
-                                    float ndl = max(dot(N, L), 0.0);
-                                    float3 lightN = cross(chosen.edge1Weight.xyz, chosen.edge2Primitive.xyz);
-                                    if (dot(lightN, lightN) > 1.0e-8) {
-                                        lightN = normalize(lightN);
-                                        float cosEmit = max(dot(lightN, -L), 0.0);
-                                        float3 chosenHintForWrap = max(chosen.colorIntensity.rgb, float3(0.0));
-                                        bool greenEmissiveHint = chosenHintForWrap.y > max(chosenHintForWrap.x, chosenHintForWrap.z) * 1.35 &&
-                                                                 chosenHintForWrap.y > 0.01;
-                                        if (greenEmissiveHint) {
-                                            /* Same-plane medallion plaques should visibly
-                                             * bleed onto adjacent wall blocks in the RTX
-                                             * reference. A strict Lambert area term is near
-                                             * zero for coplanar receivers, so use a small
-                                             * wrap floor only for green emissive masks; the
-                                             * normal shadow ray below still prevents leaks. */
-                                            ndl = max(ndl, 0.12);
-                                            cosEmit = max(cosEmit, 0.10);
-                                        }
-                                        if (ndl > 0.0 && cosEmit > 0.0) {
-                                            uint chosenPrim = (uint)max(chosen.edge2Primitive.w + 0.5, 0.0);
-                                            ray sray(hitPos + N * 0.75, L, 0.1, max(dist - 0.05, 0.1));
-                                            auto shadowTrace = rtTraceWorld(sray, worldAS, indices, vertices, primitiveMaterials,
-                                                                            texTable, uniforms.sceneAnimationTime.x, false, false);
-                                            auto sh = shadowTrace.hit;
-                                            bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
-                                                                 sh.primitive_id != chosenPrim &&
-                                                                 primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
-                                            if (!shadowBlocked && uniforms.rtEntityShadowParams.x > 0.5) {
-                                                shadowBlocked = rtEntityShadowed(sray, entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
-                                            }
-                                            if (!shadowBlocked) {
-                                                float3 emissionRadiance = chosen.colorIntensity.rgb;
-                                                if (chosen.colorIntensity.w < 0.0) {
-                                                    RTPrimitiveMaterial lightMat = primitiveMaterials[chosenPrim];
-                                                    if (lightMat.albedoSlot < 176) {
-                                                        uint ei0 = indices[chosenPrim * 3 + 0];
-                                                        uint ei1 = indices[chosenPrim * 3 + 1];
-                                                        uint ei2 = indices[chosenPrim * 3 + 2];
-                                                        float b0 = 1.0 - b1 - b2;
-                                                        float2 euv = vertices[ei0].texCoord * b0 +
-                                                                     vertices[ei1].texCoord * b1 +
-                                                                     vertices[ei2].texCoord * b2;
-                                                        float3 eMask = texTable.emissive[lightMat.albedoSlot].sample(repeatSampler, euv).rgb;
-                                                        float eMax = max(eMask.x, max(eMask.y, eMask.z));
-                                                        float eMin = min(eMask.x, min(eMask.y, eMask.z));
-                                                        float neutralMask = 1.0 - saturate(((eMax - eMin) / max(eMax, 0.001)) * 4.0);
-                                                        /* Remix emissive DDSes often store a grayscale mask while
-                                                         * the source surface's albedo carries the authored hue
-                                                         * (q3dm1 medallion green, orange pips). For NEE, tint only
-                                                         * low-saturation masks by albedo; already-colored emissive
-                                                         * maps keep their own hue. Direct primary emission path is
-                                                         * unchanged. */
-                                                        float3 albedoTint = max(texTable.albedo[lightMat.albedoSlot].sample(repeatSampler, euv).rgb,
-                                                                                float3(0.02));
-                                                        float3 hint = max(chosen.colorIntensity.rgb, float3(0.0));
-                                                        float hintMax = max(hint.x, max(hint.y, hint.z));
-                                                        float hintMin = min(hint.x, min(hint.y, hint.z));
-                                                        bool hintSaturated = hintMax > 0.001 && (hintMax - hintMin) > hintMax * 0.25;
-                                                        if (hintSaturated) {
-                                                            albedoTint = hint / hintMax;
-                                                        }
-                                                        emissionRadiance = eMask *
-                                                                            mix(float3(1.0), albedoTint, neutralMask) *
-                                                                            lightMat.emissiveTintMode.xyz *
-                                                                            lightMat.materialParams.x;
-                                                        if (hintSaturated) {
-                                                            emissionRadiance = hint;
-                                                        }
-                                                    }
-                                                }
-                                                float geometry = ndl * cosEmit / d2;
-                                                float3 brdf = albedoSample.rgb * (1.0 / 3.14159265);
-                                                if (dot(emissionRadiance, float3(0.2126, 0.7152, 0.0722)) > 1.0e-5) {
-                                                    float3 nee = shadowTrace.transmission * emissionRadiance *
-                                                                 brdf *
-                                                                 (geometry * area / pdfSelect);
-                                                    // Same direct-light rebalance scalar as authored local lights.
-                                                    color += min(nee * uniforms.rtPBRGlobal.w, float3(4.0));
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            if (mat.materialFlags.y == 0) {
-                                color = rtDarkMaterialChromaBlend(color,
-                                                                  albedoSample.rgb,
-                                                                  uniforms.rtGIParams.z,
-                                                                  uniforms.rtGIParams.w);
-                            }
-                            /* P3 — one-level specular reflection. Gated on
-                             * sampled roughness/metallic when authored RT
-                             * sidecar maps exist; otherwise falls back to
-                             * materialParams.z/.w scalar constants. */
-                            if (uniforms.rtLightParams.z > 0.5) {
-                                if (metal > 0.5 || rough < uniforms.rtLightParams.w) {
-                                    float3 V = -rayDir;
-                                    float3 R = reflect(rayDir, N);
-                                    // Roughness jitter (TAA integrates).
-                                    float rj0 = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(3.0, 29.0));
-                                    float rj1 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(19.0, 5.0));
-                                    float3 jdir = rtCosineHemisphere(R, float2(rj0, rj1));
-                                    R = normalize(mix(R, jdir, rough * rough));
-                                    ray rray(hitPos + N * 0.75, R, 0.1, 20000.0);
-                                    auto reflectionTrace = rtTraceWorld(rray, worldAS, indices, vertices, primitiveMaterials,
-                                                                        texTable, uniforms.sceneAnimationTime.x, false, true);
-                                    auto rh = reflectionTrace.hit;
-                                    float3 worldAdditiveReflection = reflectionTrace.additiveRGB;
-                                    float3 worldReflectionTransmission = reflectionTrace.transmission;
-                                    bool entityReflCounter = uniforms.rtEntityReflectionParams.y > 0.5;
-                                    bool entityReflectionRequested = entityReflectionEnabled ||
-                                        uniforms.rtEntityReflectionParams.z > 0.5;
-                                    if (entityReflectionRequested && entityReflCounter) {
-                                        atomic_fetch_add_explicit(&rtShadowCounters[4], 1u, memory_order_relaxed);
-                                        if (rh.type == intersection_type::triangle) {
-                                            atomic_fetch_add_explicit(&rtShadowCounters[17], 1u, memory_order_relaxed);
-                                        }
-                                    }
-                                    float3 reflColor;
-                                    float3 reflectionGIAlbedo = float3(0.0);
-                                    bool reflectionGIEligible = false;
-                                    bool useEntityReflectionHit = false;
-                                    bool hasEntityAdditiveReflection = false;
-                                    float3 entityAdditiveReflection = float3(0.0);
-                                    bool entityReflGatePass = false;
-                                    if (entityReflectionRequested) {
-                                        float entityReflRoughMax = clamp(uniforms.rtEntityReflectionParams.x, 0.0, 1.0);
-                                        // Stage60: rough surfaces skip ENTITY-AS traversal, but keep a
-                                        // narrow reflectivity escape for authored metal/mirror-like
-                                        // surfaces whose Q3/PBR roughness lands around 0.35-0.45.
-                                        entityReflGatePass = rough <= entityReflRoughMax ||
-                                            (metal > 0.50 && rough < max(entityReflRoughMax, 0.45));
-                                        if (entityReflCounter) {
-                                            atomic_fetch_add_explicit(&rtShadowCounters[5], 1u, memory_order_relaxed);
-                                            if (rough < 0.10) {
-                                                atomic_fetch_add_explicit(&rtShadowCounters[12], 1u, memory_order_relaxed);
-                                            } else if (rough < 0.20) {
-                                                atomic_fetch_add_explicit(&rtShadowCounters[13], 1u, memory_order_relaxed);
-                                            } else if (rough < 0.30) {
-                                                atomic_fetch_add_explicit(&rtShadowCounters[14], 1u, memory_order_relaxed);
-                                            } else if (rough < 0.45) {
-                                                atomic_fetch_add_explicit(&rtShadowCounters[15], 1u, memory_order_relaxed);
-                                            }
-                                            if (metal > 0.5) {
-                                                atomic_fetch_add_explicit(&rtShadowCounters[16], 1u, memory_order_relaxed);
-                                            }
-                                            if (entityReflGatePass) {
-                                                atomic_fetch_add_explicit(&rtShadowCounters[6], 1u, memory_order_relaxed);
-                                            } else {
-                                                atomic_fetch_add_explicit(&rtShadowCounters[7], 1u, memory_order_relaxed);
-                                            }
-                                        }
-                                    }
-                                    if (entityReflectionEnabled && entityReflGatePass && !reflectionTrace.exhausted) {
-                                        float entityMaxDistance = (rh.type == intersection_type::triangle) ? rh.distance : 20000.0;
-                                        float entityMinDistance = 0.1;
-                                        for (uint entityStep = 0u; entityStep < 8u && entityMinDistance < entityMaxDistance; ++entityStep) {
-                                            ray eray(hitPos + N * 0.75, R, entityMinDistance, entityMaxDistance);
-                                            if (entityReflCounter) {
-                                                atomic_fetch_add_explicit(&rtShadowCounters[8], 1u, memory_order_relaxed);
-                                            }
-                                            auto erh = rtIntersect(eray, entityAS);
-                                            if (erh.type != intersection_type::triangle) {
-                                                break;
-                                            }
-                                            if (entityReflCounter) {
-                                                atomic_fetch_add_explicit(&rtShadowCounters[9], 1u, memory_order_relaxed);
-                                            }
-                                            RTEntityShadeResult es = rtShadeEntityReflection(erh.primitive_id,
-                                                                                             erh.distance,
-                                                                                             hitPos + N * 0.75,
-                                                                                             R,
-                                                                                             erh.triangle_barycentric_coord,
-                                                                                             entityIndices,
-                                                                                             entityVertices,
-                                                                                             entityPrimitiveMaterials,
-                                                                                             texTable,
-                                                                                             repeatSampler);
-                                            entityMinDistance = max(erh.distance + 0.05, entityMinDistance + 0.05);
-                                            if ((es.flags & 1u) == 0u) {
-                                                continue;
-                                            }
-                                            if ((es.flags & 2u) == 0u) {
-                                                continue;
-                                            }
-                                            if ((es.flags & 4u) != 0u) {
-                                                entityAdditiveReflection += es.color;
-                                                hasEntityAdditiveReflection = true;
-                                                if (entityReflCounter) {
-                                                    atomic_fetch_add_explicit(&rtShadowCounters[11], 1u, memory_order_relaxed);
-                                                }
-                                                continue;
-                                            }
-                                            if (entityReflCounter) {
-                                                atomic_fetch_add_explicit(&rtShadowCounters[10], 1u, memory_order_relaxed);
-                                            }
-                                            reflColor = es.color + entityAdditiveReflection;
-                                            reflectionGIAlbedo = es.albedo;
-                                            reflectionGIEligible = true;
-                                            useEntityReflectionHit = true;
-                                            // Accumulated world flames beyond this opaque
-                                            // entity are occluded, even though the world-AS
-                                            // background hit was farther away.
-                                            ray visibleRay(rray.origin, R, rray.min_distance, erh.distance);
-                                            auto visibleTrace = rtTraceWorld(visibleRay, worldAS, indices, vertices, primitiveMaterials,
-                                                                             texTable, uniforms.sceneAnimationTime.x, false, true);
-                                            worldAdditiveReflection = visibleTrace.additiveRGB;
-                                            worldReflectionTransmission = visibleTrace.transmission;
-                                            break;
-                                        }
-                                    }
-                                    if (!useEntityReflectionHit) {
-                                        if (rh.type == intersection_type::triangle) {
-                                            uint rtri = rh.primitive_id;
-                                            RTPrimitiveMaterial rmat = primitiveMaterials[rtri];
-                                            float3 reflHitOrigin = hitPos + N * 0.75;
-                                            float3 reflHitPos = reflHitOrigin + R * rh.distance;
-                                            if (rmat.albedoSlot < 176) {
-                                                uint ri0 = indices[rtri * 3 + 0];
-                                                uint ri1 = indices[rtri * 3 + 1];
-                                                uint ri2 = indices[rtri * 3 + 2];
-                                                float2 rb = rh.triangle_barycentric_coord;
-                                                float rw = 1.0 - rb.x - rb.y;
-                                                float2 ruv = vertices[ri0].texCoord * rw +
-                                                             vertices[ri1].texCoord * rb.x +
-                                                             vertices[ri2].texCoord * rb.y;
-                                                float2 ruvForLayers = ruv;
-                                                float2 rlm = vertices[ri0].lightmapTexCoord * rw +
-                                                             vertices[ri1].lightmapTexCoord * rb.x +
-                                                             vertices[ri2].lightmapTexCoord * rb.y;
-                                                uint rtcCount = min(rmat.tcModCount, 4u);
-                                                for (uint mi = 0; mi < rtcCount; ++mi) {
-                                                    uint rtype = rmat.tcModTypes[mi];
-                                                    if (rtype == 0) { continue; }
-                                                    float4 rparams = rmat.tcModParams0;
-                                                    if (mi == 1) { rparams = rmat.tcModParams1; }
-                                                    else if (mi == 2) { rparams = rmat.tcModParams2; }
-                                                    else if (mi == 3) { rparams = rmat.tcModParams3; }
-                                                    ruv = rtApplyTcMod(ruv, reflHitPos, int(rtype), rparams, uniforms.sceneAnimationTime.x);
-                                                }
-                                                if (rmat.spriteAtlasParams.x > 0.5) {
-                                                    float rCols = rmat.spriteAtlasParams.x;
-                                                    float rRows = rmat.spriteAtlasParams.y;
-                                                    float rFps = rmat.spriteAtlasParams.z;
-                                                    float rTotal = max(1.0, rCols * rRows);
-                                                    float rFrame = (rFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * rFps) : 0.0;
-                                                    float rIdx = fmod(rFrame, rTotal);
-                                                    if (rIdx < 0.0) { rIdx += rTotal; }
-                                                    float rCol = fmod(rIdx, rCols);
-                                                    float rRow = floor(rIdx / rCols);
-                                                    float2 rLocalUV = fract(ruv);
-                                                    ruv = float2((rLocalUV.x + rCol) / rCols,
-                                                                 (rLocalUV.y + rRow) / rRows);
-                                                }
-                                                ruv = rtParallaxOcclusionUV(rmat, ruv, texTable, repeatSampler,
-                                                                           rtHeightViewTS(vertices, indices, rh.primitive_id, -R));
-                                                float4 rSample = texTable.albedo[rmat.albedoSlot].sample(repeatSampler, ruv);
-                                                float3 ralb = rtCompositeClassicLayers(rSample, ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x, rmat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, rh.primitive_id, -R), rtVertexColor(vertices, indices, rh.primitive_id, rh.triangle_barycentric_coord), rmat.alphaTcModControl.z).rgb;
-                                                // Stage77: keep the Stage73 reflection-hit shading path
-                                                // on the same map-derived material inputs as primary hits.
-                                                // Current reflected-hit math only consumes albedo/light/emissive;
-                                                // these samples intentionally do not introduce a new BRDF.
-                                                float rrough = rtMaterialRoughness(texTable, rmat, repeatSampler, ruv);
-                                                float rmetal = rtMaterialMetallic(texTable, rmat, repeatSampler, ruv);
-                                                (void)rrough;
-                                                (void)rmetal;
-                                                float3 rlight = float3(1.0);
-                                                if (rmat.lightmapSlot < 64) {
-                                                    rlight = texTable.lightmap[rmat.lightmapSlot].sample(clampSampler, rlm).rgb;
-                                                }
-                                                reflColor = ralb * rtLightmapFactor(rmat, rlight, 1.0, uniforms.rtToneParams.z);
-                                                if (rmat.materialFlags.y != 0) {
-                                                    float3 remitSample = rtEmissionSample(texTable, rmat, ralb, repeatSampler, ruv);
-                                                    reflColor += remitSample * rmat.materialParams.x;
-                                                }
-                                                reflColor += rtPostLightmapAdditive(ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x,
-                                                                                   rmat.postLightmapLayer.x, primitiveMaterials, texTable);
-                                                if (rmat.materialFlags.x == 0) {
-                                                    reflectionGIAlbedo = ralb;
-                                                    reflectionGIEligible = true;
-                                                }
-                                            } else if (!is_null_texture(envCube)) {
-                                                reflColor = envCube.sample(envSampler, R).rgb;
-                                            } else {
-                                                reflColor = float3(0.03);
-                                            }
-                                        } else if (reflectionTrace.exhausted) {
-                                            reflColor = float3(0.0);
-                                        } else if (!is_null_texture(envCube)) {
-                                            reflColor = envCube.sample(envSampler, R).rgb;
-                                        } else {
-                                            reflColor = float3(0.03);
-                                        }
-                                        if (hasEntityAdditiveReflection) {
-                                            reflColor += entityAdditiveReflection;
-                                        }
-                                    }
-                                    if (reflectionGIEligible && giStrength > 0.0 && rtMax3(reflectionGIAlbedo) > 0.0) {
-                                        /* Stage73: the measured one-ray replay of
-                                         * Stage67 GI from reflection hits was too
-                                         * expensive in reflective-heavy scenes.
-                                         * Use the cheap chosen path instead:
-                                         * inject the calibrated ambient share of
-                                         * primary GI into reflected hit shading.
-                                         * No extra rays, no recursive tree. */
-                                        float giCeiling = max(uniforms.rtGIParams.y, 0.05);
-                                        float3 reflGI = reflectionGIAlbedo * (ambientFloor * giStrength);
-                                        reflColor += min(reflGI, float3(giCeiling));
-                                    }
-                                    reflColor = reflColor * worldReflectionTransmission + worldAdditiveReflection;
-                                    // Fresnel-Schlick; F0 0.04 dielectric → albedo for metal.
-                                    float ndv = max(dot(N, V), 0.0);
-                                    float3 F0 = mix(float3(0.04), albedoSample.rgb, metal);
-                                    float3 F = F0 + (1.0 - F0) * pow(1.0 - ndv, 5.0);
-                                    float gloss = 1.0 - rough;
-                                    color = mix(color, reflColor, saturate(F * gloss));
-                                }
-                            }
-                            color += rtPostLightmapAdditive(uvForLayers, hitPos, uniforms.sceneAnimationTime.x,
-                                                            mat.postLightmapLayer.x, primitiveMaterials, texTable);
-                            color = mix(color, normalColor, uniforms.rtToneParams.w);
-                        }
-                    } else {
-                        // Missing RT material slot: keep raster instead of painting debug
-                        // normals over unmapped maps/surfaces.
-                        color = normalColor;
-                        outputAlpha = 0.0;
-                    }
-                } else {
-                    constexpr sampler envSampler(filter::linear, address::clamp_to_edge);
-                    if (!is_null_texture(envCube)) {
-                        color = envCube.sample(envSampler, rayDir).rgb;
-                    } else {
-                        color = float3(0.04, 0.07, 0.13) + float3(0.01, 0.03, 0.06) * (1.0 - ndc.y);
-                    }
-                    // Hybrid RT safety: if the world AS misses geometry that
-                    // raster drew (current symptom: "half the geometry"
-                    // disappears only when r_rt_mix > 0), do not let an RT
-                    // miss overwrite the already-correct raster pixel. Real
-                    // sky BSP surfaces still hit sky materials above and keep
-                    // alpha=1, so this only preserves raster on true AS misses.
-                    // A bounded cull-walk failure is also a raster-preserve case.
-                    outputAlpha = (!primaryCullUnresolved && uniforms.rtAtmosphereParams.x > 0.0)
-                        ? saturate(uniforms.rtAtmosphereParams.z)
-                        : 0.0;
-                }
-                if (!primaryCullUnresolved && outputAlpha > 0.0) {
-                    color *= primaryTransmission;
-                    if (primaryWaterHit.type == intersection_type::triangle) {
-                        uint tri = primaryWaterHit.primitive_id;
-                        uint i0 = indices[tri * 3u], i1 = indices[tri * 3u + 1u], i2 = indices[tri * 3u + 2u];
-                        float3 p0 = float3(vertices[i0].position), p1 = float3(vertices[i1].position), p2 = float3(vertices[i2].position);
-                        float3 N = normalize(cross(p1 - p0, p2 - p0));
-                        if (dot(N, rayDir) > 0.0) N = -N;
-                        float3 position = r.origin + r.direction * primaryWaterHit.distance;
-                        if (uniforms.rtLightParams.z > 0.5) {
-                            float3 R = reflect(rayDir, N);
-                            bool entityGate = 0.03 <= clamp(uniforms.rtEntityReflectionParams.x, 0.0, 1.0);
-                            // Keep secondary entity-AS demand alive for water even
-                            // when the submerged floor itself is not reflective.
-                            if (uniforms.rtEntityReflectionParams.z > 0.5 && uniforms.rtEntityReflectionParams.y > 0.5) {
-                                atomic_fetch_add_explicit(&rtShadowCounters[4], 1u, memory_order_relaxed);
-                                atomic_fetch_add_explicit(&rtShadowCounters[5], 1u, memory_order_relaxed);
-                                atomic_fetch_add_explicit(&rtShadowCounters[entityGate ? 6 : 7], 1u, memory_order_relaxed);
-                                atomic_fetch_add_explicit(&rtShadowCounters[12], 1u, memory_order_relaxed);
-                            }
-                            float3 reflected = rtWaterReflection(ray(position + N * 0.05, R, 0.01, 20000.0),
-                                                                worldAS, indices, vertices, primitiveMaterials, texTable, envCube, uniforms,
-                                                                entityAS, entityReflectionEnabled && entityGate, entityIndices, entityVertices, entityPrimitiveMaterials, rtShadowCounters);
-                            // Dielectric water F0 for IOR1.333; no metallic tint.
-                            float fresnel = 0.02037 + 0.97963 * pow(1.0 - saturate(dot(N, -rayDir)), 5.0);
-                            color = mix(color, reflected, fresnel);
-                        }
-                        // Export the moving interface, not its static submerged
-                        // background, for depth/normal/motion and history rejection.
-                        float2 b = primaryWaterHit.triangle_barycentric_coord;
-                        float3 previousPosition = float3(previousWorldVertices[i0].position) * (1.0 - b.x - b.y) +
-                                                  float3(previousWorldVertices[i1].position) * b.x + float3(previousWorldVertices[i2].position) * b.y;
-                        float4 pc = uniforms.prevViewProjection * float4(previousPosition, 1.0);
-                        float2 previousUV = float2(pc.x, -pc.y) / max(pc.w, 1.0e-6) * 0.5 + 0.5;
-                        gMotionValue = curUv + uniforms.jitterNearFar.xy - previousUV;
-                        gNormalValue = N;
-                        mappedNormalDebugValue = N;
-                        gAlbedoValue = primaryTransmission;
-                        gRoughnessValue = 0.03;
-                        gMaterialSlotValue = primitiveMaterials[tri].albedoSlot;
-                        gReactiveValue = 1.0;
-                        gHasPrimaryHit = true;
-                        primaryDistance = primaryWaterHit.distance;
-                    }
-                    color += primaryAdditive;
-                }
-                if (!gHasPrimaryHit) {
-                    primaryDistance = uniforms.jitterNearFar.w;
-                    gMotionValue = float2(0.0);
-                    gAlbedoValue = float3(0.0);
-                    gNormalValue = float3(0.0, 0.0, 1.0);
-                    mappedNormalDebugValue = gNormalValue;
-                    gRoughnessValue = 1.0;
-                    gDenoiseMaskValue = 1.0;
-                }
-                if (primaryCullUnresolved) outputAlpha = 0.0;
-                if (outputAlpha < 0.5) {
-                    gDenoiseMaskValue = 1.0;
-                }
-                // Stage 17 trace-res G-buffer export. Motion is stored as raw
-                // UV-space cur-prev, unjittered; miss/sky pixels are MV=0 and
-                // depth=far so downstream denoise/FI can reject them cheaply.
-                gNormal.write(float4(gNormalValue, 1.0), tid);
-                gDepth.write(float4(primaryDistance, 0.0, 0.0, 1.0), tid);
-                gAlbedo.write(float4(gAlbedoValue, outputAlpha), tid);
-                gMotion.write(float4(gMotionValue, 0.0, 1.0), tid);
-                gRoughness.write(float4(gRoughnessValue, 0.0, 0.0, 1.0), tid);
-                if (!useEntityHit && hit.type == intersection_type::triangle && !primaryCullUnresolved &&
-                    primitiveMaterials[hit.primitive_id].postLightmapLayer.x != 0xffffffffu) {
-                    gReactiveValue = 1.0;
-                }
-                if (primaryCullUnresolved || outputAlpha < 0.5) gReactiveValue = 0.0;
-                gDenoiseMask.write(float4(gDenoiseMaskValue, 0.0, 0.0, 1.0), tid);
-                gReactiveMask.write(float4(gReactiveValue, 0.0, 0.0, 1.0), tid);
-
-                if (rtDebugViewMode > 0.5) {
-                    float3 debugColor = float3(0.0);
-                    if (rtDebugViewMode < 1.5) {
-                        debugColor = gAlbedoValue;
-                    } else if (rtDebugViewMode < 2.5) {
-                        debugColor = gLightmapValue;
-                    } else if (rtDebugViewMode < 3.5) {
-                        debugColor = rtDebugSlotColor(gMaterialSlotValue);
-                    } else if (rtDebugViewMode < 4.5) {
-                        debugColor = gNormalValue * 0.5 + 0.5;
-                    } else {
-                        // Mode 5 is selectable only by the Debug C cvar reader.
-                        debugColor = mappedNormalDebugValue * 0.5 + 0.5;
-                    }
-                    output.write(float4(saturate(debugColor), 1.0), tid);
-                    return;
-                }
-
-                float debugMode = round(uniforms.rtPBRGlobal.y);
-                if (debugMode > 0.5) {
-                    float3 debugColor = float3(0.0);
-                    if (debugMode < 1.5) {
-                        // Motion debug: black = zero; red = +X, green = -X,
-                        // blue = |Y|. Stored texture remains raw RG cur-prev.
-                        float2 mv = gMotionValue * 64.0;
-                        debugColor = saturate(float3(max(mv.x, 0.0),
-                                                     max(-mv.x, 0.0),
-                                                     abs(mv.y)));
-                    } else if (debugMode < 2.5) {
-                        debugColor = gNormalValue * 0.5 + 0.5;
-                    } else {
-                        debugColor = float3(sqrt(saturate(primaryDistance / 2048.0)));
-                    }
-                    output.write(float4(debugColor, 1.0), tid);
-                    return;
-                }
-                // GL_ONE/ONE adds RGB over the shaded background. Black
-                // flame texels contribute zero; do not turn the carrier quad
-                // into an alpha mask or a rectangle of raster fallback.
-                if (uniforms.rtAtmosphereParams.x > 0.0) {
-                    float density = max(uniforms.rtAtmosphereParams.x, 0.0);
-                    float fogMax = saturate(uniforms.rtAtmosphereParams.w);
-                    float grey = saturate(uniforms.rtAtmosphereParams.y);
-                    float3 fogColor = float3(grey);
-                    float fogAmount = saturate((1.0 - exp(-primaryDistance * density)) * fogMax);
-                    color = mix(color, fogColor, fogAmount);
-                }
-                if (any(isnan(color)) || any(isinf(color))) { color = float3(0.0); }
-                // P2 HDR: do not clamp here when the RT target is rgba16F.
-                // blendRT extracts bloom from >1.0 values, then tonemaps to
-                // the LDR drawable/composite. Legacy rgba8 mode still clamps
-                // at the texture format boundary.
-                color = max(color * uniforms.rtToneParams.x, float3(0.0));
-                color = pow(color, float3(max(uniforms.rtToneParams.y, 0.001)));
-                output.write(float4(color, saturate(outputAlpha)), tid);
-            }
-
-            kernel void accumulateRT(texture2d<float, access::read> current [[texture(0)]],
-                                     texture2d<float, access::sample> history [[texture(1)]],
-                                     texture2d<float, access::write> output [[texture(2)]],
-                                     texture2d<float, access::read> motion [[texture(3)]],
-                                     texture2d<float, access::read> reactiveMask [[texture(4)]],
-                                     constant float &alpha [[buffer(0)]],
-                                     constant uint &reactiveEnabled [[buffer(1)]],
-                                     uint2 tid [[thread_position_in_grid]]) {
-                if (tid.x >= output.get_width() || tid.y >= output.get_height()) return;
-                float4 c = current.read(tid);
-                float a = saturate(alpha);
-                if (reactiveEnabled == 2u) {
-                    constexpr sampler pointSampler(coord::pixel, filter::nearest, address::clamp_to_edge);
-                    float4 mean = a >= 0.999 ? c : mix(history.sample(pointSampler, float2(tid) + 0.5), c, a);
-                    output.write(mean, tid);
-                    return;
-                }
-                // Shader animation has no geometric motion vector. The same
-                // opt-in mask used by MetalFX also rejects stale FX history
-                // in the Catalyst/legacy accumulator; static pixels retain TAA.
-                if (reactiveEnabled != 0) a = max(a, reactiveMask.read(tid).r);
-                float2 dims = float2(output.get_width(), output.get_height());
-                float2 uv = (float2(tid) + 0.5) / dims;
-                // Stage 17 motion is UV-space cur-prev, so previous history lives at cur-motion.
-                float2 mv = motion.read(tid).xy;
-                float2 prevUv = uv - mv;
-                bool historyInside = all(prevUv >= float2(0.0)) && all(prevUv <= float2(1.0));
-                if (!historyInside) { a = 1.0; }
-                // Low alpha is needed at rest for 1spp GI convergence; raise current weight
-                // during camera motion so disocclusions do not turn into visible trails.
-                float motionPixels = length(mv * dims);
-                a = max(a, saturate((motionPixels - 0.5) / 12.0) * 0.10);
-                if (a >= 0.999) {
-                    output.write(c, tid);
-                    return;
-                }
-                constexpr sampler historySampler(filter::linear, address::clamp_to_edge);
-                float4 h = history.sample(historySampler, saturate(prevUv));
-
-                /* Stage82: strictly clamp reprojected history to the current
-                 * frame's 3x3 color box before blending. Stage71 expanded the
-                 * box by max(1.5x its range, 0.08), which admitted out-of-box
-                 * history and kept both soft rest detail and disocclusion
-                 * trails. The strict local min/max keeps accepted history
-                 * bounded to detail present in the current neighborhood. */
-                uint2 maxTid = uint2(output.get_width() - 1, output.get_height() - 1);
-                float3 boxMin = c.rgb;
-                float3 boxMax = c.rgb;
-                for (int oy = -1; oy <= 1; ++oy) {
-                    for (int ox = -1; ox <= 1; ++ox) {
-                        int2 ip = int2(tid) + int2(ox, oy);
-                        uint2 p = uint2(clamp(ip, int2(0), int2(maxTid)));
-                        float3 n = current.read(p).rgb;
-                        boxMin = min(boxMin, n);
-                        boxMax = max(boxMax, n);
-                    }
-                }
-                float3 hRGB = clamp(h.rgb, boxMin, boxMax);
-
-                float3 rgb = mix(hRGB, c.rgb, a);
-                output.write(float4(rgb, c.a), tid);
-            }
-
-            kernel void blendRT(texture2d<float, access::sample> rt [[texture(0)]],
-                                texture2d<float, access::read> raster [[texture(1)]],
-                                texture2d<float, access::write> output [[texture(2)]],
-                                texture2d<float, access::sample> rtAlpha [[texture(3)]],
-                                constant float4 &blendParams [[buffer(0)]],
-                                uint2 tid [[thread_position_in_grid]]) {
-                if (tid.x >= output.get_width() || tid.y >= output.get_height()) return;
-                float m = saturate(blendParams.x);
-                float2 uv = (float2(tid) + 0.5) / float2(output.get_width(), output.get_height());
-                constexpr sampler rtUpscaleSampler(filter::linear, address::clamp_to_edge);
-                float4 rtSample = rt.sample(rtUpscaleSampler, uv);
-                float3 rtColor = max(rtSample.rgb, float3(0.0));
-                float bloomIntensity = max(blendParams.y, 0.0);
-                if (bloomIntensity > 0.001) {
-                    float threshold = max(blendParams.z, 0.0);
-                    float radius = max(blendParams.w, 0.5);
-                    float2 texel = radius / float2(float(max(rt.get_width(), 1u)),
-                                                   float(max(rt.get_height(), 1u)));
-                    float3 bloom = max(rtColor - float3(threshold), float3(0.0)) * 0.20;
-                    bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2( 1.0,  0.0)).rgb - float3(threshold), float3(0.0)) * 0.12;
-                    bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2(-1.0,  0.0)).rgb - float3(threshold), float3(0.0)) * 0.12;
-                    bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2( 0.0,  1.0)).rgb - float3(threshold), float3(0.0)) * 0.12;
-                    bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2( 0.0, -1.0)).rgb - float3(threshold), float3(0.0)) * 0.12;
-                    bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2( 1.5,  1.5)).rgb - float3(threshold), float3(0.0)) * 0.08;
-                    bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2(-1.5,  1.5)).rgb - float3(threshold), float3(0.0)) * 0.08;
-                    bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2( 1.5, -1.5)).rgb - float3(threshold), float3(0.0)) * 0.08;
-                    bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2(-1.5, -1.5)).rgb - float3(threshold), float3(0.0)) * 0.08;
-                    rtColor += bloom * bloomIntensity;
-                    rtColor = saturate(rtColor);
-                } else {
-                    rtColor = saturate(rtColor);
-                }
-                float3 rasterColor = saturate(raster.read(tid).rgb);
-                // RT alpha is a per-pixel preserve-raster mask used for alpha-test
-                // holes, blended world surfaces, and unmapped RT materials.
-                float effectiveMix = m * saturate(rtAlpha.sample(rtUpscaleSampler, uv).a);
-                float3 blended = mix(rasterColor, rtColor, effectiveMix);
-                output.write(float4(blended, 1.0), tid);
-            }
-            """
-            let opts = MTLCompileOptions()
-            /* MSL version is env-selectable for compiler-bug triage. On iPhone 18
-             * (AGXMetalG19P, iOS 27.2) the RT compute PSO build crashes
-             * MTLCompilerService with XPC_ERROR_CONNECTION_INTERRUPTED while the
-             * IDENTICAL source builds fine under macOS 27.0 (26A428) Catalyst, so
-             * the old default (2.4, a 2021 version) on new silicon is a suspect.
-             * Q3_RT_MSL_VERSION=2_4|3_0|3_1|3_2|4_0|4_1 ; default keeps 2.4. */
-            let mslRequested = ProcessInfo.processInfo.environment["Q3_RT_MSL_VERSION"] ?? "2_4"
-            let mslVersion: MTLLanguageVersion
-            switch mslRequested {
-            case "3_0": mslVersion = .version3_0
-            case "3_1": mslVersion = .version3_1
-            case "3_2": mslVersion = .version3_2
-            case "4_0":
-                if #available(iOS 27.0, macCatalyst 27.0, *) { mslVersion = .version4_0 }
-                else { mslVersion = .version3_2 }
-            case "4_1":
-                if #available(iOS 27.0, macCatalyst 27.0, *) { mslVersion = .version4_1 }
-                else { mslVersion = .version3_2 }
-            default:    mslVersion = .version2_4
-            }
-            opts.languageVersion = mslVersion
-            /* Triage knobs for the AGXMetalG19P rtKernel PSO crash.
-             * Q3_RT_OPT=size   -> MTLLibraryOptimizationLevel.size
-             * Q3_RT_MATH=safe  -> MTLMathMode.safe   (relaxed|fast also accepted) */
-            let envRT = ProcessInfo.processInfo.environment
-            if envRT["Q3_RT_OPT"] == "size" { opts.optimizationLevel = .size }
-            if let mm = envRT["Q3_RT_MATH"] {
-                switch mm {
-                case "safe":    opts.mathMode = .safe
-                case "relaxed": opts.mathMode = .relaxed
-                case "fast":    opts.mathMode = .fast
-                default: break
-                }
-            }
-            if !rtMSLVersionLogged {
-                rtMSLVersionLogged = true
-                print("[RT] MSL languageVersion requested=\(mslRequested) applied=\(mslVersion.rawValue) opt=\(envRT["Q3_RT_OPT"] ?? "default") math=\(envRT["Q3_RT_MATH"] ?? "default")")
-            }
-            do { return try device.makeLibrary(source: src, options: opts) }
-            catch { print("[RT] library compile failed: \(error)"); return nil }
-        }
-
-
-        /* ---- AGXMetalG19P compute-PSO crash triage (Q3_RT_PROBE=1) ----
-         * Builds a ladder of compute pipelines in isolation, simplest first and the
-         * known-suspect rtKernel LAST, so a compiler-service crash cannot contaminate
-         * earlier results. Each probe uses its own tiny MTLLibrary and the plain
-         * makeComputePipelineState(function:) entry point - no binary archive, no
-         * thread cap - so only the shader content varies.
-         * Purpose: produce a MINIMAL REPRODUCER for an Apple Feedback report and
-         * tell traversal-codegen-is-broken apart from kernel-too-complex. */
-        @MainActor
-        private func runRTCompilerProbes(device: MTLDevice) {
-            let common = """
-            #include <metal_stdlib>
-            #include <metal_raytracing>
-            using namespace metal;
-            using namespace raytracing;
-            """
-            let trivial = common + """
-            kernel void probeTrivial(device uint *out [[buffer(0)]],
-                                     uint tid [[thread_position_in_grid]]) {
-                out[tid] = tid;
-            }
-            """
-            let atomics = common + """
-            kernel void probeAtomic(device atomic_uint *ctr [[buffer(0)]],
-                                    uint tid [[thread_position_in_grid]]) {
-                atomic_fetch_add_explicit(ctr, 1u, memory_order_relaxed);
-            }
-            """
-            let traversal = common + """
-            kernel void probeTraversal(acceleration_structure<> accel [[buffer(0)]],
-                                       device uint *out [[buffer(1)]],
-                                       uint tid [[thread_position_in_grid]]) {
-                ray r;
-                r.origin = float3(0.0, 0.0, 0.0);
-                r.direction = float3(0.0, 0.0, 1.0);
-                r.min_distance = 0.0;
-                r.max_distance = 1000.0;
-                intersector<triangle_data> isect;
-                intersection_result<triangle_data> res = isect.intersect(r, accel);
-                out[tid] = (res.type == intersection_type::triangle) ? 1u : 0u;
-            }
-            """
-            func probe(_ label: String, _ src: String, _ fnName: String) {
-                let opts = MTLCompileOptions()
-                opts.languageVersion = .version2_4
-                let lib: MTLLibrary
-                do { lib = try device.makeLibrary(source: src, options: opts) }
-                catch { print("[RT-PROBE] \(label): LIBRARY FAILED \(error)"); return }
-                guard let fn = lib.makeFunction(name: fnName) else {
-                    print("[RT-PROBE] \(label): makeFunction FAILED"); return
-                }
-                do {
-                    _ = try device.makeComputePipelineState(function: fn)
-                    print("[RT-PROBE] \(label): PSO OK")
-                } catch {
-                    print("[RT-PROBE] \(label): PSO FAILED \(error)")
-                }
-            }
-            func probeExisting(_ label: String, _ fnName: String) {
-                guard let lib = makeRTLibrary(device: device) else {
-                    print("[RT-PROBE] \(label): RT LIBRARY FAILED"); return
-                }
-                guard let fn = lib.makeFunction(name: fnName) else {
-                    print("[RT-PROBE] \(label): makeFunction FAILED"); return
-                }
-                do {
-                    _ = try device.makeComputePipelineState(function: fn)
-                    print("[RT-PROBE] \(label): PSO OK")
-                } catch {
-                    print("[RT-PROBE] \(label): PSO FAILED \(error)")
-                }
-            }
-            print("[RT-PROBE] ===== begin (simplest first, rtKernel last) =====")
-            probe("1-trivial-compute", trivial, "probeTrivial")
-            probe("2-atomics", atomics, "probeAtomic")
-            probe("3-minimal-traversal", traversal, "probeTraversal")
-            probeExisting("4-blendRT", "blendRT")
-            probeExisting("5-accumulateRT", "accumulateRT")
-            probeExisting("6-rtKernel", "rtKernel")
-            print("[RT-PROBE] ===== end =====")
-        }
-
-        @MainActor
-        private func ensureRTPipeline(device: MTLDevice) -> MTLComputePipelineState? {
-            if let rtPipelineState { return rtPipelineState }
-            if !rtProbesRun, ProcessInfo.processInfo.environment["Q3_RT_PROBE"] == "1" {
-                rtProbesRun = true
-                runRTCompilerProbes(device: device)
-            }
-            if rtPipelineBuildFailed { return nil }
-            guard device.supportsRaytracing else {
-                if !rtLogPrintedOnce { print("[RT] skipped: device/simulator does not support Metal ray tracing"); rtLogPrintedOnce = true }
-                rtPipelineBuildFailed = true
-                return nil
-            }
-            guard let lib = makeRTLibrary(device: device), let fn = lib.makeFunction(name: "rtKernel") else {
-                print("[RT] failed to create rtKernel")
-                if !rtPipelineBuildFailed {
-                    rtPipelineBuildFailed = true
-                    print("[RT] disabling RT for this session after pipeline build failure")
-                }
-                return nil
-            }
-            do {
-                let pso = try makeComputePipelineState(device: device, function: fn, maxThreads: Self.rtMaxThreadsPerThreadgroup); rtPipelineState = pso
-                // Step 2a: build the argument encoder for the RTTexTable at buffer(8).
-                rtTexArgEncoder = fn.makeArgumentEncoder(bufferIndex: 8)
-                print("[RT] rtKernel pipeline ready (texArgEncoder len=\(rtTexArgEncoder?.encodedLength ?? 0))")
-                flushPSOBinaryArchive()
-                return pso
-            }
-            catch {
-                print("[RT] pipeline state error: \(error)")
-                if !rtPipelineBuildFailed {
-                    rtPipelineBuildFailed = true
-                    print("[RT] disabling RT for this session after pipeline build failure")
-                }
-                return nil
-            }
-        }
-
-        @MainActor
-        private func ensureRTBlendPipeline(device: MTLDevice) -> MTLComputePipelineState? {
-            if let rtBlendPipelineState { return rtBlendPipelineState }
-            if rtPipelineBuildFailed { return nil }
-            guard let lib = makeRTLibrary(device: device), let fn = lib.makeFunction(name: "blendRT") else {
-                print("[RT] failed to create blendRT")
-                if !rtPipelineBuildFailed {
-                    rtPipelineBuildFailed = true
-                    print("[RT] disabling RT for this session after pipeline build failure")
-                }
-                return nil
-            }
-            do { let pso = try makeComputePipelineState(device: device, function: fn, maxThreads: Self.rtMaxThreadsPerThreadgroup); rtBlendPipelineState = pso; print("[RT] blendRT pipeline ready"); flushPSOBinaryArchive(); return pso }
-            catch {
-                print("[RT] blend pipeline state error: \(error)")
-                if !rtPipelineBuildFailed {
-                    rtPipelineBuildFailed = true
-                    print("[RT] disabling RT for this session after pipeline build failure")
-                }
-                return nil
-            }
-        }
-
-
-        @MainActor
-        private func ensureRTAccumPipeline(device: MTLDevice) -> MTLComputePipelineState? {
-            if let rtAccumPipelineState { return rtAccumPipelineState }
-            if rtPipelineBuildFailed { return nil }
-            guard let lib = makeRTLibrary(device: device), let fn = lib.makeFunction(name: "accumulateRT") else {
-                print("[RT] failed to create accumulateRT")
-                if !rtPipelineBuildFailed {
-                    rtPipelineBuildFailed = true
-                    print("[RT] disabling RT for this session after pipeline build failure")
-                }
-                return nil
-            }
-            do { let pso = try makeComputePipelineState(device: device, function: fn, maxThreads: Self.rtMaxThreadsPerThreadgroup); rtAccumPipelineState = pso; print("[RT] accumulateRT pipeline ready clamp=3x3-strict"); flushPSOBinaryArchive(); return pso }
-            catch {
-                print("[RT] accumulate pipeline state error: \(error)")
-                if !rtPipelineBuildFailed {
-                    rtPipelineBuildFailed = true
-                    print("[RT] disabling RT for this session after pipeline build failure")
-                }
-                return nil
-            }
-        }
-
-        private static let rtEmissiveCompressionExponent: Float = 0.45
-
-        private static func mappedRTEmissiveIntensityBase(_ authored: Float, maxEV: Float) -> Float {
-            let legacy = min(max(authored, 1.0), 16.0)
-            guard authored > 16.0, maxEV > 0.0 else { return legacy }
-            let compressed = 16.0 * pow(max(authored, 1.0) / 16.0, rtEmissiveCompressionExponent)
-            let ceiling = 16.0 * pow(2.0, max(0.0, min(maxEV, 8.0)))
-            return min(max(compressed, legacy), ceiling)
-        }
-
-        @MainActor
-        private func clearRTAnimatedMaterialCache() {
-            rtAnimatedMaterialCache.removeAll(keepingCapacity: true)
-            rtAnimatedMaterialLRU.removeAll(keepingCapacity: true)
-            rtAnimatedMaterialCacheBytes = 0
-            rtAnimatedMaterialCacheHits = 0
-        }
-
-        @MainActor
-        private func cacheRTAnimatedMaterialState(signature: UInt64) {
-            let byteLimit = 128 * 1024 * 1024
-            guard rtAnimatedMaterialCacheEnabled, rtHasClassicAnimMapMaterials,
-                  signature != 0, let buffer = rtPrimitiveMaterialBuffer,
-                  rtAnimatedMaterialCache[signature] == nil else { return }
-            var cachedBuffer: MTLBuffer? = buffer
-            var records = Data()
-            var runs: [Int] = []
-            if rtCompactMaterialCacheEnabled && buffer.length > byteLimit / 8 {
-                let stride = MemoryLayout<RTPrimitiveMaterial>.stride
-                let count = buffer.length / stride
-                let bytes = buffer.contents()
-                var first = 0
-                while first < count {
-                    var end = first + 1
-                    while end < count && memcmp(bytes.advanced(by: first * stride), bytes.advanced(by: end * stride), stride) == 0 {
-                        end += 1
-                    }
-                    records.append(bytes.advanced(by: first * stride).assumingMemoryBound(to: UInt8.self), count: stride)
-                    runs.append(end - first)
-                    first = end
-                }
-                if records.count + runs.count * MemoryLayout<Int>.stride < buffer.length {
-                    cachedBuffer = nil
-                } else {
-                    records = Data()
-                    runs = []
-                }
-            }
-            let storedBytes = cachedBuffer?.length ?? (records.count + runs.count * MemoryLayout<Int>.stride)
-            guard storedBytes <= byteLimit else { return }
-            while rtAnimatedMaterialLRU.count >= 8 || rtAnimatedMaterialCacheBytes + storedBytes > byteLimit {
-                let oldest = rtAnimatedMaterialLRU.removeFirst()
-                if let removed = rtAnimatedMaterialCache.removeValue(forKey: oldest) {
-                    rtAnimatedMaterialCacheBytes -= removed.cachedBytes
-                }
-            }
-            rtAnimatedMaterialCache[signature] = RTAnimatedMaterialState(
-                buffer: cachedBuffer, recordBytes: records, runLengths: runs, bufferLength: buffer.length,
-                albedoHandles: rtAlbedoHandles, lightmapHandles: rtLightmapHandles,
-                classicLayers: rtClassicLayerHandles, classicRelief: rtClassicReliefHandles,
-                postLightmapLayers: rtPostLightmapLayerHandles, animMapHandles: rtClassicAnimMapHandles,
-                emissive: RTEmissiveLightCache(lights: rtEmissiveLightsCPU,
-                    candidateCount: rtEmissiveLightCandidateCount,
-                    droppedCount: rtEmissiveLightDroppedCount, mapName: currentRTMapName()))
-            rtAnimatedMaterialLRU.append(signature)
-            rtAnimatedMaterialCacheBytes += storedBytes
-            if rtAnimatedMaterialCacheDiagnostics {
-                print("[RT-MATERIAL-CACHE] store signature=\(String(signature, radix: 16)) states=\(rtAnimatedMaterialLRU.count) bytes=\(rtAnimatedMaterialCacheBytes) compact=\(cachedBuffer == nil ? 1 : 0) runs=\(runs.count)")
-                if cachedBuffer == nil, let state = rtAnimatedMaterialCache[signature],
-                   let expanded = expandRTAnimatedMaterialState(state, device: buffer.device) {
-                    precondition(memcmp(buffer.contents(), expanded.contents(), buffer.length) == 0,
-                                 "Compact RT material cache must reconstruct every byte")
-                    print("[RT-MATERIAL-CACHE] byteExact=1 signature=\(String(signature, radix: 16))")
-                }
-            }
-        }
-
-        @MainActor
-        private func expandRTAnimatedMaterialState(_ state: RTAnimatedMaterialState, device: MTLDevice) -> MTLBuffer? {
-            if let buffer = state.buffer { return buffer }
-            guard let buffer = device.makeBuffer(length: state.bufferLength, options: .storageModeShared) else { return nil }
-            buffer.label = "Q3.RT.primitiveMaterials.expanded"
-            let stride = MemoryLayout<RTPrimitiveMaterial>.stride
-            state.recordBytes.withUnsafeBytes { source in
-                guard let base = source.baseAddress else { return }
-                var offset = 0
-                for (index, count) in state.runLengths.enumerated() {
-                    let destination = buffer.contents().advanced(by: offset)
-                    let length = count * stride
-                    memcpy(destination, base.advanced(by: index * stride), stride)
-                    // Doubling copies avoid one Swift loop iteration per triangle.
-                    var written = stride
-                    while written < length {
-                        let chunk = min(written, length - written)
-                        memcpy(destination.advanced(by: written), destination, chunk)
-                        written += chunk
-                    }
-                    offset += length
-                }
-            }
-            return buffer
-        }
-
-        @MainActor
-        private func restoreRTAnimatedMaterialState(signature: UInt64, device: MTLDevice) -> Bool {
-            guard rtAnimatedMaterialCacheEnabled, rtHasClassicAnimMapMaterials,
-                  let state = rtAnimatedMaterialCache[signature],
-                  let buffer = expandRTAnimatedMaterialState(state, device: device) else { return false }
-            rtPrimitiveMaterialBuffer = buffer
-            rtAlbedoHandles = state.albedoHandles
-            rtLightmapHandles = state.lightmapHandles
-            rtClassicLayerHandles = state.classicLayers
-            rtClassicReliefHandles = state.classicRelief
-            rtPostLightmapLayerHandles = state.postLightmapLayers
-            rtClassicAnimMapHandles = state.animMapHandles
-            applyRTEmissiveLightCache(state.emissive, device: device)
-            rtAnimatedMaterialLRU.removeAll { $0 == signature }
-            rtAnimatedMaterialLRU.append(signature)
-            if rtAnimatedMaterialCacheDiagnostics {
-                rtAnimatedMaterialCacheHits += 1
-                if rtAnimatedMaterialCacheHits == 1 || rtAnimatedMaterialCacheHits % 120 == 0 {
-                    print("[RT-MATERIAL-CACHE] hits=\(rtAnimatedMaterialCacheHits) states=\(rtAnimatedMaterialLRU.count) bytes=\(rtAnimatedMaterialCacheBytes)")
-                }
-            }
-            return true
-        }
-
-        @MainActor
-        private func buildRTPrimitiveMaterials(device: MTLDevice,
-                                               primitiveCount: Int,
-                                               log: Bool = true,
-                                               cacheSignature: UInt64 = 0) {
-            let invalid = UInt32.max
-            let invalidMaterial = RTPrimitiveMaterial(
-                albedoSlot: invalid,
-                lightmapSlot: invalid,
-                tcModCount: 0,
-                _pad0: invalid,
-                alphaTcModControl: SIMD4<Float>(0, 0, 0, 0),
-                materialFlags: SIMD4<UInt32>(0, 0, 0, 0),
-                materialParams: SIMD4<Float>(0, 0, 0, 0),
-                tcModTypes: SIMD4<UInt32>(0, 0, 0, 0),
-                tcModParams0: SIMD4<Float>(0, 0, 0, 0),
-                tcModParams1: SIMD4<Float>(0, 0, 0, 0),
-                tcModParams2: SIMD4<Float>(0, 0, 0, 0),
-                tcModParams3: SIMD4<Float>(0, 0, 0, 0),
-                spriteAtlasParams: SIMD4<Float>(0, 0, 0, 0))
-            rtAlbedoHandles = [UInt32](repeating: 0, count: rtMaxAlbedoSlots)
-            rtLightmapHandles = [UInt32](repeating: 0, count: rtMaxLightmapSlots)
-
-            // 2026-06-10: prealloc strategy A — eliminate the 3.9 MB Swift
-            // `[RTPrimitiveMaterial]` intermediate that the old code allocated
-            // every 30 Hz refresh, plus the matching makeBuffer(bytes:)
-            // memcpy from it. Now we allocate the MTLBuffer directly and
-            // write RTPrimitiveMaterial structs into its `.contents()` via
-            // typed pointer. Old code path was: heap-alloc 3.9 MB Swift
-            // array → fill it → makeBuffer(bytes:) copies the 3.9 MB into
-            // Metal-owned memory → release Swift array. Per refresh that's
-            // 2 allocs + 2 memcpys totaling ~7.8 MB; at 30 Hz that's
-            // ~234 MB/s of CPU bandwidth burned on what should be a single
-            // in-place buffer fill. Strategy A still allocates a fresh
-            // MTLBuffer per refresh (safe — Metal refcounts the old buffer
-            // until any in-flight GPU read finishes), but eliminates the
-            // Swift-array intermediate. If perf data later shows the per-
-            // refresh MTLBuffer alloc itself is the cost, escalate to
-            // strategy B: triple-buffer rotation + frame-fence sync.
-            // Overlay records share this immutable buffer and its cache lifetime.
-            // At most one extra record per draw; base records remain primitive-indexed.
-            let allDrawCount = Int(Q3MetalRenderer_GetWorldAllDrawCommandCount())
-            let layerDrawCount = Q3MetalRenderer_GetWorldAllDrawCommands().map { pointer in
-                UnsafeBufferPointer(start: pointer, count: allDrawCount).reduce(0) { count, draw in
-                    count + ((draw.flags & (UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS) |
-                                           UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_POST_LIGHTMAP_LAYERS) |
-                                           UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER))) != 0 ? 1 : 0)
-                }
-            } ?? 0
-            let materialCapacity = primitiveCount + layerDrawCount
-            let bufferLength = materialCapacity * MemoryLayout<RTPrimitiveMaterial>.stride
-            guard let buffer = device.makeBuffer(length: max(1, bufferLength),
-                                                  options: .storageModeShared) else {
-                rtPrimitiveMaterialBuffer = nil
-                return
-            }
-            buffer.label = "Q3.RT.primitiveMaterials"
-            let materials = buffer.contents().bindMemory(to: RTPrimitiveMaterial.self,
-                                                          capacity: materialCapacity)
-            // Include unused overlay capacity so cached bytes are deterministic.
-            for i in 0..<materialCapacity {
-                materials[i] = invalidMaterial
-            }
-            rtPrimitiveMaterialBuffer = buffer
-
-            guard let drawsPtr = Q3MetalRenderer_GetWorldAllDrawCommands() else {
-                // Buffer already populated with invalid; no further work.
-                rtEmissiveLightsCPU.removeAll(keepingCapacity: true)
-                rtEmissiveLightCount = 0
-                rtEmissiveLightCandidateCount = 0
-                rtEmissiveLightDroppedCount = 0
-                _ = ensureRTEmissiveLightBuffer(device: device, mapName: currentRTMapName())
-                return
-            }
-
-            let drawCount = Int(Q3MetalRenderer_GetWorldAllDrawCommandCount())
-            let draws = UnsafeBufferPointer(start: drawsPtr, count: drawCount).filter {
-                ($0.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_INLINE_MODEL)) == 0
-            }
-            let classicLayersBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)
-            rtClassicLayerHandles.removeAll(keepingCapacity: true)
-            rtClassicReliefHandles.removeAll(keepingCapacity: true)
-            rtPostLightmapLayerHandles.removeAll(keepingCapacity: true)
-            rtClassicAnimMapHandles.removeAll(keepingCapacity: true)
-            let classicAnimMapBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)
-            rtHasClassicAnimMapMaterials = draws.contains { ($0.flags & classicAnimMapBit) != 0 }
-            for draw in draws where (draw.flags & classicAnimMapBit) != 0 {
-                if let stage = Self.rtRepresentativeStage(for: draw), stage.useLightmap == 0 {
-                    rtClassicAnimMapHandles.insert(stage.textureHandle)
-                }
-            }
-            for draw in draws where (draw.flags & classicLayersBit) != 0 ||
-                (rtWaterEnabled && (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0) {
-                if let stage = Self.rtRepresentativeStage(for: draw), stage.useLightmap == 0 {
-                    rtClassicLayerHandles.insert(stage.textureHandle)
-                }
-            }
-            var nextLayerRecord = primitiveCount
-            var lastWaterLayerByFirstIndex: [UInt32: Int] = [:]
-            var lastLayerByFirstIndex: [UInt32: Int] = [:]
-            var lastPostLightmapLayerByFirstIndex: [UInt32: Int] = [:]
-            var postLightmapRecordCount = 0
-            let worldVertexCount = Int(Q3MetalRenderer_GetWorldVertexCount())
-            let worldIndexCount = Int(Q3MetalRenderer_GetWorldIndexCount())
-            let worldVerticesPtr = Q3MetalRenderer_GetWorldVertices()
-            let worldIndicesPtr = Q3MetalRenderer_GetWorldIndices()
-            let worldVertices = worldVerticesPtr.map { UnsafeBufferPointer(start: $0, count: worldVertexCount) }
-            let worldIndices = worldIndicesPtr.map { UnsafeBufferPointer(start: $0, count: worldIndexCount) }
-
-            struct EmissiveCandidate {
-                let light: RTEmissiveLightGPU
-                let score: Float
-                let materialHandle: UInt32
-                let area: Float
-            }
-
-            struct EmissiveAuditRow {
-                var name: String
-                var authored: Float
-                var legacy: Float
-                var mapped: Float
-                var scale: Float
-                var direct: Float
-                var sampleTexture: Bool
-                var radianceScale: Float
-                var avg: SIMD3<Float>
-                var radiance: SIMD3<Float>
-                var draws: Int
-                var triangles: Int
-                var candidateTriangles: Int
-                var selectedTriangles: Int
-                var candidateArea: Float
-                var selectedArea: Float
-                var score: Float
-                var selectedScore: Float
-            }
-
-            var emissiveCandidates: [EmissiveCandidate] = []
-            var emissiveAuditRows: [UInt32: EmissiveAuditRow] = [:]
-
-            func worldPos(_ vertex: Q3MetalWorldVertex) -> SIMD3<Float> {
-                SIMD3<Float>(vertex.position.0, vertex.position.1, vertex.position.2)
-            }
-
-            func worldNormal(_ vertex: Q3MetalWorldVertex) -> SIMD3<Float> {
-                SIMD3<Float>(vertex.normal.0, vertex.normal.1, vertex.normal.2)
-            }
-
-            func appendEmissiveCandidate(tri: Int,
-                                         materialHandle: UInt32,
-                                         radiance: SIMD3<Float>,
-                                         sampleTexture: Bool) {
-                guard radiance.x > 0 || radiance.y > 0 || radiance.z > 0,
-                      let worldVertices,
-                      let worldIndices,
-                      tri >= 0,
-                      tri * 3 + 2 < worldIndexCount else { return }
-                let vi0 = Int(worldIndices[tri * 3 + 0])
-                let vi1 = Int(worldIndices[tri * 3 + 1])
-                let vi2 = Int(worldIndices[tri * 3 + 2])
-                guard vi0 >= 0, vi0 < worldVertexCount,
-                      vi1 >= 0, vi1 < worldVertexCount,
-                      vi2 >= 0, vi2 < worldVertexCount else { return }
-                let p0 = worldPos(worldVertices[vi0])
-                var p1 = worldPos(worldVertices[vi1])
-                var p2 = worldPos(worldVertices[vi2])
-                var edge1 = p1 - p0
-                var edge2 = p2 - p0
-                var crossN = simd_cross(edge1, edge2)
-                let doubleArea = simd_length(crossN)
-                guard doubleArea > 0.001 else { return }
-                let avgN = worldNormal(worldVertices[vi0]) +
-                           worldNormal(worldVertices[vi1]) +
-                           worldNormal(worldVertices[vi2])
-                if simd_length_squared(avgN) > 1.0e-8 && simd_dot(crossN, avgN) < 0 {
-                    swap(&p1, &p2)
-                    edge1 = p1 - p0
-                    edge2 = p2 - p0
-                    crossN = simd_cross(edge1, edge2)
-                }
-                let area = max(0.5 * simd_length(crossN), 0.0005)
-                let luma = max(simd_dot(radiance, SIMD3<Float>(0.2126, 0.7152, 0.0722)), 0.0)
-                guard luma > 0 else { return }
-                let score = luma * area
-                let light = RTEmissiveLightGPU(
-                    p0Area: SIMD4<Float>(p0.x, p0.y, p0.z, area),
-                    edge1Weight: SIMD4<Float>(edge1.x, edge1.y, edge1.z, score),
-                    edge2Primitive: SIMD4<Float>(edge2.x, edge2.y, edge2.z, Float(tri)),
-                    // w < 0 means kernel should sample the actual emissive
-                    // texture at the chosen triangle UV; abs(luma) is still
-                    // available for diagnostics if needed.
-                    colorIntensity: SIMD4<Float>(radiance.x, radiance.y, radiance.z, sampleTexture ? -luma : luma))
-                emissiveCandidates.append(EmissiveCandidate(light: light,
-                                                            score: score,
-                                                            materialHandle: materialHandle,
-                                                            area: area))
-                if var row = emissiveAuditRows[materialHandle] {
-                    row.candidateTriangles += 1
-                    row.candidateArea += area
-                    row.score += score
-                    emissiveAuditRows[materialHandle] = row
-                }
-            }
-
-            /* Pick the 16 most important handles by covered triangle count,
-             * not the first 16 encountered. The first-come table made large
-             * late BSP surfaces fall back to normal debug magenta/cyan while
-             * tiny early detail draws consumed slots. */
-            var albedoWeights: [UInt32: Int] = [:]
-            var lightmapWeights: [UInt32: Int] = [:]
-            let fogOnlyBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_FOG_ONLY)
-            let portalBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_PORTAL)
-            let skipPortalDraws = rtPortalMaterialExclusionActive
-
-            for draw in draws where draw.indexCount >= 3 {
-                if (draw.flags & fogOnlyBit) != 0 { continue }
-                if skipPortalDraws && (draw.flags & portalBit) != 0 { continue }
-                guard let stage = Self.rtRepresentativeStage(for: draw) else { continue }
-                let triCount = max(1, Int(draw.indexCount / 3))
-                let isClassicLayer = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0
-                let isPostLightmapLayer = Self.isRTPostLightmapLayer(stage, drawFlags: draw.flags)
-                let isClassicAnimMap = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0
-                let isWater = rtWaterEnabled && (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0
-                let materialHandle = pbrMaterialsEnabled && !isWater && !isClassicLayer && !isPostLightmapLayer && !isClassicAnimMap
-                    ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
-                if stage.useLightmap == 0 && stage.textureHandle != 0 {
-                    albedoWeights[materialHandle, default: 0] += triCount
-                }
-                if draw.lightmapTextureHandle != 0 {
-                    lightmapWeights[draw.lightmapTextureHandle, default: 0] += triCount
-                }
-            }
-
-            func topHandles(_ weights: [UInt32: Int], limit: Int) -> [UInt32] {
-                Array(weights.sorted { lhs, rhs in
-                    if lhs.value != rhs.value { return lhs.value > rhs.value }
-                    return lhs.key < rhs.key
-                }.prefix(limit).map { $0.key })
-            }
-
-            let topAlbedos = topHandles(albedoWeights, limit: rtMaxAlbedoSlots)
-            let topLightmaps = topHandles(lightmapWeights, limit: rtMaxLightmapSlots)
-            for (i, h) in topAlbedos.enumerated() {
-                rtAlbedoHandles[i] = h
-                _ = texture(for: h, device: device)
-            }
-            for (i, h) in topLightmaps.enumerated() {
-                rtLightmapHandles[i] = h
-                _ = texture(for: h, device: device)
-            }
-            var roughnessMapSlots = Set<UInt32>()
-            var metallicMapSlots = Set<UInt32>()
-            for (i, h) in topAlbedos.enumerated() {
-                let slot = UInt32(i)
-                if pbrAuthoredRoughnessTexture(for: h) != nil {
-                    roughnessMapSlots.insert(slot)
-                }
-                if pbrAuthoredMetallicTexture(for: h) != nil {
-                    metallicMapSlots.insert(slot)
-                }
-            }
-            let albedoSlots = Dictionary(uniqueKeysWithValues: topAlbedos.enumerated().map { (UInt32($0.offset), $0.element) }.map { ($0.1, $0.0) })
-            let lightmapSlots = Dictionary(uniqueKeysWithValues: topLightmaps.enumerated().map { (UInt32($0.offset), $0.element) }.map { ($0.1, $0.0) })
-
-            // A carrier is transparent only when all validated stage bindings
-            // are available. Never publish a partial crossfade chain.
-            let carrierBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_ADDITIVE_CARRIER)
-            var carrierHandlesByFirstIndex: [UInt32: [UInt32]] = [:]
-            var carrierExpectedCountByFirstIndex: [UInt32: Int] = [:]
-            for draw in draws where draw.indexCount >= 3 && (draw.flags & carrierBit) != 0 {
-                if let stage = Self.rtRepresentativeStage(for: draw), stage.useLightmap == 0 {
-                    carrierHandlesByFirstIndex[draw.firstIndex, default: []].append(stage.textureHandle)
-                    carrierExpectedCountByFirstIndex[draw.firstIndex] =
-                        (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_TWO_STAGE_CARRIER)) != 0 ? 2 : 3
-                }
-            }
-            let validCarrierFirstIndices: Set<UInt32> = Set(carrierHandlesByFirstIndex.compactMap { firstIndex, handles in
-                handles.count == carrierExpectedCountByFirstIndex[firstIndex] && handles.allSatisfy({ albedoSlots[$0] != nil }) ? firstIndex : nil
-            })
-            if log && validCarrierFirstIndices.count != carrierHandlesByFirstIndex.count {
-                print("[RT-FLAME] incomplete stage bindings surfaces=\(carrierHandlesByFirstIndex.count - validCarrierFirstIndices.count); raster-preserve fallback remains unverified")
-            }
-            var waterHandlesByFirstIndex: [UInt32: [UInt32]] = [:]
-            var unsupportedWaterWaves = Set<UInt32>()
-            for draw in draws where (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0 {
-                if let stage = Self.rtRepresentativeStage(for: draw) {
-                    waterHandlesByFirstIndex[draw.firstIndex, default: []].append(stage.textureHandle)
-                    if stage.deformWaveFunc != 0 && stage.deformWaveFunc != 1 {
-                        unsupportedWaterWaves.insert(draw.firstIndex)
-                    }
-                }
-            }
-            let validWaterFirstIndices = Set(waterHandlesByFirstIndex.compactMap { first, handles in
-                handles.count == 4 && !unsupportedWaterWaves.contains(first) &&
-                    handles.allSatisfy({ albedoSlots[$0] != nil }) ? first : nil
-            })
-            var assigned = 0
-            var skippedOverwrite = 0
-            for draw in draws where draw.indexCount >= 3 {
-                if (draw.flags & fogOnlyBit) != 0 { continue }
-                if skipPortalDraws && (draw.flags & portalBit) != 0 { continue }
-                guard let stage = Self.rtRepresentativeStage(for: draw) else { continue }
-                let skyFlagBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_SKY)
-                let isSkyDraw = (draw.flags & skyFlagBit) != 0
-                let isClassicLayer = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0
-                let isPostLightmapLayer = Self.isRTPostLightmapLayer(stage, drawFlags: draw.flags)
-                let isClassicAnimMap = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0
-                let isWater = rtWaterEnabled && (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0
-                let materialHandle = pbrMaterialsEnabled && !isWater && !isClassicLayer && !isPostLightmapLayer && !isClassicAnimMap
-                    ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
-                if (draw.flags & carrierBit) != 0 && !validCarrierFirstIndices.contains(draw.firstIndex) { continue }
-                let aSlotOptional = albedoSlots[materialHandle]
-                let lSlotOptional = lightmapSlots[draw.lightmapTextureHandle]
-                guard stage.useLightmap == 0 else { continue }
-                // Task 1 RT fallback: an opaque world primitive only needs its
-                // original/base Q3 texture slot. If its lightmap did not make the
-                // bounded RT lightmap table, keep the material valid and let
-                // the kernel shade it with the ambient floor instead of dropping to
-                // transparent/debug fallback.
-                if !isSkyDraw && aSlotOptional == nil { continue }
-                let aSlot = aSlotOptional ?? 0
-                let lSlot = lSlotOptional ?? invalid
-                if isWater && validWaterFirstIndices.contains(draw.firstIndex) {
-                    let firstTri = Int(draw.firstIndex / 3)
-                    let end = min(firstTri + Int(draw.indexCount / 3), primitiveCount)
-                    guard firstTri < end else { continue }
-                    let chain = Self.fillTcMods(stage)
-                    var layer = invalidMaterial
-                    layer.albedoSlot = aSlot
-                    layer.materialFlags.w = 3 // Complete authored RT water chain.
-                    layer.materialParams.y = Float(Self.worldBlendClass(for: stage))
-                    layer.tcModCount = UInt32(max(0, min(Int(chain.count), 4)))
-                    layer.tcModTypes = SIMD4(stage.tcMods.0.type, stage.tcMods.1.type, stage.tcMods.2.type, stage.tcMods.3.type)
-                    layer.tcModParams0 = chain.p0
-                    layer.tcModParams1 = chain.p1
-                    layer.tcModParams2 = chain.p2
-                    layer.tcModParams3 = chain.p3
-                    layer.rasterCullMode.x = stage.cullMode
-                    if let previous = lastWaterLayerByFirstIndex[draw.firstIndex] {
-                        guard nextLayerRecord < materialCapacity else { continue }
-                        materials[nextLayerRecord] = layer
-                        if previous == firstTri {
-                            for tri in firstTri..<end { materials[tri]._pad0 = UInt32(nextLayerRecord) }
-                        } else { materials[previous]._pad0 = UInt32(nextLayerRecord) }
-                        lastWaterLayerByFirstIndex[draw.firstIndex] = nextLayerRecord
-                        nextLayerRecord += 1
-                    } else {
-                        for tri in firstTri..<end { materials[tri] = layer }
-                        lastWaterLayerByFirstIndex[draw.firstIndex] = firstTri
-                        assigned += end - firstTri
-                    }
-                    continue
-                }
-                if isPostLightmapLayer {
-                    let firstTri = Int(draw.firstIndex / 3)
-                    let end = min(firstTri + Int(draw.indexCount / 3), primitiveCount)
-                    let isCarrier = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_ADDITIVE_CARRIER)) != 0
-                    guard firstTri < end, (isCarrier || materials[firstTri].albedoSlot != invalid),
-                          nextLayerRecord < materialCapacity else { continue }
-                    // Additive stage textures and UVs belong to the stage, not
-                    // the opaque base's PBR owner or replacement atlas.
-                    let chain = Self.fillTcMods(stage)
-                    var layer = invalidMaterial
-                    layer.albedoSlot = aSlot
-                    layer.tcModCount = UInt32(max(0, min(Int(chain.count), 4)))
-                    layer.tcModTypes = SIMD4<UInt32>(stage.tcMods.0.type, stage.tcMods.1.type,
-                                                    stage.tcMods.2.type, stage.tcMods.3.type)
-                    layer.tcModParams0 = chain.p0
-                    layer.tcModParams1 = chain.p1
-                    layer.tcModParams2 = chain.p2
-                    layer.tcModParams3 = chain.p3
-                    layer.materialParams.y = 5
-                    layer.rasterCullMode.x = stage.cullMode
-                    layer.postLightmapLayer = SIMD4(invalid, stage.rgbGen,
-                                                    stage.rgbWaveFunc, stage.wrapClampMode)
-                    layer.postLightmapWaveParams = SIMD4(stage.rgbWaveBase, stage.rgbWaveAmp,
-                                                         stage.rgbWavePhase, stage.rgbWaveFreq)
-                    if isCarrier && materials[firstTri].albedoSlot == invalid {
-                        // The first additive stage is the carrier's primitive
-                        // root. Later stages link separately from the classic
-                        // alpha-mask chain and preserve current animMap handles.
-                        layer.additiveCarrier.x = 1
-                        layer.materialFlags.w = 1
-                        for tri in firstTri..<end { materials[tri] = layer }
-                        assigned += end - firstTri
-                        continue
-                    }
-                    let record = nextLayerRecord
-                    materials[record] = layer
-                    if let previous = lastPostLightmapLayerByFirstIndex[draw.firstIndex] {
-                        materials[previous].postLightmapLayer.x = UInt32(record)
-                    } else {
-                        for tri in firstTri..<end { materials[tri].postLightmapLayer.x = UInt32(record) }
-                    }
-                    lastPostLightmapLayerByFirstIndex[draw.firstIndex] = record
-                    rtPostLightmapLayerHandles.insert(materialHandle)
-                    nextLayerRecord += 1
-                    postLightmapRecordCount += 1
-                    if log && postLightmapRecordCount <= 8 {
-                        print("[RT-POST-LAYERS] firstIndex=\(draw.firstIndex) record=\(record) handle=\(materialHandle) name='\(textureNameForLog(materialHandle))' rgbGen=\(stage.rgbGen) waveFunc=\(stage.rgbWaveFunc) wave=\(layer.postLightmapWaveParams) tcMods=\(layer.tcModCount) clamp=\(stage.wrapClampMode)")
-                    }
-                    continue
-                }
-                let roughnessSlot = !isClassicLayer && !isClassicAnimMap && roughnessMapSlots.contains(aSlot) ? aSlot : invalid
-                let metallicSlot = !isClassicLayer && !isClassicAnimMap && metallicMapSlots.contains(aSlot) ? aSlot : invalid
-                let blendMode = Self.worldBlendClass(for: stage)
-                let isEmissive = (blendMode == 1 || blendMode == 5)
-                // P3: per-material roughness/metallic for the kernel's
-                // reflection gate. PBR constants when authored; otherwise a
-                // matte dielectric default so reflections stay off.
-                var rtRough: Float = 0.85
-                var rtMetal: Float = 0.0
-                // Increment 1 (HDR emissive): feed AUTHORED emissive intensity
-                // into the RT HDR color when r_rt_emissive > 0. Legacy default
-                // (cvar 0) keeps the additive-stage albedo*0.8 fake. When the
-                // cvar is >0 and the material has an authored emissive map, the
-                // kernel samples texTable.emissive[albedoSlot] and multiplies by
-                // this material's authored tint/intensity.
-                let rtEmissiveScale = Q3_RTEmissive()
-                let authoredRTEmissive = rtEmissiveScale > 0
-                var rtEmissiveActive = authoredRTEmissive ? false : isEmissive
-                var rtEmissiveIntensity: Float = (!authoredRTEmissive && isEmissive) ? 0.8 : 0.0
-                var rtEmissiveTintMode = SIMD4<Float>(1, 1, 1, 0)
-                var rtAuthoredEmissiveForNEE = false
-                var rtEmissiveNEERadianceScale: Float = 1.0
-                var rtEmissiveNEESamplesTexture = false
-                var rtEmissiveNEEAverage = SIMD3<Float>(1, 1, 1)
-                let rtEmissiveMaxEV = Q3_RTEmissiveMaxEV()
-                var rtAuthoredEmissiveRaw: Float = 0.0
-                var rtLegacyEmissiveIntensity: Float = 0.0
-                var rtMappedEmissiveIntensity: Float = 0.0
-                // logEnabled: false — this 30 Hz RT prepass runs before any
-                // draw and was poisoning the one-shot world-atlas log with
-                // atlasTime=0.000 entries (dedup set is shared).
-                let rtAtlasParams = (isClassicLayer || isClassicAnimMap) ? SIMD4<Float>(repeating: 0) : pbrSpriteAtlasParams(for: materialHandle, atlasTime: 0, logEnabled: false)
-                if !isClassicLayer, !isClassicAnimMap, !pbrAtlasRequiresClassicFallback(materialHandle),
-                   let matPtr = Q3MetalRenderer_GetPBRMaterial(materialHandle) {
-                    let m = matPtr.pointee
-                    if m.roughness_constant >= 0 { rtRough = m.roughness_constant }
-                    if m.metallic_constant >= 0 { rtMetal = m.metallic_constant }
-                    if authoredRTEmissive {
-                        let authored = m.emissive_intensity
-                        // A declared but missing map is not a white area light.
-                        // Constant-only emitters remain valid; map-backed emitters
-                        // participate only after the actual emissive texture loads.
-                        let loadedEmissive = pbrEmissiveTexture(for: materialHandle) != nil
-                        if (m.emissive == nil && authored > 0) || loadedEmissive {
-                            rtEmissiveActive = true
-                            rtAuthoredEmissiveForNEE = true
-                            let emissivePath = m.emissive.map { String(cString: $0) }
-                            let hasCanonicalEmissiveMap = emissivePath.map { Self.isCanonicalEmissivePath($0) } ?? false
-                            if hasCanonicalEmissiveMap {
-                                rtEmissiveNEESamplesTexture = true
-                                rtEmissiveNEEAverage = pbrEmissiveAverage(for: materialHandle) ?? SIMD3<Float>(1, 1, 1)
-                                if let cName = Q3MetalRenderer_GetTextureName(materialHandle) {
-                                    let materialName = String(cString: cName).lowercased()
-                                    if materialName.contains("metaldemonkillblock") ||
-                                        materialName.contains("demon_block15fx") {
-                                        /* q3dm1's medallion renders as a green
-                                         * plasma emblem, but the Remix sidecar
-                                         * for the underlying demon plaque stores
-                                         * a low-saturation emissive mask. Preserve
-                                         * the live authored hue for area-light NEE
-                                         * so the spill matches the visible source. */
-                                        rtEmissiveNEEAverage = SIMD3<Float>(0.02, 0.85, 0.10)
-                                    }
-                                }
-                            }
-                            /* Stage24 area lights need a triangle-average
-                             * emissive color. For map-backed materials, use an
-                             * ImageIO downsampled average of the actual DDS so
-                             * mostly-black masks do not act like solid white
-                             * panels in the light picker. When a material has
-                             * no canonical emissive mask, keep only a weak
-                             * constant fallback; broad invisible intensity-only
-                             * records otherwise dominate the 64-light cap. */
-                            rtEmissiveNEERadianceScale = hasCanonicalEmissiveMap ? 1.0 : 0.05
-                            rtAuthoredEmissiveRaw = authored
-                            rtLegacyEmissiveIntensity = min(max(authored, 1.0), 16.0)
-                            rtMappedEmissiveIntensity = Self.mappedRTEmissiveIntensityBase(authored, maxEV: rtEmissiveMaxEV)
-                            // Stage27: preserve the old authored ordering below
-                            // 16, then compress high Remix radiance instead of
-                            // crushing every strong emitter to one flat value.
-                            // Set r_rt_emissive_maxev 0 to reproduce the former
-                            // hard min(max(authored,1),16) ceiling exactly.
-                            rtEmissiveIntensity = rtMappedEmissiveIntensity * rtEmissiveScale
-                            if m.has_emissive_color != 0 {
-                                rtEmissiveTintMode = SIMD4<Float>(m.emissive_color_r, m.emissive_color_g, m.emissive_color_b, 1)
-                            } else {
-                                rtEmissiveTintMode = SIMD4<Float>(1, 1, 1, 1)
-                            }
-                        }
-                    }
-                }
-                let rtEmissiveRadiance = SIMD3<Float>(
-                    rtEmissiveTintMode.x,
-                    rtEmissiveTintMode.y,
-                    rtEmissiveTintMode.z) * rtEmissiveIntensity * rtEmissiveNEERadianceScale * rtEmissiveNEEAverage
-                if rtAuthoredEmissiveForNEE {
-                    let name = textureNameForLog(materialHandle)
-                    let triCountForAudit = Int(draw.indexCount / 3)
-                    let row = emissiveAuditRows[materialHandle]
-                    emissiveAuditRows[materialHandle] = EmissiveAuditRow(
-                        name: row?.name ?? name,
-                        authored: max(row?.authored ?? 0.0, rtAuthoredEmissiveRaw),
-                        legacy: max(row?.legacy ?? 0.0, rtLegacyEmissiveIntensity),
-                        mapped: max(row?.mapped ?? 0.0, rtMappedEmissiveIntensity),
-                        scale: rtEmissiveScale,
-                        direct: max(row?.direct ?? 0.0, rtEmissiveIntensity),
-                        sampleTexture: (row?.sampleTexture ?? false) || rtEmissiveNEESamplesTexture,
-                        radianceScale: rtEmissiveNEERadianceScale,
-                        avg: rtEmissiveNEEAverage,
-                        radiance: rtEmissiveRadiance,
-                        draws: (row?.draws ?? 0) + 1,
-                        triangles: (row?.triangles ?? 0) + triCountForAudit,
-                        candidateTriangles: row?.candidateTriangles ?? 0,
-                        selectedTriangles: row?.selectedTriangles ?? 0,
-                        candidateArea: row?.candidateArea ?? 0.0,
-                        selectedArea: row?.selectedArea ?? 0.0,
-                        score: row?.score ?? 0.0,
-                        selectedScore: row?.selectedScore ?? 0.0)
-                }
-                let firstTri = Int(draw.firstIndex / 3)
-                let triCount = Int(draw.indexCount / 3)
-                guard firstTri < primitiveCount else { continue }
-                let end = min(firstTri + triCount, primitiveCount)
-                let chain = worldTcModChain(for: stage, drawFlags: draw.flags)
-                let tcCount = UInt32(max(0, min(Int(chain.count), 4)))
-                let tcTypes = SIMD4<UInt32>(
-                    tcCount > 0 ? UInt32(max(0, Int(stage.tcMods.0.type))) : 0,
-                    tcCount > 1 ? UInt32(max(0, Int(stage.tcMods.1.type))) : 0,
-                    tcCount > 2 ? UInt32(max(0, Int(stage.tcMods.2.type))) : 0,
-                    tcCount > 3 ? UInt32(max(0, Int(stage.tcMods.3.type))) : 0)
-                let alphaThreshold = Self.alphaTestThreshold(for: stage.alphaFunc)
-                // Animated/layered/alpha materials need stage-specific height UVs.
-                // Keep those unchanged until their material ownership is verified.
-                let classicRelief = isClassicReliefStage(stage, drawFlags: draw.flags)
-                if classicRelief { rtClassicReliefHandles.insert(materialHandle) }
-                let heightEligible = pbrMaterialsEnabled && !isSkyDraw && !isClassicAnimMap &&
-                    ((!isClassicLayer && blendMode == 0) || classicRelief) &&
-                    alphaThreshold == 0 && stage.tcGen == 0 && tcCount == 0 && rtAtlasParams.x <= 0.5
-                let heightScale: Float = heightEligible ? Q3_PBRParallaxScale() : 0
-                let heightSlot = heightScale > 0.0001 && pbrHeightTexture(for: materialHandle) != nil
-                    ? aSlot : invalid
-                var displacementRange = SIMD4<Float>.zero
-                let displacementFactor = Q3_PBRDisplacementFactor()
-                if heightSlot != invalid, displacementFactor > 0,
-                   let paths = Q3MetalRenderer_GetPBRMaterial(materialHandle) {
-                    let m = paths.pointee
-                    if m.displace_in >= 0 || m.displace_out >= 0 {
-                        let inward = max(0, m.displace_in) * displacementFactor
-                        let outward = max(0, m.displace_out) * displacementFactor
-                        if inward.isFinite && outward.isFinite && (inward + outward).isFinite {
-                            displacementRange = SIMD4<Float>(inward, outward, 1, 0)
-                            if ProcessInfo.processInfo.environment["Q3_DIAG_GPU_ERRORS"] == "1" {
-                                print("[RT-HEIGHT] handle=\(materialHandle) in=\(inward) out=\(outward) factor=\(displacementFactor)")
-                            }
-                        }
-                    }
-                }
-                let normalTexture = Q3_RTNormalScale() > 0 && !isClassicAnimMap && (!isClassicLayer || classicRelief)
-                    ? pbrNormalTexture(for: materialHandle, allowGenericFallback: false) : nil
-                let layerMaterial = RTPrimitiveMaterial(
-                    albedoSlot: aSlot,
-                    lightmapSlot: lSlot,
-                    tcModCount: tcCount,
-                    _pad0: invalid,
-                    alphaTcModControl: SIMD4<Float>(alphaThreshold, Float(tcCount), (isClassicLayer || isClassicAnimMap) ? Float(stage.rgbGen) : 0, 0),
-                    // flags: x=sky, y=emissive, z=alpha-test; w=1 translucent,
-                    // 2 raster water fallback, 3 complete RT water (built above).
-                    // RT shades blended/translucent world surfaces with partial alpha
-                    // so grates/flames/portals preserve raster behind them.
-                    materialFlags: SIMD4<UInt32>(isSkyDraw ? 1 : 0,
-                                                 rtEmissiveActive ? 1 : 0,
-                                                 alphaThreshold != 0 ? 1 : 0,
-                                                 (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0 ? 2 : (blendMode != 0 ? 1 : 0)),
-                    // .z = roughness, .w = metallic (P3 reflections).
-                    materialParams: SIMD4<Float>(rtEmissiveIntensity, Float(blendMode), rtRough, rtMetal),
-                    tcModTypes: tcTypes,
-                    tcModParams0: chain.p0,
-                    tcModParams1: chain.p1,
-                    tcModParams2: chain.p2,
-                    tcModParams3: chain.p3,
-                    spriteAtlasParams: rtAtlasParams,
-                    pbrSlots: SIMD4<UInt32>(normalTexture != nil ? aSlot : invalid, roughnessSlot, metallicSlot, heightSlot),
-                    rtPBRParams: SIMD4<Float>(heightSlot != invalid ? heightScale : 0, 1, normalDecodeMode(normalTexture), 0),
-                    emissiveTintMode: rtEmissiveTintMode,
-                    rasterCullMode: SIMD4<UInt32>(stage.cullMode, 0, 0, 0),
-                    displacementRange: displacementRange)
-                if isClassicLayer && materials[firstTri].albedoSlot != invalid {
-                    // The validated stack is opaque base, then three alpha overlays.
-                    // Append each overlay once, shared by all triangles in the surface.
-                    let record = nextLayerRecord
-                    guard record < materialCapacity else { continue }
-                    materials[record] = layerMaterial
-                    if let previous = lastLayerByFirstIndex[draw.firstIndex] {
-                        materials[previous]._pad0 = UInt32(record)
-                    } else {
-                        for tri in firstTri..<end { materials[tri]._pad0 = UInt32(record) }
-                    }
-                    lastLayerByFirstIndex[draw.firstIndex] = record
-                    nextLayerRecord += 1
-                    continue
-                }
-                for tri in firstTri..<end {
-                    if materials[tri].albedoSlot == invalid {
-                        materials[tri] = layerMaterial
-                        if rtAuthoredEmissiveForNEE {
-                            appendEmissiveCandidate(tri: tri,
-                                                    materialHandle: materialHandle,
-                                                    radiance: rtEmissiveRadiance,
-                                                    sampleTexture: rtEmissiveNEESamplesTexture)
-                        }
-                        assigned += 1
-                    } else {
-                        skippedOverwrite += 1
-                    }
-                }
-            }
-            // Buffer is already populated; no final makeBuffer(bytes:) copy
-            // needed (that was strategy A's primary win).
-            let sortedEmissive = emissiveCandidates.sorted {
-                if $0.score != $1.score { return $0.score > $1.score }
-                return $0.light.edge2Primitive.w < $1.light.edge2Primitive.w
-            }
-            let selectedEmissive = Array(sortedEmissive.prefix(rtMaxEmissiveLights))
-            for c in selectedEmissive {
-                if var row = emissiveAuditRows[c.materialHandle] {
-                    row.selectedTriangles += 1
-                    row.selectedArea += c.area
-                    row.selectedScore += c.score
-                    emissiveAuditRows[c.materialHandle] = row
-                }
-            }
-            let cappedEmissive = selectedEmissive.map { $0.light }
-            let droppedEmissive = max(0, emissiveCandidates.count - cappedEmissive.count)
-            rtEmissiveLightsCPU = cappedEmissive
-            rtEmissiveLightCount = cappedEmissive.count
-            rtEmissiveLightCandidateCount = emissiveCandidates.count
-            rtEmissiveLightDroppedCount = droppedEmissive
-            let emissiveMap = currentRTMapName()
-            let emissiveCache = RTEmissiveLightCache(lights: cappedEmissive,
-                                                     candidateCount: emissiveCandidates.count,
-                                                     droppedCount: droppedEmissive,
-                                                     mapName: emissiveMap)
-            let sigForEmissiveCache = cacheSignature
-            if !rtHasClassicAnimMapMaterials && sigForEmissiveCache != 0 {
-                if rtEmissiveLightCache.count > 96 {
-                    rtEmissiveLightCache.removeAll(keepingCapacity: true)
-                }
-                rtEmissiveLightCache[sigForEmissiveCache] = emissiveCache
-            }
-            _ = ensureRTEmissiveLightBuffer(device: device, mapName: emissiveMap)
-            cacheRTAnimatedMaterialState(signature: cacheSignature)
-            if !emissiveAuditRows.isEmpty {
-                let auditSig = "\(emissiveMap):\(String(format: "%.3f", Double(Q3_RTEmissive()))):\(String(format: "%.3f", Double(Q3_RTEmissiveMaxEV()))):\(emissiveAuditRows.count):\(emissiveCandidates.count):\(rtEmissiveLightCount)"
-                if auditSig != rtEmissiveAuditLogSignature {
-                    rtEmissiveAuditLogSignature = auditSig
-                    let rows = emissiveAuditRows.sorted {
-                        if $0.value.authored != $1.value.authored { return $0.value.authored > $1.value.authored }
-                        return $0.value.name < $1.value.name
-                    }
-                    let exponent = Self.rtEmissiveCompressionExponent
-                    print("[RT-EMISSIVE-AUDIT] map=\(emissiveMap) scale=\(String(format: "%.3f", Double(Q3_RTEmissive()))) maxEV=\(String(format: "%.3f", Double(Q3_RTEmissiveMaxEV()))) exponent=\(String(format: "%.3f", Double(exponent))) rows=\(rows.count) candidates=\(emissiveCandidates.count) selected=\(rtEmissiveLightCount) feeds=direct:materialParams.x neeWeight:luma*area neeRadiance:materialParams.x_or_cachedRadiance")
-                    for (handle, row) in rows {
-                        let luma = max(simd_dot(row.radiance, SIMD3<Float>(0.2126, 0.7152, 0.0722)), 0.0)
-                        let binding = row.authored > 16.0 && row.legacy >= 16.0
-                        print("[RT-EMISSIVE-AUDIT] handle=\(handle) name='\(row.name)' authored=\(String(format: "%.3f", Double(row.authored))) legacyClamp=\(String(format: "%.3f", Double(row.legacy))) mappedBase=\(String(format: "%.3f", Double(row.mapped))) directIntensity=\(String(format: "%.3f", Double(row.direct))) binding=\(binding ? 1 : 0) sampleTexture=\(row.sampleTexture ? 1 : 0) avg=(\(String(format: "%.3f", Double(row.avg.x))),\(String(format: "%.3f", Double(row.avg.y))),\(String(format: "%.3f", Double(row.avg.z)))) neeRadianceLuma=\(String(format: "%.3f", Double(luma))) draws=\(row.draws) tris=\(row.triangles) candidates=\(row.candidateTriangles) selected=\(row.selectedTriangles) candArea=\(String(format: "%.2f", Double(row.candidateArea))) selArea=\(String(format: "%.2f", Double(row.selectedArea)))")
-                    }
-                }
-            }
-            if log {
-                print("[RT-WATER] enabled=\(rtWaterEnabled ? 1 : 0) completeSurfaces=\(lastWaterLayerByFirstIndex.count) candidateSurfaces=\(waterHandlesByFirstIndex.count) waveVertices=\(rtWaterWaves.count)")
-                print("[RT-LAYERS] map=\(currentRTMapName()) classicTextures=\(rtClassicLayerHandles.count) overlayRecords=\(nextLayerRecord - primitiveCount) surfaces=\(lastLayerByFirstIndex.count)")
-                print("[RT-POST-LAYERS] map=\(currentRTMapName()) records=\(postLightmapRecordCount) surfaces=\(lastPostLightmapLayerByFirstIndex.count) stageTextures=\(rtPostLightmapLayerHandles.count)")
-                let carrierCount = (0..<primitiveCount).reduce(0) { count, tri in
-                    count + (materials[tri].additiveCarrier.x != 0 ? 1 : 0)
-                }
-                print("[RT-FLAME] carrierTriangles=\(carrierCount) materialStride=\(MemoryLayout<RTPrimitiveMaterial>.stride)")
-                var lightmapFallbacks = 0
-                for i in 0..<primitiveCount {
-                    let m = materials[i]
-                    if m.albedoSlot != invalid && m.lightmapSlot == invalid && m.materialFlags.x == 0 {
-                        lightmapFallbacks += 1
-                    }
-                }
-                print("[RT] material table: albedo=\(topAlbedos.count)/\(albedoWeights.count) lightmap=\(topLightmaps.count)/\(lightmapWeights.count) roughness=\(roughnessMapSlots.count)/\(rtMaxAlbedoSlots) metallic=\(metallicMapSlots.count)/\(rtMaxAlbedoSlots) assigned=\(assigned)/\(primitiveCount) originalNoLightmap=\(lightmapFallbacks) skippedOverwrite=\(skippedOverwrite)")
-            }
-        }
-
-        @MainActor
-        private func rtWorldMaterialSignature(worldGeneration: UInt32) -> UInt64 {
-            let drawCount = Q3MetalRenderer_GetWorldAllDrawCommandCount()
-            guard drawCount > 0 else { return 0 }
-            let key = RTMaterialSignatureCacheKey(
-                worldGeneration: worldGeneration,
-                drawCount: drawCount,
-                pbrEmitMaxBits: Self.floatBits(Q3_PBREmissiveIntensityMax()),
-                rtEmitBits: Self.floatBits(Q3_RTEmissive()),
-                rtEmitMaxEVBits: Self.floatBits(Q3_RTEmissiveMaxEV()),
-                pbrBakedLightmaps: UInt32(Q3_PBRBakedLightmaps() != 0 ? 1 : 0),
-                mirrorExclusion: rtPortalMaterialExclusionActive,
-                pbrMaterialsEnabled: pbrMaterialsEnabled,
-                parallaxScaleBits: Self.floatBits(Q3_PBRParallaxScale()),
-                displacementFactorBits: Self.floatBits(Q3_PBRDisplacementFactor()),
-                normalMapsEnabled: Q3_RTNormalScale() > 0,
-                animatedMaterialGeneration: Q3MetalRenderer_GetAnimatedMaterialGeneration())
-            if rtMaterialSignatureCacheKey == key {
-                return rtMaterialSignatureCacheValue
-            }
-            let sig = computeRTWorldMaterialSignature(drawCount: Int(drawCount))
-            if sig != 0 {
-                rtMaterialSignatureCacheKey = key
-                rtMaterialSignatureCacheValue = sig
-            } else {
-                rtMaterialSignatureCacheKey = nil
-                rtMaterialSignatureCacheValue = 0
-            }
-            return sig
-        }
-
-        @MainActor
-        private func computeRTWorldMaterialSignature(drawCount: Int) -> UInt64 {
-            /* Portal mirrors are a raster side-pass. When active, key RT's
-             * material-refresh gate on the same static world-material table
-             * and ignore portal-marked surfaces; the reflected portal pass may
-             * touch animated/off-main materials, but those must not churn the
-             * RT primitive-material cache. */
-            guard let drawsPtr = Q3MetalRenderer_GetWorldAllDrawCommands() else { return 0 }
-            guard drawCount > 0 else { return 0 }
-            let draws = UnsafeBufferPointer(start: drawsPtr, count: drawCount)
-            var h: UInt64 = 0xcbf29ce484222325
-            func mix(_ v: UInt64) {
-                h ^= v
-                h = h &* 0x100000001b3
-            }
-            func mixFloat(_ v: Float) {
-                mix(Self.floatBits(v))
-            }
-            func mixVec4(_ v: SIMD4<Float>) {
-                mixFloat(v.x); mixFloat(v.y); mixFloat(v.z); mixFloat(v.w)
-            }
-            func mixScaled(_ v: Float, scale: Float = 1000.0, clamp: Int = 1_000_000) {
-                mix(UInt64(max(0, min(clamp, Int((v * scale).rounded())))))
-            }
-            mix(pbrMaterialsEnabled ? 1 : 0)
-            mixFloat(Q3_PBRParallaxScale())
-            mixFloat(Q3_PBRDisplacementFactor())
-            mix(Q3_RTNormalScale() > 0 ? 1 : 0)
-            mixScaled(Q3_PBREmissiveIntensityMax(), clamp: 16_000)
-            mixScaled(Q3_RTEmissive(), clamp: 16_000)
-            mixScaled(Q3_RTEmissiveMaxEV(), clamp: 8_000)
-            mix(UInt64(Q3_PBRBakedLightmaps() != 0 ? 1 : 0))
-            let fogOnlyBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_FOG_ONLY)
-            let skyFlagBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_SKY)
-            let portalBit = UInt32(Q3_METAL_WORLD_DRAWFLAG_PORTAL)
-            let skipPortalDraws = rtPortalMaterialExclusionActive
-            mix(skipPortalDraws ? UInt64(0x706f7274616c2d31) : UInt64(0x706f7274616c2d30))
-            for draw in draws where draw.indexCount >= 3 {
-                if (draw.flags & fogOnlyBit) != 0 { continue }
-                if skipPortalDraws && (draw.flags & portalBit) != 0 { continue }
-                guard let stage = Self.rtRepresentativeStage(for: draw) else { continue }
-                let isClassicLayer = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0
-                let isPostLightmapLayer = Self.isRTPostLightmapLayer(stage, drawFlags: draw.flags)
-                let isClassicAnimMap = (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0
-                let materialHandle = pbrMaterialsEnabled && !isClassicLayer && !isPostLightmapLayer && !isClassicAnimMap
-                    ? Self.worldPBRMaterialHandle(for: stage) : stage.textureHandle
-                let blendMode = Self.worldBlendClass(for: stage)
-                let alphaThreshold = Self.alphaTestThreshold(for: stage.alphaFunc)
-                let tcMods = [stage.tcMods.0, stage.tcMods.1, stage.tcMods.2, stage.tcMods.3]
-
-                mix(UInt64(draw.firstIndex))
-                mix(UInt64(draw.indexCount) << 1)
-                mix(UInt64(draw.lightmapTextureHandle) << 2)
-                mix(UInt64(draw.flags) << 3)
-                mix(UInt64((draw.flags & skyFlagBit) != 0 ? 1 : 0) << 4)
-                // `stage.textureHandle` is retargeted every frame for Q3
-                // animMap stages. RT materials are keyed by the stable parent
-                // material handle, so hashing the live frame handle here made
-                // animated off-main/portal-view surfaces rebuild the whole RT
-                // primitive-material table even though the RT material did not
-                // actually change.
-                mix(UInt64(materialHandle != 0 ? materialHandle : stage.textureHandle) << 5)
-                mix(UInt64(materialHandle) << 6)
-                mix(UInt64(stage.pbrMaterialHandle) << 7)
-                mix(UInt64(stage.useLightmap) << 8)
-                mix(UInt64(stage.srcBlend) << 9)
-                mix(UInt64(stage.dstBlend) << 10)
-                mix(UInt64(max(0, blendMode)) << 11)
-                mix(UInt64(stage.tcGen) << 12)
-                mix(UInt64(stage.alphaFunc) << 13)
-                mix(UInt64(stage.tcModCount) << 14)
-                mix(UInt64(stage.cullMode))
-                if isPostLightmapLayer {
-                    mix(UInt64(stage.textureHandle))
-                    mix(UInt64(stage.rgbGen))
-                    mix(UInt64(stage.rgbWaveFunc))
-                    mix(UInt64(stage.wrapClampMode))
-                    mixVec4(SIMD4(stage.rgbWaveBase, stage.rgbWaveAmp,
-                                  stage.rgbWavePhase, stage.rgbWaveFreq))
-                }
-                mixFloat(alphaThreshold)
-                for mod in tcMods {
-                    mix(UInt64(mod.type))
-                    mixVec4(SIMD4<Float>(mod.params.0, mod.params.1, mod.params.2, mod.params.3))
-                }
-            }
-            return h
-        }
-
-        private func entityASMix(_ hash: inout UInt64, _ value: UInt64) {
-            hash ^= value
-            hash &*= 1099511628211
-        }
-
-        private func entityASMixFloat(_ hash: inout UInt64, _ value: Float) {
-            entityASMix(&hash, UInt64(value.bitPattern))
-        }
-
-        private func entityASTopologyHash(indices: UnsafePointer<UInt32>,
-                                          indexCount: Int,
-                                          vertexCount: Int) -> UInt64 {
-            var h: UInt64 = 1469598103934665603
-            entityASMix(&h, UInt64(vertexCount))
-            entityASMix(&h, UInt64(indexCount))
-            let src = UnsafeBufferPointer(start: indices, count: indexCount)
-            for value in src {
-                entityASMix(&h, UInt64(value))
-            }
-            return h
-        }
-
-        private func entityASVertexHash(vertices: UnsafePointer<Q3MetalEntityVertex>,
-                                        vertexCount: Int,
-                                        topologyHash: UInt64) -> UInt64 {
-            var h = topologyHash
-            let src = UnsafeBufferPointer(start: vertices, count: vertexCount)
-            for v in src {
-                entityASMixFloat(&h, v.position.0)
-                entityASMixFloat(&h, v.position.1)
-                entityASMixFloat(&h, v.position.2)
-                entityASMixFloat(&h, v.texCoord.0)
-                entityASMixFloat(&h, v.texCoord.1)
-                entityASMixFloat(&h, v.color.0)
-                entityASMixFloat(&h, v.color.1)
-                entityASMixFloat(&h, v.color.2)
-                entityASMixFloat(&h, v.color.3)
-                entityASMixFloat(&h, v.normal.0)
-                entityASMixFloat(&h, v.normal.1)
-                entityASMixFloat(&h, v.normal.2)
-            }
-            return h
-        }
-
-        private func resetEntityASCache() {
-            entityAccelerationStructure = nil
-            entityASSize = 0
-            entityASDynamicFrameSerial = 0
-            entityASTopologySignature = 0
-            entityASVertexSignature = 0
-        }
-
-        @MainActor
-        private func encodeEntityAccelerationStructureBuild(device: MTLDevice,
-                                                            commandBuffer: MTLCommandBuffer,
-                                                            slot: Int,
-                                                            perfFrame: RTPerfFrame? = nil) -> MTLAccelerationStructure? {
-            let cpuStart = CACurrentMediaTime()
-            defer {
-                if let perfFrame {
-                    perfFrame.cpuEntityASEncodeMs = (CACurrentMediaTime() - cpuStart) * 1000.0
-                }
-            }
-            guard Q3_RTEntities() != 0 || Q3_RTEntityReflections() != 0 || Q3_RTEntityShadows() != 0 else {
-                resetEntityASCache()
-                return nil
-            }
-            if entityASDemandMaintenanceSuspended() {
-                perfFrame?.entityASDemandSuspended = true
-                perfFrame?.entityASDemandGatePass = entityASDemandLastGatePass
-                perfFrame?.entityASDemandSuspendCount = entityASDemandSuspendCount
-                perfFrame?.entityASDemandResumeCount = entityASDemandResumeCount
-                return nil
-            }
-            let clampedSlot = max(0, min(slot, Self.maxInflightFrames - 1))
-            guard device.supportsRaytracing,
-                  let snapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee,
-                  let vb = entityVertexBuffers[clampedSlot],
-                  let ib = entityIndexBuffers[clampedSlot],
-                  let sourceVertices = Q3MetalRenderer_GetEntityVertices(),
-                  let sourceIndices = Q3MetalRenderer_GetEntityIndices() else {
-                resetEntityASCache()
-                return nil
-            }
-            let vertexCount = Int(snapshot.entityVertexCount)
-            let indexCount = Int(snapshot.entityIndexCount)
-            guard vertexCount > 0, indexCount >= 3 else {
-                resetEntityASCache()
-                return nil
-            }
-            let topologySignature = entityASTopologyHash(indices: sourceIndices,
-                                                         indexCount: indexCount,
-                                                         vertexCount: vertexCount)
-            let vertexSignature = entityASVertexHash(vertices: sourceVertices,
-                                                     vertexCount: vertexCount,
-                                                     topologyHash: topologySignature)
-
-            let geomDesc = MTLAccelerationStructureTriangleGeometryDescriptor()
-            geomDesc.vertexBuffer = vb
-            geomDesc.vertexBufferOffset = 0
-            geomDesc.vertexStride = MemoryLayout<GPUEntityVertex>.stride
-            geomDesc.vertexFormat = .float3
-            geomDesc.indexBuffer = ib
-            geomDesc.indexBufferOffset = 0
-            geomDesc.indexType = .uint32
-            geomDesc.triangleCount = indexCount / 3
-            geomDesc.opaque = true
-
-            let asDesc = MTLPrimitiveAccelerationStructureDescriptor()
-            asDesc.geometryDescriptors = [geomDesc]
-            asDesc.usage = [.refit]
-            let sizes = device.accelerationStructureSizes(descriptor: asDesc)
-            let topologyChanged = entityASTopologySignature != topologySignature
-            let vertexUnchanged = entityASVertexSignature == vertexSignature
-            let needsNewAllocation = entityAccelerationStructure == nil || entityASSize < sizes.accelerationStructureSize
-            if !needsNewAllocation,
-               !topologyChanged,
-               vertexUnchanged,
-               entityAccelerationStructure != nil {
-                perfFrame?.entityASSkipped = true
-                entityASSkipLogCounter &+= 1
-                if entityASSkipLogCounter == 1 || entityASSkipLogCounter % 120 == 0 {
-                    print("[RT] skipped entity AS rebuild: slot=\(entityASBufferSlot) vertices=\(vertexCount) indices=\(indexCount)")
-                }
-                return entityAccelerationStructure
-            }
-            if needsNewAllocation {
-                entityAccelerationStructure = device.makeAccelerationStructure(size: sizes.accelerationStructureSize)
-                entityAccelerationStructure?.label = "Q3.RT.entityAS"
-                entityASSize = sizes.accelerationStructureSize
-            }
-            entityASDynamicFrameSerial &+= 1
-            let canRefit = !needsNewAllocation &&
-                           !topologyChanged &&
-                           entityAccelerationStructure != nil &&
-                           entityASDynamicFrameSerial % 2 == 0
-            let scratchLength = canRefit ? sizes.refitScratchBufferSize : sizes.buildScratchBufferSize
-            guard let accel = entityAccelerationStructure,
-                  let scratch = device.makeBuffer(length: max(1, scratchLength), options: .storageModePrivate),
-                  let enc = commandBuffer.makeAccelerationStructureCommandEncoder() else {
-                return nil
-            }
-            scratch.label = canRefit ? "Q3.RT.entityAS.refitScratch" : "Q3.RT.entityAS.scratch"
-            if canRefit {
-                enc.label = "Q3.RT.refitEntityAS"
-                if #available(iOS 16.0, macOS 13.0, tvOS 16.0, *) {
-                    enc.refit(sourceAccelerationStructure: accel,
-                              descriptor: asDesc,
-                              destinationAccelerationStructure: accel,
-                              scratchBuffer: scratch,
-                              scratchBufferOffset: 0,
-                              options: .vertexData)
-                } else {
-                    enc.refit(sourceAccelerationStructure: accel,
-                              descriptor: asDesc,
-                              destinationAccelerationStructure: accel,
-                              scratchBuffer: scratch,
-                              scratchBufferOffset: 0)
-                }
-                perfFrame?.entityASRefit = true
-            } else {
-                enc.label = "Q3.RT.buildEntityAS"
-                enc.build(accelerationStructure: accel,
-                          descriptor: asDesc,
-                          scratchBuffer: scratch,
-                          scratchBufferOffset: 0)
-                perfFrame?.entityASBuilt = true
-            }
-            enc.endEncoding()
-            entityASBufferSlot = clampedSlot
-            entityASTopologySignature = topologySignature
-            entityASVertexSignature = vertexSignature
-            entityASLogCounter &+= 1
-            if !canRefit && (entityASLogCounter == 1 || entityASLogCounter % 120 == 0) {
-                print("[RT] built entity AS: slot=\(clampedSlot) vertices=\(vertexCount) indices=\(indexCount) tris=\(indexCount / 3) size=\(sizes.accelerationStructureSize)")
-            }
-            if canRefit {
-                entityASRefitLogCounter &+= 1
-                if entityASRefitLogCounter == 1 || entityASRefitLogCounter % 120 == 0 {
-                    print("[RT] refit entity AS: slot=\(clampedSlot) vertices=\(vertexCount) indices=\(indexCount) tris=\(indexCount / 3) size=\(sizes.accelerationStructureSize)")
-                }
-            }
-            return accel
-        }
-
-        private struct RTEntityAlbedoBinding {
-            var slot: UInt32
-            var usesPBRAlbedo: Bool
-        }
-
-        @MainActor
-        private func rtAlbedoSlotForEntityHandle(_ handle: UInt32, device: MTLDevice) -> RTEntityAlbedoBinding {
-            let invalid = UInt32.max
-            guard handle != 0 else { return RTEntityAlbedoBinding(slot: invalid, usesPBRAlbedo: false) }
-            // Stage57: resolve authored entity PBR albedo while building the
-            // per-frame primitive-material table, not in the RT shader. The C
-            // bridge uses Stage44's cached handle/name material lookup, so this
-            // is one O(1) probe per unique entity handle and zero per-hit walks.
-            let pbrTexture = pbrAlbedoTexture(for: handle)
-            if let existing = rtAlbedoHandles.firstIndex(of: handle) {
-                return RTEntityAlbedoBinding(slot: UInt32(existing), usesPBRAlbedo: pbrTexture != nil)
-            }
-            guard let spare = rtAlbedoHandles.firstIndex(of: 0) else {
-                return RTEntityAlbedoBinding(slot: invalid, usesPBRAlbedo: false)
-            }
-            rtAlbedoHandles[spare] = handle
-            if pbrTexture == nil {
-                _ = texture(for: handle, device: device)
-            }
-            return RTEntityAlbedoBinding(slot: UInt32(spare), usesPBRAlbedo: pbrTexture != nil)
-        }
-
-        @MainActor
-        private func buildRTEntityPrimitiveMaterials(device: MTLDevice,
-                                                     active: Bool) -> MTLBuffer? {
-            guard active,
-                  let snapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee,
-                  let drawsPtr = Q3MetalRenderer_GetEntityDrawCommands() else {
-                rtEntityPrimitiveMaterialBuffer = nil
-                return nil
-            }
-            let entityIndexCount = Int(snapshot.entityIndexCount)
-            let entityDrawCount = Int(snapshot.entityCommandCount)
-            let primitiveCount = entityIndexCount / 3
-            guard primitiveCount > 0, entityDrawCount > 0 else {
-                rtEntityPrimitiveMaterialBuffer = nil
-                return nil
-            }
-            let bufferLength = primitiveCount * MemoryLayout<RTEntityPrimitiveMaterial>.stride
-            guard let buffer = device.makeBuffer(length: max(1, bufferLength), options: .storageModeShared) else {
-                rtEntityPrimitiveMaterialBuffer = nil
-                return nil
-            }
-            buffer.label = "Q3.RT.entityPrimitiveMaterials"
-            let invalid = UInt32.max
-            let invalidMaterial = RTEntityPrimitiveMaterial(
-                albedoSlot: invalid,
-                flags: 0,
-                _pad0: 0,
-                _pad1: 0,
-                color: SIMD4<Float>(1, 1, 1, 1),
-                params: SIMD4<Float>(0, 0, 0, 0))
-            let materials = buffer.contents().bindMemory(to: RTEntityPrimitiveMaterial.self,
-                                                          capacity: primitiveCount)
-            for i in 0..<primitiveCount {
-                materials[i] = invalidMaterial
-            }
-
-            let draws = UnsafeBufferPointer(start: drawsPtr, count: entityDrawCount)
-            let additiveBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_ADDITIVE)
-            let additiveFullBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_ADDITIVE_FULL)
-            let alphaBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_ALPHA)
-            let filterBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_FILTER)
-            let subtractBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_SUBTRACT)
-            let thirdPersonBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_THIRD_PERSON)
-            let aTestGT0Bit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_ATEST_GT0)
-            let tcGenEnvBit = UInt32(Q3_METAL_ENTITY_DRAWFLAG_TCGEN_ENV)
-            var assignedTriangles = 0
-            var assignedHandles = Set<UInt32>()
-            var assignedPBRTriangles = 0
-            var assignedPBRHandles = Set<UInt32>()
-            assignedHandles.reserveCapacity(min(entityDrawCount, 64))
-            assignedPBRHandles.reserveCapacity(min(entityDrawCount, 64))
-
-            // Build independent caster data first. Additive reflection layers must
-            // not overwrite a base mesh's shadow alpha or turn glows into blockers.
-            var shadowTriangles = 0
-            if Q3_RTEntityShadows() != 0 {
-                let excluded = additiveBit | additiveFullBit | filterBit | subtractBit |
-                    UInt32(Q3_METAL_ENTITY_DRAWFLAG_DEPTHHACK) | UInt32(Q3_METAL_ENTITY_DRAWFLAG_SCENE_POLY)
-                for draw in draws where draw.indexCount >= 3 {
-                    guard (draw.flags & UInt32(Q3_METAL_ENTITY_DRAWFLAG_SHADOW_CASTER)) != 0,
-                          (draw.flags & excluded) == 0 else { continue }
-                    var info = Q3MetalTextureInfo()
-                    var threshold: Float = 0
-                    if Q3MetalRenderer_GetTextureInfo(draw.textureHandle, &info) == 1 {
-                        threshold = Self.alphaTestThreshold(for: info.alphaFunc)
-                    }
-                    if (draw.flags & aTestGT0Bit) != 0 && threshold == 0 { threshold = 0.004 }
-                    if (draw.flags & alphaBit) != 0 && threshold == 0 { continue }
-                    let first = Int(draw.firstIndex / 3)
-                    let end = min(primitiveCount, first + Int(draw.indexCount / 3))
-                    guard first >= 0, first < end else { continue }
-                    let slot = threshold == 0 ? invalid : rtAlbedoSlotForEntityHandle(draw.textureHandle, device: device).slot
-                    // Without the cutout texture, skip rather than cast an opaque card.
-                    if threshold != 0 && slot == invalid { continue }
-                    let shadow = SIMD4<Float>(slot == invalid ? -1 : Float(slot), threshold, 1,
-                        (draw.flags & UInt32(Q3_METAL_ENTITY_DRAWFLAG_CLAMPMAP)) != 0 ? 1 : 0)
-                    for tri in first..<end where materials[tri].shadow.z == 0 {
-                        materials[tri].shadow = shadow
-                        shadowTriangles += 1
-                    }
-                }
-            }
-
-            for draw in draws where draw.indexCount >= 3 {
-                if (draw.flags & thirdPersonBit) != 0 { continue }
-                let isAdditive = (draw.flags & additiveBit) != 0
-                let isAdditiveFull = (draw.flags & additiveFullBit) != 0
-                let isAlpha = (draw.flags & alphaBit) != 0
-                let isFilter = (draw.flags & filterBit) != 0
-                let isSubtract = (draw.flags & subtractBit) != 0
-                if isFilter || isSubtract { continue }
-                var info = Q3MetalTextureInfo()
-                var alphaThreshold: Float = 0
-                if Q3MetalRenderer_GetTextureInfo(draw.textureHandle, &info) == 1 {
-                    alphaThreshold = Self.alphaTestThreshold(for: info.alphaFunc)
-                }
-                if (draw.flags & aTestGT0Bit) != 0 && alphaThreshold == 0 {
-                    alphaThreshold = 0.004
-                }
-                if isAlpha && alphaThreshold == 0 { continue }
-                let triFirst = Int(draw.firstIndex / 3)
-                let triCount = Int(draw.indexCount / 3)
-                guard triFirst >= 0, triCount > 0, triFirst < primitiveCount else { continue }
-                let triEnd = min(primitiveCount, triFirst + triCount)
-                let binding = rtAlbedoSlotForEntityHandle(draw.textureHandle, device: device)
-                let slot = binding.slot
-                var flags: UInt32 = 1
-                if slot != invalid { flags |= 2 }
-                if (draw.flags & tcGenEnvBit) != 0 { flags |= 4 }
-                if binding.usesPBRAlbedo { flags |= 8 }
-                let blendMode: UInt32 = isAdditiveFull ? 5 : (isAdditive ? 1 : (isAlpha ? 2 : 0))
-                let ec = draw.entityColor
-                let material = RTEntityPrimitiveMaterial(
-                    albedoSlot: slot,
-                    flags: flags,
-                    _pad0: 0,
-                    _pad1: 0,
-                    color: SIMD4<Float>(ec.0, ec.1, ec.2, ec.3),
-                    params: SIMD4<Float>(alphaThreshold, Float(blendMode), binding.usesPBRAlbedo ? 1 : 0, 0))
-                for tri in triFirst..<triEnd {
-                    let shadow = materials[tri].shadow
-                    materials[tri] = material
-                    materials[tri].shadow = shadow
-                }
-                assignedTriangles += triEnd - triFirst
-                if draw.textureHandle != 0 { assignedHandles.insert(draw.textureHandle) }
-                if binding.usesPBRAlbedo {
-                    assignedPBRTriangles += triEnd - triFirst
-                    assignedPBRHandles.insert(draw.textureHandle)
-                }
-            }
-
-            rtEntityPrimitiveMaterialBuffer = buffer
-            rtEntityReflectionMaterialLogCounter &+= 1
-            if rtEntityReflectionMaterialLogCounter == 1 || rtEntityReflectionMaterialLogCounter % 120 == 0 {
-                print("[RT] entity reflection materials tris=\(assignedTriangles)/\(primitiveCount) handles=\(assignedHandles.count) shadowTris=\(shadowTriangles) pbrAlbedoTris=\(assignedPBRTriangles) pbrHandles=\(assignedPBRHandles.count)")
-            }
-            return assignedTriangles > 0 || shadowTriangles > 0 ? buffer : nil
-        }
-
-        // Refit inputs are immutable per frame: command buffers retain both the
-        // current and previous attribute buffers until GPU consumers finish.
-        private func deformedRTWorldVertices(device: MTLDevice, time: Float) -> MTLBuffer? {
-            guard let source = worldVertexBuffer else { return nil }
-            guard !rtWorldBulges.isEmpty || !rtWaterWaves.isEmpty else { return source }
-            guard let buffer = device.makeBuffer(bytes: source.contents(), length: source.length,
-                                                  options: .storageModeShared) else { return nil }
-            buffer.label = "Q3.RT.worldVertices.deformed"
-            let vertices = buffer.contents().bindMemory(to: GPUWorldVertex.self,
-                                                         capacity: source.length / MemoryLayout<GPUWorldVertex>.stride)
-            for (index, wave) in rtWaterWaves {
-                let normal = vertices[index].normal
-                let length = simd_length(normal)
-                if length > 1e-4 {
-                    let p = vertices[index].position
-                    let phase = (p.x + p.y + p.z) / wave.divisor + wave.phase + time * wave.frequency
-                    vertices[index].position += (normal / length) * (wave.base + wave.amplitude * sin(phase * 2 * .pi))
-                }
-            }
-            for (index, bulge) in rtWorldBulges {
-                let normal = vertices[index].normal
-                let normalLength = simd_length(normal)
-                if normalLength > 1e-4 {
-                    let phase = vertices[index].texCoord.x * bulge.x + time * bulge.z
-                    vertices[index].position += (normal / normalLength) * (sin(phase) * bulge.y)
-                }
-            }
-            return buffer
-        }
-
-        private func rtWorldGeometryDescriptor(vertices: MTLBuffer, indices: MTLBuffer,
-                                                indexCount: Int) -> MTLPrimitiveAccelerationStructureDescriptor {
-            let geometry = MTLAccelerationStructureTriangleGeometryDescriptor()
-            geometry.vertexBuffer = vertices
-            geometry.vertexStride = MemoryLayout<GPUWorldVertex>.stride
-            geometry.vertexFormat = .float3
-            geometry.indexBuffer = indices
-            geometry.indexType = .uint32
-            geometry.triangleCount = indexCount / 3
-            geometry.opaque = true
-            let descriptor = MTLPrimitiveAccelerationStructureDescriptor()
-            descriptor.geometryDescriptors = [geometry]
-            if !rtWorldBulges.isEmpty || !rtWaterWaves.isEmpty { descriptor.usage = .refit }
-            return descriptor
-        }
-
-        private func refitRTWorldGeometry(device: MTLDevice, commandBuffer: MTLCommandBuffer,
-                                            accelerationStructure: MTLAccelerationStructure) -> Bool {
-            guard !rtWorldBulges.isEmpty || !rtWaterWaves.isEmpty else { return true }
-            let time = Q3MetalRenderer_GetFrameSnapshot()?.pointee.shaderTime ?? 0
-            guard rtWorldGeometryTime != time else {
-                // A repeated snapshot (including a frozen demo) has no new
-                // deformation motion relative to the last rendered frame.
-                rtPreviousWorldVertexBuffer = rtASVertexBuffer
-                return true
-            }
-            guard let indices = rtASIndexBuffer,
-                  let vertices = deformedRTWorldVertices(device: device, time: time) else { return false }
-            let descriptor = rtWorldGeometryDescriptor(vertices: vertices, indices: indices,
-                                                        indexCount: Int(Q3MetalRenderer_GetWorldIndexCount()))
-            let sizes = device.accelerationStructureSizes(descriptor: descriptor)
-            guard let scratch = device.makeBuffer(length: max(sizes.refitScratchBufferSize, 1),
-                                                   options: .storageModePrivate),
-                  let encoder = commandBuffer.makeAccelerationStructureCommandEncoder() else { return false }
-            scratch.label = "Q3.RT.worldAS.refitScratch"
-            encoder.label = "Q3.RT.refitWorldBulge"
-            encoder.refit(sourceAccelerationStructure: accelerationStructure,
-                          descriptor: descriptor,
-                          destinationAccelerationStructure: accelerationStructure,
-                          scratchBuffer: scratch, scratchBufferOffset: 0, options: .vertexData)
-            encoder.endEncoding()
-            rtPreviousWorldVertexBuffer = rtASVertexBuffer
-            rtASVertexBuffer = vertices
-            rtWorldGeometryTime = time
-            return true
-        }
-
-        @MainActor
-        private func buildWorldAccelerationStructure(device: MTLDevice) -> MTLAccelerationStructure? {
-            guard device.supportsRaytracing, Q3MetalRenderer_IsWorldLoaded() != 0 else { return nil }
-            guard let snapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee,
-                  uploadWorldBuffers(device: device, generation: snapshot.worldGeneration) != nil,
-                  cachedWorldGeneration == snapshot.worldGeneration,
-                  let ib = worldIndexBuffer else { return nil }
-            let vertexCount = Int(snapshot.worldVertexCount)
-            let indexCount = Int(snapshot.worldIndexCount)
-            guard ib.length >= indexCount * MemoryLayout<UInt32>.stride else {
-                print("[RT] AS build skipped: stale world index buffer generation=\(snapshot.worldGeneration) indices=\(indexCount) bytes=\(ib.length)")
-                worldASBuilt = false
-                worldASGeneration = 0
-                return nil
-            }
-            guard vertexCount > 0, indexCount >= 3, let src = Q3MetalRenderer_GetWorldVertices() else { return nil }
-
-            // Fog-only carriers shade raster depth; they are not opaque surfaces.
-            // Keep triangle numbering stable for material lookups by degenerating
-            // only carriers with no non-fog surface sharing their index range.
-            guard let sourceIndices = Q3MetalRenderer_GetWorldIndices(),
-                  let allDraws = Q3MetalRenderer_GetWorldAllDrawCommands() else { return nil }
-            _ = src
-            var rayIndices = Array(UnsafeBufferPointer(start: sourceIndices, count: indexCount))
-            var surfaceOwned = [Bool](repeating: false, count: indexCount / 3)
-            var fogOwned = surfaceOwned
-            var inlineOwned = surfaceOwned
-            rtWorldBulges.removeAll(keepingCapacity: true)
-            rtWaterWaves.removeAll(keepingCapacity: true)
-            let fogOnly = UInt32(Q3_METAL_WORLD_DRAWFLAG_FOG_ONLY)
-            for draw in UnsafeBufferPointer(start: allDraws, count: Int(Q3MetalRenderer_GetWorldAllDrawCommandCount())) {
-                let first = Int(draw.firstIndex)
-                let end = min(first + Int(draw.indexCount), indexCount)
-                guard first >= 0, first < end else { continue }
-                if (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_INLINE_MODEL)) != 0 {
-                    for tri in (first / 3)..<(end / 3) { inlineOwned[tri] = true }
-                    continue
-                }
-                let isFog = (draw.flags & fogOnly) != 0
-                for tri in (first / 3)..<(end / 3) {
-                    if isFog { fogOwned[tri] = true } else { surfaceOwned[tri] = true }
-                }
-                guard !isFog else { continue }
-                for stageIndex in 0..<min(Int(draw.stageCount), Int(Q3_METAL_MAX_STAGES)) {
-                    let stage = Self.worldStage(draw, stageIndex)
-                    if rtWaterEnabled && (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_RASTER_WATER)) != 0 && stage.deformWaveFunc == 1 {
-                        let wave = RTWaterWave(divisor: max(stage.deformWaveDiv, 1e-4), base: stage.deformWaveBase,
-                                               amplitude: stage.deformWaveAmp, phase: stage.deformWavePhase, frequency: stage.deformWaveFreq)
-                        for offset in first..<end {
-                            let vertex = Int(sourceIndices[offset])
-                            if vertex < vertexCount { rtWaterWaves[vertex] = wave }
-                        }
-                    }
-                    guard stage.deformBulgeWidth != 0 || stage.deformBulgeHeight != 0 else { continue }
-                    let bulge = SIMD3<Float>(stage.deformBulgeWidth, stage.deformBulgeHeight, stage.deformBulgeSpeed)
-                    for offset in first..<end {
-                        let vertex = Int(sourceIndices[offset])
-                        if vertex < vertexCount { rtWorldBulges[vertex] = bulge }
-                    }
-                    break
-                }
-            }
-            var removed = 0
-            var removedInline = 0
-            for tri in 0..<(indexCount / 3) where inlineOwned[tri] || (fogOwned[tri] && !surfaceOwned[tri]) {
-                rayIndices[tri * 3 + 1] = rayIndices[tri * 3]
-                rayIndices[tri * 3 + 2] = rayIndices[tri * 3]
-                if inlineOwned[tri] { removedInline += 1 } else { removed += 1 }
-            }
-            guard let rayIndexBuffer = device.makeBuffer(bytes: rayIndices,
-                                                          length: indexCount * MemoryLayout<UInt32>.stride,
-                                                          options: .storageModeShared),
-                  let vertices = deformedRTWorldVertices(device: device, time: snapshot.shaderTime) else { return nil }
-            rayIndexBuffer.label = "Q3.RT.worldIndices.staticSurfaces"
-            rtWorldGeometryTime = snapshot.shaderTime
-            rtPreviousWorldVertexBuffer = vertices
-            print("[RT-GEOMETRY] fogCarrierTriangles=\(removed) inlineModelTriangles=\(removedInline) bulgeVertices=\(rtWorldBulges.count) time=\(snapshot.shaderTime)")
-            buildRTPrimitiveMaterials(device: device, primitiveCount: indexCount / 3)
-            let asDesc = rtWorldGeometryDescriptor(vertices: vertices, indices: rayIndexBuffer, indexCount: indexCount)
-            let sizes = device.accelerationStructureSizes(descriptor: asDesc)
-            guard let scratch = device.makeBuffer(length: sizes.buildScratchBufferSize, options: .storageModePrivate),
-                  let accel = device.makeAccelerationStructure(size: sizes.accelerationStructureSize),
-                  let queue = commandQueue,
-                  let cb = queue.makeCommandBuffer(),
-                  let enc = cb.makeAccelerationStructureCommandEncoder() else {
-                print("[RT] AS build allocation failed"); return nil
-            }
-            accel.label = "Q3.RT.worldAS"
-            scratch.label = "Q3.RT.worldAS.scratch"
-            enc.label = "Q3.RT.buildWorldAS"
-            enc.build(accelerationStructure: accel, descriptor: asDesc, scratchBuffer: scratch, scratchBufferOffset: 0)
-            enc.endEncoding()
-            cb.commit(); cb.waitUntilCompleted()
-            if let err = cb.error { print("[RT] AS build failed: \(err)"); return nil }
-            rtASPositionBuffer = nil
-            rtASVertexBuffer = vertices
-            rtASIndexBuffer = rayIndexBuffer
-            rtLastMaterialSignature = rtWorldMaterialSignature(worldGeneration: snapshot.worldGeneration)
-            rtPrimitiveMaterialBufferCache.removeAll(keepingCapacity: true)
-            rtEmissiveLightCache.removeAll(keepingCapacity: true)
-            clearRTAnimatedMaterialCache()
-            cacheRTAnimatedMaterialState(signature: rtLastMaterialSignature)
-            rtLastAnimatedMaterialGeneration = Q3MetalRenderer_GetAnimatedMaterialGeneration()
-            if !rtHasClassicAnimMapMaterials, rtLastMaterialSignature != 0, let buf = rtPrimitiveMaterialBuffer {
-                rtPrimitiveMaterialBufferCache[rtLastMaterialSignature] = buf
-                rtEmissiveLightCache[rtLastMaterialSignature] = RTEmissiveLightCache(
-                    lights: rtEmissiveLightsCPU,
-                    candidateCount: rtEmissiveLightCandidateCount,
-                    droppedCount: rtEmissiveLightDroppedCount,
-                    mapName: currentRTMapName())
-            }
-            print("[RT] built world AS: vertices=\(vertexCount) indices=\(indexCount) tris=\(indexCount / 3) size=\(sizes.accelerationStructureSize)")
-            return accel
-        }
-
-        @MainActor
-        private func ensureRTTextures(device: MTLDevice,
-                                      traceWidth: Int,
-                                      traceHeight: Int,
-                                      compositeWidth: Int,
-                                      compositeHeight: Int,
-                                      pixelFormat: MTLPixelFormat,
-                                      denoiseEnabled: Bool) -> Bool {
-            let tw = max(traceWidth, 1), th = max(traceHeight, 1)
-            let cw = max(compositeWidth, 1), ch = max(compositeHeight, 1)
-            let rtPixelFormat: MTLPixelFormat = (Q3_RTHDR() != 0) ? .rgba16Float : .rgba8Unorm
-            /* Q3.RT.denoised exists purely as the MetalFX TemporalDenoisedScaler
-             * output. The legacy accumulate path never reads it, and Catalyst
-             * always takes that path (see the "[RT-DENOISE] Catalyst MetalFX
-             * backend disabled ... using legacy path" log), so skip the
-             * composite-resolution allocation when MetalFX denoise is not the
-             * active mode. */
-            if !denoiseEnabled {
-                rtDenoisedTexture = nil
-            }
-            let denoisedTextureReady = !denoiseEnabled || rtDenoisedTexture != nil
-            if rtTexture != nil && rtAccumTexture != nil && rtHistoryTexture != nil && denoisedTextureReady &&
-                rtCompositeTexture != nil &&
-                rtGNormalTexture != nil && rtGDepthTexture != nil && rtGAlbedoTexture != nil &&
-                rtGRoughnessTexture != nil && rtDenoiseMaskTexture != nil && rtReactiveMaskTexture != nil && rtMotionTexture != nil &&
-                rtTextureSize.width == tw && rtTextureSize.height == th &&
-                rtCompositeTextureSize.width == cw && rtCompositeTextureSize.height == ch &&
-                rtTexturePixelFormat == rtPixelFormat {
-                return true
-            }
-            let rtDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: rtPixelFormat, width: tw, height: th, mipmapped: false)
-            rtDesc.usage = [.shaderRead, .shaderWrite]; rtDesc.storageMode = .private
-            let compDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: pixelFormat, width: cw, height: ch, mipmapped: false)
-            compDesc.usage = [.shaderRead, .shaderWrite]; compDesc.storageMode = .private
-            let denoisedDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: rtPixelFormat, width: cw, height: ch, mipmapped: false)
-            denoisedDesc.usage = [.shaderRead, .shaderWrite, .renderTarget]; denoisedDesc.storageMode = .private
-            let gNormalDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: tw, height: th, mipmapped: false)
-            gNormalDesc.usage = [.shaderRead, .shaderWrite]; gNormalDesc.storageMode = .private
-            let gDepthDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r32Float, width: tw, height: th, mipmapped: false)
-            gDepthDesc.usage = [.shaderRead, .shaderWrite]; gDepthDesc.storageMode = .private
-            let gAlbedoDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: tw, height: th, mipmapped: false)
-            gAlbedoDesc.usage = [.shaderRead, .shaderWrite]; gAlbedoDesc.storageMode = .private
-            let gRoughnessDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float, width: tw, height: th, mipmapped: false)
-            gRoughnessDesc.usage = [.shaderRead, .shaderWrite]; gRoughnessDesc.storageMode = .private
-            let denoiseMaskDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: tw, height: th, mipmapped: false)
-            denoiseMaskDesc.usage = [.shaderRead, .shaderWrite]; denoiseMaskDesc.storageMode = .private
-            let motionDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rg16Float, width: tw, height: th, mipmapped: false)
-            motionDesc.usage = [.shaderRead, .shaderWrite]; motionDesc.storageMode = .private
-            rtTexture = device.makeTexture(descriptor: rtDesc)
-            rtAccumTexture = device.makeTexture(descriptor: rtDesc)
-            rtHistoryTexture = device.makeTexture(descriptor: rtDesc)
-            rtDenoisedTexture = denoiseEnabled ? device.makeTexture(descriptor: denoisedDesc) : nil
-            rtCompositeTexture = device.makeTexture(descriptor: compDesc)
-            rtGNormalTexture = device.makeTexture(descriptor: gNormalDesc)
-            rtGDepthTexture = device.makeTexture(descriptor: gDepthDesc)
-            rtGAlbedoTexture = device.makeTexture(descriptor: gAlbedoDesc)
-            rtGRoughnessTexture = device.makeTexture(descriptor: gRoughnessDesc)
-            rtDenoiseMaskTexture = device.makeTexture(descriptor: denoiseMaskDesc)
-            rtReactiveMaskTexture = device.makeTexture(descriptor: denoiseMaskDesc)
-            rtMotionTexture = device.makeTexture(descriptor: motionDesc)
-            rtTexture?.label = "Q3.RT.output.halfres"
-            rtAccumTexture?.label = "Q3.RT.accum.halfres"
-            rtHistoryTexture?.label = "Q3.RT.history.halfres"
-            rtDenoisedTexture?.label = "Q3.RT.denoised"
-            rtCompositeTexture?.label = "Q3.RT.composite"
-            rtGNormalTexture?.label = "Q3.RT.gbuffer.normal"
-            rtGDepthTexture?.label = "Q3.RT.gbuffer.depth"
-            rtGAlbedoTexture?.label = "Q3.RT.gbuffer.albedo"
-            rtGRoughnessTexture?.label = "Q3.RT.gbuffer.roughness"
-            rtDenoiseMaskTexture?.label = "Q3.RT.denoise.mask"
-            rtReactiveMaskTexture?.label = "Q3.RT.reactive.mask"
-            rtMotionTexture?.label = "Q3.RT.gbuffer.motion"
-            rtTextureSize = MTLSize(width: tw, height: th, depth: 1)
-            rtCompositeTextureSize = MTLSize(width: cw, height: ch, depth: 1)
-            rtTexturePixelFormat = rtPixelFormat
-            rtHistoryValid = false
-            rtPrevViewProjection = nil
-            rtTemporalDenoisedScalerKey = (0, 0, 0, 0, .invalid)
-            rtTemporalDenoisedScaler4Key = (0, 0, 0, 0, .invalid)
-            frameInterpolatorKey = (0, 0, 0, 0, .invalid)
-            frameInterpolator4Key = (0, 0, 0, 0, .invalid)
-            #if canImport(MetalFX) && !os(visionOS)
-            rtTemporalDenoisedScaler = nil
-            rtTemporalDenoisedScaler4 = nil
-            frameInterpolator = nil
-            frameInterpolator4 = nil
-            #endif
-            resetFrameInterpolationHistory(reason: "rt-texture-resize")
-            rtGBufferPrevCurrentLogPrinted = false
-            print("[RT] textures trace=\(tw)x\(th) format=\(rtPixelFormat) composite=\(cw)x\(ch) denoised=\(cw)x\(ch) history=reset")
-            if !rtGBufferReadyLogPrinted {
-                print("[Q3-GBUFFER] ready trace=\(tw)x\(th) mv=rg16Float depth=r32Float roughness=r16Float denoiseMask=r8Unorm")
-                rtGBufferReadyLogPrinted = true
-            }
-            return rtTexture != nil && rtAccumTexture != nil && rtHistoryTexture != nil && denoisedTextureReady &&
-                rtCompositeTexture != nil &&
-                rtGNormalTexture != nil && rtGDepthTexture != nil && rtGAlbedoTexture != nil &&
-                rtGRoughnessTexture != nil && rtDenoiseMaskTexture != nil &&
-                rtReactiveMaskTexture != nil && rtMotionTexture != nil
-        }
-
-        #if canImport(MetalFX) && !os(visionOS)
-        @MainActor
-        /// Descriptor configuration shared by both RT denoiser backends. MTLFX
-        /// and MTL4FX temporal denoised scalers are built from the same
-        /// MTLFXTemporalDenoisedScalerDescriptor; only the factory method
-        /// differs (`makeTemporalDenoisedScaler(device:)` vs
-        /// `makeTemporalDenoisedScaler(device:compiler:)`).
-        private func configureRTDenoiseDescriptor(_ desc: MTLFXTemporalDenoisedScalerDescriptor,
-                                                  inputW: Int,
-                                                  inputH: Int,
-                                                  outputW: Int,
-                                                  outputH: Int,
-                                                  colorFormat: MTLPixelFormat) {
-            desc.colorTextureFormat = colorFormat
-            desc.depthTextureFormat = .r32Float
-            desc.motionTextureFormat = .rg16Float
-            desc.diffuseAlbedoTextureFormat = .rgba16Float
-            desc.specularAlbedoTextureFormat = .rgba16Float
-            desc.normalTextureFormat = .rgba16Float
-            desc.roughnessTextureFormat = .r16Float
-            desc.isSpecularHitDistanceTextureEnabled = false
-            desc.specularHitDistanceTextureFormat = .r16Float
-            #if targetEnvironment(macCatalyst)
-            // The Catalyst MetalFX/ANE backend is also unstable when the
-            // optional strength-mask plane is present on the same denoise
-            // sessions that trip the ANERegion/assertion path. The mask only
-            // gates RT entity/non-world pixels; Catalyst keeps preserved
-            // raster entities composited after RT, so leave the required
-            // color/depth/motion/albedo/normal/roughness guides intact and
-            // omit this optional plane here. iOS/device keeps the original
-            // Stage-18 mask behavior.
-            desc.isDenoiseStrengthMaskTextureEnabled = false
-            #else
-            desc.isDenoiseStrengthMaskTextureEnabled = true
-            #endif
-            desc.denoiseStrengthMaskTextureFormat = .r8Unorm
-            desc.isTransparencyOverlayTextureEnabled = false
-            desc.transparencyOverlayTextureFormat = .rgba16Float
-            desc.isReactiveMaskTextureEnabled = rtReactiveFXEnabled
-            desc.reactiveMaskTextureFormat = .r8Unorm
-            desc.outputTextureFormat = colorFormat
-            desc.inputWidth = inputW
-            desc.inputHeight = inputH
-            desc.outputWidth = outputW
-            desc.outputHeight = outputH
-            /* The output texture carries .renderTarget because MetalFX reports
-             * outputTextureUsage=7 (shaderRead|shaderWrite|renderTarget).
-             * Synchronous initialization alone did not prevent the Catalyst
-             * assertions, so leave initialization on the default async path
-             * and synchronize the live resources with scaler.fence instead. */
-            desc.requiresSynchronousInitialization = false
-            desc.isAutoExposureEnabled = false
-        }
-
-        @MainActor
-        private func ensureRTTemporalDenoisedScaler(device: MTLDevice,
-                                                    inputW: Int,
-                                                    inputH: Int,
-                                                    outputW: Int,
-                                                    outputH: Int,
-                                                    colorFormat: MTLPixelFormat) -> MTLFXTemporalDenoisedScaler? {
-            guard colorFormat == .rgba16Float else {
-                if !rtDenoiseFallbackLogPrinted {
-                    print("[RT-DENOISE] MetalFX disabled: requires HDR rgba16Float RT input, got \(colorFormat)")
-                    rtDenoiseFallbackLogPrinted = true
-                }
-                return nil
-            }
-            let key = (inputW, inputH, outputW, outputH, colorFormat)
-            if let rtTemporalDenoisedScaler, rtTemporalDenoisedScalerKey == key {
-                return rtTemporalDenoisedScaler
-            }
-            guard #available(iOS 26.0, macOS 26.0, *) else {
-                if !rtDenoiseFallbackLogPrinted {
-                    print("[RT-DENOISE] MetalFX TemporalDenoisedScaler unavailable on this OS")
-                    rtDenoiseFallbackLogPrinted = true
-                }
-                return nil
-            }
-            let desc = MTLFXTemporalDenoisedScalerDescriptor()
-            configureRTDenoiseDescriptor(desc, inputW: inputW, inputH: inputH, outputW: outputW, outputH: outputH, colorFormat: colorFormat)
-            guard let scaler = desc.makeTemporalDenoisedScaler(device: device) else {
-                if !rtDenoiseFallbackLogPrinted {
-                    print("[RT-DENOISE] MetalFX makeTemporalDenoisedScaler returned nil input=\(inputW)x\(inputH) output=\(outputW)x\(outputH)")
-                    rtDenoiseFallbackLogPrinted = true
-                }
-                return nil
-            }
-            rtTemporalDenoisedScaler = scaler
-            rtTemporalDenoisedScalerKey = key
-            rtDenoiseFallbackLogPrinted = false
-            metal4LogBackend("denoiser", "metalfx", "mtl4fx-not-selected input=\(inputW)x\(inputH) output=\(outputW)x\(outputH)")
-            if !rtDenoiseBackendLogPrinted {
-                #if targetEnvironment(macCatalyst)
-                let maskMode = "disabled-catalyst"
-                #else
-                let maskMode = "r8Unorm"
-                #endif
-                print("[RT-DENOISE] MetalFX TemporalDenoisedScaler ready input=\(inputW)x\(inputH) output=\(outputW)x\(outputH) motion=rg16Float depth=r32Float normal=rgba16Float roughness=r16Float mask=\(maskMode)")
-                rtDenoiseBackendLogPrinted = true
-            }
-            return scaler
-        }
-
-        /// MTL4FX RT denoiser, preferred on iOS 27 / macOS 27. Returns nil —
-        /// after logging one `[Q3-METALFX4] denoiser fallback:` line — whenever
-        /// the MTL4 backend cannot host the effect, so the caller drops to the
-        /// iOS 26 MTLFX scaler (or, on Catalyst, to the Stage54 legacy path).
-        /// The MTL4 command path is verified here rather than at encode time so
-        /// a failure can still fall back cleanly.
-        @MainActor
-        private func ensureRTTemporalDenoisedScaler4(device: MTLDevice,
-                                                     inputW: Int,
-                                                     inputH: Int,
-                                                     outputW: Int,
-                                                     outputH: Int,
-                                                     colorFormat: MTLPixelFormat) -> MTL4FXTemporalDenoisedScaler? {
-            guard metal4Available() else { return nil }
-            guard colorFormat == .rgba16Float else {
-                metal4LogFallback("denoiser", "requires-rgba16Float-got-\(colorFormat)")
-                return nil
-            }
-            if metal4CommandPathFailed {
-                /* The MTL4 command path is unusable for the rest of this
-                 * session. Release any cached MTL4FX scaler so the caller drops
-                 * to the iOS26 MTLFX scaler (legacy on Catalyst) instead of
-                 * degrading permanently. */
-                rtTemporalDenoisedScaler4 = nil
-                rtTemporalDenoisedScaler4Key = (0, 0, 0, 0, .invalid)
-                return nil
-            }
-            let key = (inputW, inputH, outputW, outputH, colorFormat)
-            if let rtTemporalDenoisedScaler4, rtTemporalDenoisedScaler4Key == key {
-                return rtTemporalDenoisedScaler4
-            }
-            guard MTLFXTemporalDenoisedScalerDescriptor.supportsDevice(device) else {
-                metal4LogFallback("denoiser", "device-unsupported")
-                return nil
-            }
-            guard ensureMetal4CommandPath(device: device, effect: "denoiser"),
-                  let compiler = ensureMetal4Compiler(device: device, effect: "denoiser") else { return nil }
-            let desc = MTLFXTemporalDenoisedScalerDescriptor()
-            configureRTDenoiseDescriptor(desc, inputW: inputW, inputH: inputH, outputW: outputW, outputH: outputH, colorFormat: colorFormat)
-            guard let scaler = desc.makeTemporalDenoisedScaler(device: device, compiler: compiler) else {
-                metal4LogFallback("denoiser", "makeTemporalDenoisedScaler-nil")
-                return nil
-            }
-            rtTemporalDenoisedScaler4 = scaler
-            rtTemporalDenoisedScaler4Key = key
-            #if targetEnvironment(macCatalyst)
-            let maskMode = "disabled-catalyst"
-            #else
-            let maskMode = "r8Unorm"
-            #endif
-            metal4LogBackend("denoiser", "mtl4fx", "device-supported input=\(inputW)x\(inputH) output=\(outputW)x\(outputH) mask=\(maskMode)")
-            return scaler
-        }
-
-        /// Per-frame denoiser input binding, shared by both backends through
-        /// MTLFXTemporalDenoisedScalerBase. Callers set `fence` separately: it
-        /// only applies to the MTLFX backend (see encodeRTDenoise).
-        @MainActor
-        private func applyRTDenoiseInputs(_ scaler: MTLFXTemporalDenoisedScalerBase,
-                                          rtTex: MTLTexture,
-                                          gDepthTex: MTLTexture,
-                                          gNormalTex: MTLTexture,
-                                          gAlbedoTex: MTLTexture,
-                                          gRoughnessTex: MTLTexture,
-                                          denoiseMaskTex: MTLTexture,
-                                          motionTex: MTLTexture,
-                                          denoisedTex: MTLTexture,
-                                          jitter: SIMD2<Float>,
-                                          traceW: Int,
-                                          traceH: Int,
-                                          resetHistory: Bool,
-                                          viewProj: simd_float4x4) {
-            scaler.colorTexture = rtTex
-            scaler.depthTexture = gDepthTex
-            scaler.motionTexture = motionTex
-            scaler.diffuseAlbedoTexture = gAlbedoTex
-            // Specular albedo is not exported as a separate Stage 17 target.
-            // Reuse the clean albedo guide rather than allocating a noisy
-            // placeholder; roughness still provides the specular edge hint.
-            scaler.specularAlbedoTexture = gAlbedoTex
-            scaler.normalTexture = gNormalTex
-            scaler.roughnessTexture = gRoughnessTex
-            scaler.specularHitDistanceTexture = nil
-            #if targetEnvironment(macCatalyst)
-            scaler.denoiseStrengthMaskTexture = nil
-            #else
-            scaler.denoiseStrengthMaskTexture = denoiseMaskTex
-            #endif
-            scaler.transparencyOverlayTexture = nil
-            scaler.outputTexture = denoisedTex
-            scaler.exposureTexture = nil
-            scaler.preExposure = 1.0
-            scaler.reactiveMaskTexture = rtReactiveFXEnabled ? rtReactiveMaskTexture : nil
-            scaler.jitterOffsetX = jitter.x * Float(max(traceW, 1))
-            scaler.jitterOffsetY = jitter.y * Float(max(traceH, 1))
-            // Stage 17 MV is UV-space cur-prev. MetalFX wants a vector
-            // from current pixel to the previous-frame pixel in pixel
-            // units, so multiply by -resolution.
-            scaler.motionVectorScaleX = -Float(max(traceW, 1))
-            scaler.motionVectorScaleY = -Float(max(traceH, 1))
-            scaler.shouldResetHistory = resetHistory
-            scaler.isDepthReversed = false
-            scaler.worldToViewMatrix = matrix_identity_float4x4
-            scaler.viewToClipMatrix = viewProj
-        }
-        #endif
-
-        @MainActor
-        private func ensureRTDenoiseFence(device: MTLDevice) -> MTLFence? {
-            if let rtDenoiseFence { return rtDenoiseFence }
-            let fence = device.makeFence()
-            fence?.label = "Q3.RT.denoise.fence"
-            rtDenoiseFence = fence
-            return fence
-        }
-
-        @MainActor
-        private func ensureRTWhiteTexture(device: MTLDevice) -> MTLTexture? {
-            if let rtWhiteTexture { return rtWhiteTexture }
-            let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
-            desc.usage = [.shaderRead]
-            desc.storageMode = .shared
-            guard let tex = device.makeTexture(descriptor: desc) else { return nil }
-            var pixel: UInt32 = 0xffffffff
-            withUnsafeBytes(of: &pixel) { bytes in
-                tex.replace(region: MTLRegionMake2D(0, 0, 1, 1),
-                            mipmapLevel: 0,
-                            withBytes: bytes.baseAddress!,
-                            bytesPerRow: 4)
-            }
-            tex.label = "Q3.RT.whiteFallback"
-            rtWhiteTexture = tex
-            return tex
-        }
-
-        @MainActor
-        private func ensurePBRMissingTexture(device: MTLDevice) -> MTLTexture? {
-            if let pbrMissingTexture { return pbrMissingTexture }
-            let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
-                                                                width: 1,
-                                                                height: 1,
-                                                                mipmapped: false)
-            desc.usage = [.shaderRead]
-            desc.storageMode = .shared
-            guard let tex = device.makeTexture(descriptor: desc) else { return nil }
-            let pixel: [UInt8] = [255, 0, 255, 255] // magenta = missing PBR
-            pixel.withUnsafeBytes { bytes in
-                tex.replace(region: MTLRegionMake2D(0, 0, 1, 1),
-                            mipmapLevel: 0,
-                            withBytes: bytes.baseAddress!,
-                            bytesPerRow: 4)
-            }
-            tex.label = "Q3.PBR.missing.magenta"
-            pbrMissingTexture = tex
-            return tex
-        }
-
-        private func textureNameForLog(_ handle: UInt32) -> String {
-            Q3MetalRenderer_GetTextureName(handle).map { String(cString: $0) } ?? "unknown"
-        }
-
-        private func shouldPreferClassicTextureForAlphaFX(_ textureName: String, isEntity: Bool) -> Bool {
-            let raw = textureName.lowercased()
-            let n: String
-            if raw.hasPrefix("*entity-stage:"), let lastColon = raw.lastIndex(of: ":") {
-                n = String(raw[raw.index(after: lastColon)...])
-            } else {
-                n = raw
-            }
-            // Weapon viewmodel solid-component guard. Opaque/solid first-person
-            // weapon parts live under `models/weapons2/<weapon>/`; broad FX
-            // tokens below (`rail`, `plasma`, `glass`, and the directory name
-            // `lightning`) otherwise force-disable PBR on railgun body panels
-            // and lightning glass. Explicit flash/glow/laser/muzzle assets in
-            // the same directories still fall through to the classic-FX path.
-            if Self.isWeaponModelSolidComponentSkin(n) { return false }
-            if n.hasPrefix("sprites/") || n.hasPrefix("gfx/") || n.hasPrefix("models/weaphits/") ||
-               n.hasPrefix("models/ammo/rocket/rockfl") || n.hasPrefix("models/mapobjects/teleporter/") ||
-               n.hasPrefix("textures/sfx/") || n.hasPrefix("textures/effects/") {
-                return true
-            }
-            let tokens = [
-                "smoke", "puff", "explosion", "boom", "muzzle", "tracer",
-                "flame", "fire", "plasma", "rail", "teleport", "quadweapon",
-                "sphere", "energy", "glass", "transparency", "flare", "glow",
-                "spark", "laser", "balloon", "beam", "jumppad", "launchpad", "bouncepad"
-            ]
-            if tokens.contains(where: { n.contains($0) }) { return true }
-            // Q3 model/effect overlay stages frequently have no useful alpha in
-            // Remix captures. Keep them in the original shader path unless they
-            // are the opaque base skins that already have working PBR.
-            if isEntity && (n.hasPrefix("powerups/") || n.hasPrefix("models/powerups/")) { return true }
-            return false
-        }
-
-        private func shouldAllowClassicFallbackInPBROnly(_ textureName: String, isEntity: Bool) -> Bool {
-            let raw = textureName.lowercased()
-            // Synthetic entity-stage labels look like
-            // "*entity-stage:0:models/powerups/ammo/rockammo.tga". Classify using
-            // the underlying texture path, not the diagnostic prefix.
-            let n: String
-            if raw.hasPrefix("*entity-stage:"), let lastColon = raw.lastIndex(of: ":") {
-                n = String(raw[raw.index(after: lastColon)...])
-            } else {
-                n = raw
-            }
-            if n == "unknown" || n == "*white" || n.hasPrefix("*lightmap:") { return true }
-
-            // PBR-only is a world-material diagnostic, not an FX validator. These
-            // paths are Q3 shader/effect assets whose correct rendering depends on
-            // alphaGen/rgbGen/blendFunc/depth sorting, and many intentionally have
-            // no Remix PBR replacement. Let them use the classic texture so magenta
-            // only marks actionable missing PBR world materials.
-            let classicPrefixes = [
-                "sprites/", "gfx/", "icons/", "menu/", "levelshots/", "powerups/",
-                "models/weaphits/", "models/ammo/", "models/powerups/",
-                "models/mapobjects/", "models/weapons2/",
-                "textures/sfx/", "textures/effects/", "textures/base_light/",
-                "textures/gothic_light/", "textures/base_trim/techborder_fx"
-            ]
-            if classicPrefixes.contains(where: { n.hasPrefix($0) }) { return true }
-
-            let fxTokens = [
-                "smoke", "puff", "explosion", "boom", "muzzle", "tracer",
-                "flame", "fire", "plasma", "rail", "rocket", "teleport",
-                "quad", "sphere", "energy", "glass", "transparency", "flare",
-                "glow", "spark", "tesla", "slime", "lava", "gruel", "liquid", "water", "fog", "chrome", "spec", "laser", "balloon",
-                "blend", "light", "beam", "jumppad", "launchpad", "bouncepad",
-                "comp3text", "steed"
-            ]
-            if fxTokens.contains(where: { n.contains($0) }) { return true }
-
-            // Entity submissions are mostly models/items/effects. If a model/item
-            // really has a PBR material pbrAlbedoTexture(for:) already returned it
-            // above; otherwise prefer the original skin over magenta debug geometry.
-            if isEntity { return true }
-            return false
-        }
-
-        private struct WorldTextureSelection {
-            let texture: MTLTexture
-            let useWorldPBR: Bool
-            let classicFX: Bool
-            let atlasParams: SIMD4<Float>?
-            let materialHandle: UInt32
-        }
-
-        @MainActor
-        private func worldOwnerMaterialHandle(for draw: Q3MetalWorldDrawCmd,
-                                              stageIndex: Int,
-                                              stage: Q3MetalWorldStage) -> UInt32 {
-            let currentHandle = stage.textureHandle
-            if (draw.flags & UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS)) != 0 {
-                return currentHandle
-            }
-            guard stage.useLightmap == 0 else { return currentHandle }
-
-            let explicitOwner = stage.pbrMaterialHandle
-            if explicitOwner != 0 && explicitOwner != currentHandle {
-                let logKey = (UInt64(currentHandle) << 32) | UInt64(explicitOwner)
-                if loggedWorldOwnerMaterialRoutes.insert(logKey).inserted {
-                    pbrLog("[Q3-PBR] world FX owner-material handle=\(currentHandle) name='\(textureNameForLog(currentHandle))' materialHandle=\(explicitOwner) material='\(textureNameForLog(explicitOwner))'")
-                }
-                return explicitOwner
-            }
-
-            let currentName = textureNameForLog(currentHandle).lowercased()
-            let isClassicEffectLayer =
-                currentName.hasPrefix("textures/sfx/") ||
-                currentName.hasPrefix("textures/liquids/")
-            guard isClassicEffectLayer else { return currentHandle }
-
-            let count = min(Int(draw.stageCount), Int(Q3_METAL_MAX_STAGES))
-            guard count > 1 else { return currentHandle }
-
-            for i in stride(from: count - 1, through: 0, by: -1) where i != stageIndex {
-                let candidate = Self.worldStage(draw, i)
-                guard candidate.useLightmap == 0,
-                      candidate.textureHandle != 0,
-                      candidate.textureHandle != currentHandle else { continue }
-                let candidateName = textureNameForLog(candidate.textureHandle).lowercased()
-                guard !candidateName.hasPrefix("textures/sfx/"),
-                      !candidateName.hasPrefix("textures/liquids/") else { continue }
-                guard let info = pbrMaterialInfo(for: candidate.textureHandle),
-                      info.albedo != nil,
-                      info.hasAuxSlots else { continue }
-
-                let logKey = (UInt64(currentHandle) << 32) | UInt64(candidate.textureHandle)
-                if loggedWorldOwnerMaterialRoutes.insert(logKey).inserted {
-                    pbrLog("[Q3-PBR] world FX owner-material handle=\(currentHandle) name='\(textureNameForLog(currentHandle))' materialHandle=\(candidate.textureHandle) material='\(textureNameForLog(candidate.textureHandle))'")
-                }
-                return candidate.textureHandle
-            }
-
-            if currentName.contains("fireswirl2blue") {
-                let logKey = UInt64(currentHandle) << 32
-                if loggedWorldOwnerMaterialRoutes.insert(logKey).inserted {
-                    var candidates: [String] = []
-                    for i in 0..<count {
-                        let s = Self.worldStage(draw, i)
-                        candidates.append("#\(i):h\(s.textureHandle):\(textureNameForLog(s.textureHandle)):lm\(s.useLightmap)")
-                    }
-                    let candidateList = candidates.joined(separator: ",")
-                    pbrLog("[Q3-PBR] world FX owner-material miss handle=\(currentHandle) name='\(textureNameForLog(currentHandle))' stageIndex=\(stageIndex) count=\(count) candidates=\(candidateList)")
-                }
-            }
-
-            return currentHandle
-        }
-
-        @MainActor
-        private func worldTextureSelectionForPBRDebug(handle: UInt32,
-                                                      fallback: MTLTexture,
-                                                      stage: Q3MetalWorldStage,
-                                                      materialHandle: UInt32? = nil) -> WorldTextureSelection {
-            guard pbrMaterialsEnabled else {
-                return WorldTextureSelection(texture: fallback, useWorldPBR: false,
-                                             classicFX: false, atlasParams: nil, materialHandle: handle)
-            }
-            let name = textureNameForLog(handle)
-            let pbrHandle = materialHandle ?? handle
-            let isFXStage = stage.blendMode != 0 ||
-                            stage.alphaFunc != 0 ||
-                            shouldPreferClassicTextureForAlphaFX(name, isEntity: false)
-            if isFXStage {
-                // Most blended/FX stages must stay classic, but Remix animation atlases
-                // (launchpads/jumppads/etc.) are authored as replacement PBR strips.
-                // Let those use PBR albedo so the atlas remap can animate while the
-                // existing pass/blend state still comes from the Q3 shader stage.
-                let fxAtlasParams = pbrSpriteAtlasParams(for: handle, atlasTime: sceneAnimationClock)
-                if fxAtlasParams.x > 0.5, let pbr = pbrAlbedoTexture(for: handle) {
-                    if loggedPBROnlyWorldMisses.insert(handle).inserted {
-                        pbrLog("[Q3-PBR] world FX atlas override handle=\(handle) name='\(name)' cols=\(fxAtlasParams.x) rows=\(fxAtlasParams.y) fps=\(fxAtlasParams.z)")
-                    }
-                    // FX atlas stages need the replacement atlas texture and
-                    // atlas frame remap, but MUST keep classic Q3 semantics:
-                    // authored rgbGen/alphaGen/blendFunc/luminance-alpha and
-                    // zero PBR IBL/ambient contribution. Enabling world PBR
-                    // here lights black atlas padding, exposing carrier quads.
-                    return WorldTextureSelection(texture: pbr,
-                                                 useWorldPBR: false,
-                                                 classicFX: true,
-                                                 atlasParams: fxAtlasParams,
-                                                 materialHandle: handle)
-                }
-                // RTX-Remix authored emissive/PBR floor + wall shaders
-                // (q3dm1 textures/gothic_floor/largerblock3b_ow,
-                // textures/gothic_block/killblockgeomtrn) have alpha-blend
-                // stages but carry full PBR sidecars (normal/height/
-                // roughness/metallic/emissive) keyed off the same material
-                // entry. The plain FX path returns useWorldPBR:false which
-                // skips loading and binding those sidecars — the surface
-                // reads as flat color even though the assets ship.
-                // Promote to useWorldPBR:true ONLY for FX stages where the
-                // material has real authored sidecar maps; pure FX sprites
-                // without sidecars stay on the classic path.
-                if pbrMaterialHasAuxSlots(pbrHandle), let pbr = pbrAlbedoTexture(for: pbrHandle) {
-                    if loggedPBROnlyWorldMisses.insert(handle).inserted {
-                        let materialName = (pbrHandle != handle) ? " materialHandle=\(pbrHandle) material='\(textureNameForLog(pbrHandle))'" : ""
-                        pbrLog("[Q3-PBR] world FX-stage + PBR-sidecars handle=\(handle) name='\(name)'\(materialName)")
-                    }
-                    return WorldTextureSelection(texture: pbr,
-                                                 useWorldPBR: true,
-                                                 classicFX: true,
-                                                 atlasParams: nil,
-                                                 materialHandle: pbrHandle)
-                }
-                if Q3_PBROnlyTextures() != 0 && loggedPBROnlyWorldMisses.insert(handle).inserted {
-                    pbrLog("[Q3-PBR-ONLY] world FX/classic fallback handle=\(handle) name='\(name)'")
-                }
-                return WorldTextureSelection(texture: fallback, useWorldPBR: false, classicFX: true, atlasParams: nil, materialHandle: handle)
-            }
-            if let pbr = pbrAlbedoTexture(for: pbrHandle) {
-                return WorldTextureSelection(texture: pbr, useWorldPBR: true, classicFX: false, atlasParams: nil, materialHandle: pbrHandle)
-            }
-            // Some bridge entries intentionally have no authored albedo but do
-            // carry useful PBR side data (normal/roughness/metalness constants
-            // or maps). Keep the original Q3 diffuse as base color, but still
-            // enable the world PBR/IBL path so those surfaces do not fall all
-            // the way back to flat classic lighting.
-            if pbrMaterialHasAuxSlots(pbrHandle) {
-                if loggedPBROnlyWorldMisses.insert(handle).inserted {
-                    let materialName = (pbrHandle != handle) ? " materialHandle=\(pbrHandle) material='\(textureNameForLog(pbrHandle))'" : ""
-                    pbrLog("[Q3-PBR] world classic-albedo + PBR-sidecars handle=\(handle) name='\(name)'\(materialName)")
-                }
-                return WorldTextureSelection(texture: fallback, useWorldPBR: true, classicFX: false, atlasParams: nil, materialHandle: pbrHandle)
-            }
-            if Q3_PBROnlyTextures() != 0 {
-                if shouldAllowClassicFallbackInPBROnly(name, isEntity: false) {
-                    if loggedPBROnlyWorldMisses.insert(handle).inserted {
-                        pbrLog("[Q3-PBR-ONLY] world FX/classic fallback handle=\(handle) name='\(name)'")
-                    }
-                    return WorldTextureSelection(texture: fallback, useWorldPBR: false, classicFX: true, atlasParams: nil, materialHandle: handle)
-                }
-                if loggedPBROnlyWorldMisses.insert(handle).inserted {
-                    pbrLog("[Q3-PBR-ONLY] world missing PBR handle=\(handle) name='\(name)' -> classic fallback")
-                }
-                return WorldTextureSelection(texture: fallback,
-                                             useWorldPBR: false,
-                                             classicFX: true,
-                                             atlasParams: nil,
-                                             materialHandle: handle)
-            }
-            return WorldTextureSelection(texture: fallback, useWorldPBR: false, classicFX: false, atlasParams: nil, materialHandle: handle)
-        }
-
-        @MainActor
-        private func entityBaseTextureForPBRDebug(handle: UInt32, fallback: MTLTexture) -> MTLTexture {
-            if let pbr = pbrAlbedoTexture(for: handle) { return pbr }
-            if Q3_PBROnlyTextures() != 0 {
-                let name = textureNameForLog(handle)
-                if shouldAllowClassicFallbackInPBROnly(name, isEntity: true) {
-                    if loggedPBROnlyEntityMisses.insert(handle).inserted {
-                        pbrLog("[Q3-PBR-ONLY] entity FX/classic fallback handle=\(handle) name='\(name)'")
-                    }
-                    return fallback
-                }
-                if loggedPBROnlyEntityMisses.insert(handle).inserted {
-                    pbrLog("[Q3-PBR-ONLY] entity missing PBR handle=\(handle) name='\(name)' -> classic fallback")
-                }
-                return fallback
-            }
-            return fallback
-        }
-
-        @MainActor
-        private func encodeRTOverlay(commandBuffer: MTLCommandBuffer,
-                                     rasterTexture: MTLTexture,
-                                     outputDrawableTexture: MTLTexture,
-                                     device: MTLDevice,
-                                     sceneView: Q3MetalSceneView,
-                                     worldGeneration: UInt32,
-                                     renderW: Int,
-                                     renderH: Int,
-                                     perfFrame: RTPerfFrame? = nil) -> MTLTexture? {
-            let mixValue = Q3_RTMix()
-            guard mixValue > 0 else { return nil }
-            guard device.supportsRaytracing else {
-                if !rtLogPrintedOnce { print("[RT] disabled: current device/simulator does not support acceleration structures"); rtLogPrintedOnce = true }
-                return nil
-            }
-            guard worldASBuilt, let worldAS = worldAccelerationStructure else { return nil }
-            guard refitRTWorldGeometry(device: device, commandBuffer: commandBuffer, accelerationStructure: worldAS) else { return nil }
-            let rtNow = sceneAnimationClock
-            let animatedMaterialGeneration = Q3MetalRenderer_GetAnimatedMaterialGeneration()
-            let animatedFrameChanged = animatedMaterialGeneration != rtLastAnimatedMaterialGeneration
-            if animatedFrameChanged || rtNow - rtLastMaterialRefreshTime >= (1.0 / 30.0) {
-                let sig = rtWorldMaterialSignature(worldGeneration: worldGeneration)
-                if sig != 0 && sig != rtLastMaterialSignature {
-                    // Restore animated records together with their texture routing.
-                    // Entity slots and the argument buffer are populated afterwards.
-                    if restoreRTAnimatedMaterialState(signature: sig, device: device) {
-                        rtLastMaterialSignature = sig
-                    } else if !rtHasClassicAnimMapMaterials, let cached = rtPrimitiveMaterialBufferCache[sig] {
-                        rtPrimitiveMaterialBuffer = cached
-                        rtLastMaterialSignature = sig
-                        if let lightCache = rtEmissiveLightCache[sig] {
-                            applyRTEmissiveLightCache(lightCache, device: device)
-                        } else {
-                            let primitiveCount = Int(Q3MetalRenderer_GetWorldIndexCount()) / 3
-                            if primitiveCount > 0 {
-                                buildRTPrimitiveMaterials(device: device,
-                                                          primitiveCount: primitiveCount,
-                                                          log: false,
-                                                          cacheSignature: sig)
-                                if !rtHasClassicAnimMapMaterials, let buf = rtPrimitiveMaterialBuffer {
-                                    rtPrimitiveMaterialBufferCache[sig] = buf
-                                }
-                            }
-                        }
-                    } else {
-                        let primitiveCount = Int(Q3MetalRenderer_GetWorldIndexCount()) / 3
-                        if primitiveCount > 0 {
-                            let t0 = CACurrentMediaTime()
-                            buildRTPrimitiveMaterials(device: device,
-                                                      primitiveCount: primitiveCount,
-                                                      log: false,
-                                                      cacheSignature: sig)
-                            rtLastMaterialSignature = sig
-                            if !rtHasClassicAnimMapMaterials, let buf = rtPrimitiveMaterialBuffer {
-                                if rtPrimitiveMaterialBufferCache.count > 96 {
-                                    rtPrimitiveMaterialBufferCache.removeAll(keepingCapacity: true)
-                                }
-                                rtPrimitiveMaterialBufferCache[sig] = buf
-                            }
-                            let refreshMs = (CACurrentMediaTime() - t0) * 1000.0
-                            if refreshMs > 5.0 {
-                                print(String(format: "[RT] material refresh %.2f ms sig=%016llx cache=%d", refreshMs, sig, rtPrimitiveMaterialBufferCache.count))
-                            }
-                        }
-                    }
-                }
-                rtLastMaterialRefreshTime = rtNow
-                rtLastAnimatedMaterialGeneration = animatedMaterialGeneration
-            }
-            guard let primitiveMaterialBuffer = rtPrimitiveMaterialBuffer else { return nil }
-            guard let rtPSO = ensureRTPipeline(device: device),
-                  let accumPSO = ensureRTAccumPipeline(device: device),
-                  let blendPSO = ensureRTBlendPipeline(device: device) else { return nil }
-            let rtResolutionScale = Q3_RTTraceScale()
-            let rtDenoiseRequested = Q3_RTDenoise() != 0
-            var rtDenoiseEnabled = rtDenoiseRequested
-            /* Batch3: r_rt_denoise_metalfx4 1 force-tries the MTL4FX denoiser
-             * even on Catalyst so the MTL4 backend can be A/B'd against the
-             * iOS26 MetalFX/ANE assertion the Stage54 policy exists to avoid.
-             * At the default 0 the Stage54 policy below is unchanged. */
-            let rtDenoiseMetalFX4Forced = Q3_RTDenoiseMetalFX4() != 0
-            #if targetEnvironment(macCatalyst)
-            if rtDenoiseEnabled, !rtDenoiseMetalFX4Forced {
-                rtDenoiseEnabled = false
-                if !rtDenoiseCatalystDisabledLogPrinted {
-                    print("[RT-DENOISE] Catalyst MetalFX backend disabled reason=metalfx-ane-assertion using legacy path")
-                    rtDenoiseCatalystDisabledLogPrinted = true
-                }
-            } else {
-                rtDenoiseCatalystDisabledLogPrinted = false
-            }
-            #endif
-            let rtBounceCount = Q3_RTBounces()
-            let rtTAAEnabled = Q3_RTTAA() > 0.5
-            let rtTAAAlpha = Q3_RTTAAAlpha()
-            let rtDebugView = Q3_RTDebugView()
-            let rtDebugGBuffer = Q3_RTDebugGBuffer()
-            let traceW = max(1, Int((Float(renderW) * rtResolutionScale).rounded(.toNearestOrAwayFromZero)))
-            let traceH = max(1, Int((Float(renderH) * rtResolutionScale).rounded(.toNearestOrAwayFromZero)))
-            guard ensureRTTextures(device: device,
-                                   traceWidth: traceW,
-                                   traceHeight: traceH,
-                                   compositeWidth: renderW,
-                                   compositeHeight: renderH,
-                                   pixelFormat: rasterTexture.pixelFormat,
-                                   denoiseEnabled: rtDenoiseEnabled),
-                  let rtTex = rtTexture,
-                  let accumTex = rtAccumTexture,
-                  let historyTex = rtHistoryTexture,
-                  let compositeTex = rtCompositeTexture,
-                  let gNormalTex = rtGNormalTexture,
-                  let gDepthTex = rtGDepthTexture,
-                  let gAlbedoTex = rtGAlbedoTexture,
-                  let gRoughnessTex = rtGRoughnessTexture,
-                  let denoiseMaskTex = rtDenoiseMaskTexture,
-                  let reactiveMaskTex = rtReactiveMaskTexture,
-                  let motionTex = rtMotionTexture else { return nil }
-
-            func halton(_ index: UInt32, _ base: UInt32) -> Float {
-                var i = index
-                var f: Float = 1
-                var r: Float = 0
-                while i > 0 {
-                    f /= Float(base)
-                    r += f * Float(i % base)
-                    i /= base
-                }
-                return r
-            }
-            #if canImport(MetalFX) && !os(visionOS)
-            let rtDenoiseScaler4: MTL4FXTemporalDenoisedScaler?
-            let rtDenoiseScaler: MTLFXTemporalDenoisedScaler?
-            if rtDenoiseEnabled, #available(iOS 26.0, macOS 26.0, *) {
-                /* MTL4FX first. The MTLFX scaler is only built when the MTL4
-                 * backend declines, so a successful MTL4FX adoption creates
-                 * exactly one scaler object. */
-                rtDenoiseScaler4 = ensureRTTemporalDenoisedScaler4(device: device,
-                                                                   inputW: traceW,
-                                                                   inputH: traceH,
-                                                                   outputW: renderW,
-                                                                   outputH: renderH,
-                                                                   colorFormat: rtTex.pixelFormat)
-                #if targetEnvironment(macCatalyst)
-                /* Stage54 stays the final fallback on Catalyst: the iOS26
-                 * MetalFX/ANE backend asserts there, so a declined MTL4FX
-                 * denoiser drops straight to the legacy accumulate path rather
-                 * than re-arming the backend Stage54 disabled. */
-                rtDenoiseScaler = nil
-                #else
-                rtDenoiseScaler = rtDenoiseScaler4 == nil
-                    ? ensureRTTemporalDenoisedScaler(device: device,
-                                                     inputW: traceW,
-                                                     inputH: traceH,
-                                                     outputW: renderW,
-                                                     outputH: renderH,
-                                                     colorFormat: rtTex.pixelFormat)
-                    : nil
-                #endif
-            } else {
-                rtDenoiseScaler4 = nil
-                rtDenoiseScaler = nil
-            }
-            let rtDenoiseActive = rtDenoiseScaler4 != nil || rtDenoiseScaler != nil
-            if rtDenoiseEnabled, !rtDenoiseActive {
-                metal4LogBackend("denoiser", "legacy", rtDenoiseMetalFX4Forced ? "no-mtl4fx-scaler" : "no-metalfx-scaler")
-            }
-            #else
-            let rtDenoiseActive = false
-            #endif
-            let rtDenoiseFence = rtDenoiseActive ? ensureRTDenoiseFence(device: device) : nil
-
-            let viewProj = makeWorldViewProjection(sceneView)
-            let cameraPos = SIMD3<Float>(sceneView.viewOrigin.0, sceneView.viewOrigin.1, sceneView.viewOrigin.2)
-            let forward = SIMD3<Float>(sceneView.viewAxis.0, sceneView.viewAxis.1, sceneView.viewAxis.2)
-            let right = SIMD3<Float>(-sceneView.viewAxis.3, -sceneView.viewAxis.4, -sceneView.viewAxis.5)
-            let up = SIMD3<Float>(sceneView.viewAxis.6, sceneView.viewAxis.7, sceneView.viewAxis.8)
-            let forwardLen = max(simd_length(forward), 0.0001)
-            let forwardNorm = forward / forwardLen
-            var gbufferCut = false
-            if let lastPos = rtLastCameraPos, let lastForward = rtLastCameraForward {
-                // Stage 17 G-buffer MVs should persist through normal camera
-                // motion; only true cuts/teleports reset prev=current so MV=0.
-                gbufferCut = simd_length_squared(cameraPos - lastPos) > (256.0 * 256.0) ||
-                    simd_dot(forwardNorm, lastForward) < 0.5
-            }
-            rtLastCameraPos = cameraPos
-            rtLastCameraForward = forwardNorm
-            let prevGeneration = rtPrevViewProjectionWorldGeneration
-            let generationChanged = prevGeneration.map { $0 != worldGeneration } ?? false
-            if !rtDenoiseActive && (gbufferCut || generationChanged) {
-                rtHistoryValid = false
-            }
-            let prevWasMissing = rtPrevViewProjection == nil
-            let forcePrevCurrentForMV = prevWasMissing || gbufferCut || generationChanged
-            let prevViewProjectionForMV = forcePrevCurrentForMV ? viewProj : (rtPrevViewProjection ?? viewProj)
-
-            rtJitterFrame &+= 1
-            let temporalSamplingEnabled = rtDenoiseActive || rtTAAEnabled
-            let jitter = temporalSamplingEnabled
-                ? SIMD2<Float>((halton(rtJitterFrame, 2) - 0.5) / Float(max(traceW, 1)),
-                               (halton(rtJitterFrame, 3) - 0.5) / Float(max(traceH, 1)))
-                : SIMD2<Float>(0, 0)
-            let entityPrimaryRequested = Q3_RTEntities() != 0
-            let entityReflectionRequested = Q3_RTEntityReflections() != 0
-            let entityShadowRequested = Q3_RTEntityShadows() != 0
-            let entityASMaintenanceRequested = entityPrimaryRequested || entityReflectionRequested || entityShadowRequested
-            let entityASMaintenanceSuspended = entityASMaintenanceRequested && entityASDemandMaintenanceSuspended()
-            if !entityASMaintenanceRequested {
-                resetEntityASCache()
-                rtEntityPrimitiveMaterialBuffer = nil
-            }
-            let entityASAvailable = entityASMaintenanceRequested &&
-                                    entityAccelerationStructure != nil &&
-                                    !entityASMaintenanceSuspended
-            var entityASMode: Float = 0
-            var entityPrimitiveMaterialBufferForRT: MTLBuffer? = nil
-            let entitySlot = max(0, min(entityASBufferSlot, Self.maxInflightFrames - 1))
-            let entityIndexBufferForRT = entityIndexBuffers[entitySlot]
-            let entityVertexBufferForRT = entityVertexBuffers[entitySlot]
-            var entityReflectionActive = entityASAvailable &&
-                                         entityReflectionRequested &&
-                                         entityIndexBufferForRT != nil &&
-                                         entityVertexBufferForRT != nil
-            var entityShadowActive = entityASAvailable && entityShadowRequested &&
-                                     entityIndexBufferForRT != nil && entityVertexBufferForRT != nil
-            if entityReflectionActive || entityShadowActive {
-                let materialCPUStart = CACurrentMediaTime()
-                entityPrimitiveMaterialBufferForRT = buildRTEntityPrimitiveMaterials(device: device,
-                                                                                     active: true)
-                perfFrame?.cpuEntityMaterialMs = (CACurrentMediaTime() - materialCPUStart) * 1000.0
-                if entityPrimitiveMaterialBufferForRT == nil {
-                    entityReflectionActive = false
-                    entityShadowActive = false
-                }
-            } else if entityASMaintenanceSuspended {
-                rtEntityPrimitiveMaterialBuffer = nil
-                perfFrame?.cpuEntityMaterialMs = 0
-                perfFrame?.entityASDemandSuspended = true
-            } else if !entityASMaintenanceRequested {
-                perfFrame?.cpuEntityMaterialMs = 0
-            } else {
-                let materialCPUStart = CACurrentMediaTime()
-                _ = buildRTEntityPrimitiveMaterials(device: device, active: false)
-                perfFrame?.cpuEntityMaterialMs = (CACurrentMediaTime() - materialCPUStart) * 1000.0
-            }
-            if entityASAvailable {
-                if entityPrimaryRequested && entityReflectionActive {
-                    entityASMode = 3
-                } else if entityPrimaryRequested {
-                    entityASMode = 1
-                } else if entityReflectionActive {
-                    entityASMode = 2
-                }
-            }
-            var uniforms = RayTracingUniforms(viewProjection: viewProj,
-                                              invViewProjection: simd_inverse(viewProj),
-                                              cameraPos: SIMD4<Float>(cameraPos.x, cameraPos.y, cameraPos.z, 0),
-                                              cameraForward: SIMD4<Float>(forward.x, forward.y, forward.z, 0),
-                                              cameraRight: SIMD4<Float>(right.x, right.y, right.z, 0),
-                                              cameraUp: SIMD4<Float>(up.x, up.y, up.z, 0),
-                                              jitterNearFar: SIMD4<Float>(jitter.x, jitter.y, 4.0, 8192.0),
-                                              fovParams: SIMD4<Float>(tan(sceneView.fovX * .pi / 360.0), tan(sceneView.fovY * .pi / 360.0), offlineActive ? Float(offlineFrame * offlineSamples + offlineSample + 1) / 60 : sceneAnimationClock, entityASMode),
-                                              rtToneParams: SIMD4<Float>(Q3_RTExposure(), Q3_RTGamma(), Q3_RTAmbient(), Q3_RTNormalMix()),
-                                              rtControlParams: SIMD4<Float>(rtResolutionScale, rtBounceCount, rtTAAAlpha, temporalSamplingEnabled ? 1.0 : 0.0))
-            uniforms.rtEntityShadowParams.x = entityShadowActive ? 1 : 0
-            let frameSnapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee.shaderTime ?? 0
-            uniforms.sceneAnimationTime.x = frameSnapshot
-            // Reuse the exact live clock already sampled above. The diagnostic
-            // freezes atlas animation without freezing RT stochastic sampling.
-            uniforms.sceneAnimationTime.y = Q3MetalRenderer_DiagnosticShaderTime(offlineActive ? offlineSceneTime : uniforms.fovParams.z)
-            // P1/P3: per-map authored light set + reflection controls.
-            // Light count is forced to 0 when the buffer alloc failed so
-            // the kernel never reads an unbound/empty buffer(6).
-            let lightInfo = ensureRTLightBuffer(device: device)
-            uniforms.rtLightParams = SIMD4<Float>(
-                lightInfo.buffer != nil ? Float(lightInfo.count) : 0,
-                Q3_RTLightScale(),
-                Q3_RTReflections() != 0 ? 1.0 : 0.0,
-                Q3_RTReflRoughnessMax())
-            uniforms.rtAtmosphereParams = SIMD4<Float>(
-                Q3_RTAtmosphereDensity(),
-                Q3_RTAtmosphereGrey(),
-                Q3_RTAtmosphereSkyAlpha(),
-                Q3_RTAtmosphereMax())
-            // rtPBRGlobal: x=normal scale (Step 2c), y=r_rt_debug_gbuffer,
-            // z=lightmap scale, w=direct-light scale (RT lighting rebalance; both 1=current).
-            uniforms.rtPBRGlobal = SIMD4<Float>(Q3_RTNormalScale(), Float(rtDebugGBuffer),
-                                                Q3_RTLightmapScale(), Q3_RTDirectScale())
-            uniforms.prevViewProjection = prevViewProjectionForMV
-            let emissiveInfo = ensureRTEmissiveLightBuffer(device: device)
-            let emissiveNEEEnabled = Q3_RTEmissiveNEE() != 0 && Q3_RTEmissive() > 0 &&
-                emissiveInfo.buffer != nil && emissiveInfo.count > 0
-            // rtBudgetParams append-only use:
-            // x = local-light shadow budget, y = emissive light count,
-            // z = r_rt_emissive_nee enable, w = r_rt_debug_view.
-            uniforms.rtBudgetParams = SIMD4<Float>(Float(Q3_RTShadowBudget()),
-                                                   emissiveNEEEnabled ? Float(emissiveInfo.count) : 0,
-                                                   emissiveNEEEnabled ? 1.0 : 0.0,
-                                                   Float(rtDebugView))
-            let entityDemandCounterEnabled = entityASDemandEnabled()
-            uniforms.rtEntityReflectionParams = SIMD4<Float>(Q3_RTEntityReflRoughnessMax(),
-                                                             (Q3_RTPerfHUD() > 1 || entityDemandCounterEnabled) ? 1.0 : 0.0,
-                                                             entityReflectionRequested ? 1.0 : 0.0,
-                                                             rtSunShadowCountersEnabled ? 1.0 : 0.0)
-            uniforms.rtGIParams = SIMD4<Float>(Q3_RTGI(), Q3_RTGICeiling(),
-                                               Q3_RTDarkDesatStrength(), Q3_RTDarkDesatLuma())
-            uniforms.rtGIExtraParams = SIMD4<Float>(Float(Q3_RTGIBounces()), 0, 0, 0)
-            annotateEntityASDemandPerf(perfFrame)
-            if rtDebugView != 0 {
-                let debugMap = currentRTMapName()
-                let sig = "\(debugMap):\(worldGeneration):\(rtDebugView)"
-                if sig != rtDebugViewLogSignature {
-                    rtDebugViewLogSignature = sig
-                    print("[RT-DEBUG-VIEW] map=\(debugMap) mode=\(rtDebugView) cvar=r_rt_debug_view views=1:albedo 2:lightmap 3:slot 4:geometric-normal 5:mapped-normal(Debug-only)")
-                    if rtDebugView == 3 {
-                        for (slot, handle) in rtAlbedoHandles.enumerated() where handle != 0 {
-                            let c = Self.rtDebugSlotColor(slot: UInt32(slot))
-                            print("[RT-DEBUG-SLOT] slot=\(slot) handle=\(handle) color=(\(String(format: "%.3f", Double(c.x))),\(String(format: "%.3f", Double(c.y))),\(String(format: "%.3f", Double(c.z)))) name='\(textureNameForLog(handle))'")
-                        }
-                    }
-                }
-            } else if !rtDebugViewLogSignature.isEmpty {
-                rtDebugViewLogSignature = ""
-            }
-            rtPrevViewProjection = viewProj
-            rtPrevViewProjectionWorldGeneration = worldGeneration
-            fiLastRTMotionWasReset = forcePrevCurrentForMV
-            fiLastRTTraceWidth = traceW
-            fiLastRTTraceHeight = traceH
-            let fiMotionResetReason = generationChanged ? "map-generation-change" : (prevWasMissing ? "first-frame" : (gbufferCut ? "camera-cut" : "none"))
-            fiLastRTMotionResetReason = fiMotionResetReason
-            if forcePrevCurrentForMV && (!rtGBufferPrevCurrentLogPrinted || generationChanged) {
-                let reason = fiMotionResetReason
-                if generationChanged, let prevGeneration {
-                    print("[Q3-GBUFFER] prev=current (MV=0) reason=\(reason) generation=\(prevGeneration)->\(worldGeneration)")
-                } else {
-                    print("[Q3-GBUFFER] prev=current (MV=0) reason=\(reason)")
-                }
-                rtGBufferPrevCurrentLogPrinted = true
-            }
-            if !rtOverlayLogPrintedOnce {
-                print("[RT] overlay active mix=\(mixValue) trace=\(traceW)x\(traceH) scale=\(rtResolutionScale) bounces=\(rtBounceCount) taa=\(rtTAAEnabled ? 1 : 0) denoise=\(rtDenoiseRequested ? 1 : 0) composite=\(renderW)x\(renderH) camera=\(cameraPos)")
-                rtOverlayLogPrintedOnce = true
-            }
-            let tg = MTLSize(width: 16, height: 16, depth: 1)
-            let traceGroups = MTLSize(width: (traceW + 15) / 16, height: (traceH + 15) / 16, depth: 1)
-            let compositeGroups = MTLSize(width: (renderW + 15) / 16, height: (renderH + 15) / 16, depth: 1)
-            guard let shadowCounterBuffer = nextRTShadowCounterBuffer(device: device) else { return nil }
-            attachEntityASDemandCounterCompletion(commandBuffer: commandBuffer,
-                                                  counterBuffer: shadowCounterBuffer,
-                                                  frame: perfFrame)
-            if let blit = commandBuffer.makeBlitCommandEncoder() {
-                blit.label = "Q3.RT.clearSunShadowCounters"
-                blit.fill(buffer: shadowCounterBuffer,
-                          range: 0..<shadowCounterBuffer.length,
-                          value: 0)
-                blit.endEncoding()
-            }
-            if let enc = makeRTPerfComputeEncoder(commandBuffer: commandBuffer,
-                                                  frame: perfFrame,
-                                                  start: .traceStart,
-                                                  end: .traceEnd,
-                                                  label: "Q3.RT.trace") {
-                enc.setComputePipelineState(rtPSO)
-                enc.setTexture(rtTex, index: 0)
-                let envCube = ensurePBREnvCube()
-                enc.setTexture(gNormalTex, index: 2)
-                enc.setTexture(gDepthTex, index: 3)
-                enc.setTexture(gAlbedoTex, index: 4)
-                enc.setTexture(motionTex, index: 5)
-                enc.setTexture(gRoughnessTex, index: 6)
-                enc.setTexture(denoiseMaskTex, index: 7)
-                enc.setTexture(reactiveMaskTex, index: 8)
-                let envLabel = envCube?.label ?? "<nil>"
-                if rtLastEnvCubeLabel != envLabel {
-                    print("[RT] skybox env source=\(envLabel) stem=\(currentPBRSkyboxStem() ?? "<procedural>")")
-                    rtLastEnvCubeLabel = envLabel
-                    rtHistoryValid = false
-                }
-                enc.setTexture(envCube, index: 1)
-                // Step 2a: encode the RT texture table into an argument buffer
-                // (buffer 8) instead of direct setTexture binds. Frees the
-                // 128-binding cap for albedo/lightmap/sidecar tables. The MSL
-                // RTTexTable lays out albedo at id 0..175, lightmap at id 176..239,
-                // then parallel sidecar arrays.
-                if let argEnc = rtTexArgEncoder, let fallbackTex = ensureRTWhiteTexture(device: device) {
-                    var rtTexResident: [MTLTexture] = []
-                    rtTexResident.reserveCapacity(rtMaxAlbedoSlots * 6 + rtMaxLightmapSlots)
-                    // Order MUST match RTTexTable id layout: albedo(0..175),
-                    // lightmap(176..239), normal(240..415), height(416..591),
-                    // emissive(592..767), roughness(768..943), metallic(944..1119).
-                    for i in 0..<rtMaxAlbedoSlots {
-                        let h = rtAlbedoHandles[i]
-                        rtTexResident.append(((rtClassicLayerHandles.contains(h) || rtPostLightmapLayerHandles.contains(h) || rtClassicAnimMapHandles.contains(h)) ? nil : pbrAlbedoTexture(for: h)) ?? texture(for: h, device: device) ?? fallbackTex)
-                    }
-                    for i in 0..<rtMaxLightmapSlots {
-                        rtTexResident.append(texture(for: rtLightmapHandles[i], device: device) ?? fallbackTex)
-                    }
-                    // PBR sidecars parallel to albedo. sidecar[i] resolves from
-                    // the SAME handle as albedo[i].
-                    let flatNormal = pbrFlatNormalDefault() ?? fallbackTex
-                    // Match the kernel's normal-map sampling gate. Disabled
-                    // normals need no sidecar allocation; enabling the cvar
-                    // later still resolves the texture through the same cache.
-                    let rtNormalMapsActive = uniforms.rtPBRGlobal.x > 0
-                    for i in 0..<rtMaxAlbedoSlots {
-                        let h = rtAlbedoHandles[i]
-                        // The kernel falls back from an invalid normal slot to
-                        // the albedo slot. Keep original animMap bindings flat
-                        // there too: the replacement sidecar bakes a static glyph.
-                        let normal = rtNormalMapsActive && !rtClassicAnimMapHandles.contains(h) &&
-                            (!rtClassicLayerHandles.contains(h) || rtClassicReliefHandles.contains(h))
-                            ? pbrNormalTexture(for: h, allowGenericFallback: false) : nil
-                        rtTexResident.append(normal ?? flatNormal)
-                    }
-                    // Material construction loads only eligible authored heights.
-                    // Missing/disabled heights have invalid pbrSlots.w, so the
-                    // fallback binding cannot introduce artificial relief.
-                    for i in 0..<rtMaxAlbedoSlots {
-                        let h = rtAlbedoHandles[i]
-                        rtTexResident.append(pbrHeightCache[h] ?? fallbackTex)
-                    }
-                    let emissiveDefault = pbrEmissiveDefault() ?? fallbackTex
-                    let rtEmissiveMapActive = Q3_RTEmissive() > 0
-                    var rtEmissiveResolved = 0
-                    for i in 0..<rtMaxAlbedoSlots {
-                        let h = rtAlbedoHandles[i]
-                        if rtEmissiveMapActive, let emissiveTex = pbrEmissiveTexture(for: h) {
-                            rtTexResident.append(emissiveTex)
-                            rtEmissiveResolved += 1
-                        } else {
-                            // Missing authored emissive maps must contribute black,
-                            // not white, when the kernel samples texTable.emissive.
-                            rtTexResident.append(emissiveDefault)
-                        }
-                    }
-                    if rtEmissiveMapActive && !rtEmissiveTableLogPrintedOnce &&
-                        rtAlbedoHandles.contains(where: { $0 != 0 }) {
-                        print("[RT] emissive table ready count=\(rtEmissiveResolved)/\(rtMaxAlbedoSlots)")
-                        rtEmissiveTableLogPrintedOnce = true
-                    }
-                    let roughnessDefault = pbrRoughnessDefault() ?? fallbackTex
-                    let metallicDefault = pbrMetallicDefault() ?? fallbackTex
-                    var rtRoughnessResolved = 0
-                    var rtMetallicResolved = 0
-                    for i in 0..<rtMaxAlbedoSlots {
-                        let h = rtAlbedoHandles[i]
-                        if let roughnessTex = pbrAuthoredRoughnessTexture(for: h) {
-                            rtTexResident.append(roughnessTex)
-                            rtRoughnessResolved += 1
-                        } else {
-                            rtTexResident.append(roughnessDefault)
-                        }
-                    }
-                    for i in 0..<rtMaxAlbedoSlots {
-                        let h = rtAlbedoHandles[i]
-                        if let metallicTex = pbrAuthoredMetallicTexture(for: h) {
-                            rtTexResident.append(metallicTex)
-                            rtMetallicResolved += 1
-                        } else {
-                            rtTexResident.append(metallicDefault)
-                        }
-                    }
-                    if rtAlbedoHandles.contains(where: { $0 != 0 }) {
-                        let mapName = currentRTMapName()
-                        let sig = "\(mapName):\(rtRoughnessResolved):\(rtMetallicResolved):\(rtMaxAlbedoSlots)"
-                        if sig != rtRoughMetalTableLogSignature {
-                            rtRoughMetalTableLogSignature = sig
-                            print("[RT] roughmetal table ready roughness=\(rtRoughnessResolved)/\(rtMaxAlbedoSlots) metallic=\(rtMetallicResolved)/\(rtMaxAlbedoSlots) map=\(mapName)")
-                        }
-                    }
-                    // Fresh arg buffer each frame (avoids GPU-in-flight aliasing;
-                    // 1120 texture refs = 8960 bytes). Metal refcounts it until
-                    // the dispatch drains.
-                    let argBuf = device.makeBuffer(length: argEnc.encodedLength, options: .storageModeShared)
-                    argBuf?.label = "Q3.RT.texTableArgBuffer"
-                    if let argBuf {
-                        argEnc.setArgumentBuffer(argBuf, offset: 0)
-                        for (i, t) in rtTexResident.enumerated() { argEnc.setTexture(t, index: i) }
-                        enc.setBuffer(argBuf, offset: 0, index: 8)
-                        // CRITICAL: every texture referenced by the arg buffer must be
-                        // made resident or the GPU faults/hangs on access.
-                        for t in rtTexResident { enc.useResource(t, usage: .read) }
-                    }
-                }
-                enc.setBytes(&uniforms, length: MemoryLayout<RayTracingUniforms>.stride, index: 0)
-                enc.setAccelerationStructure(worldAS, bufferIndex: 1)
-                enc.setBuffer(rtASIndexBuffer, offset: 0, index: 2)
-                enc.setBuffer(rtASVertexBuffer, offset: 0, index: 3)
-                enc.setBuffer(primitiveMaterialBuffer, offset: 0, index: 4)
-                let entityASForTrace = (entityASMode != 0 || entityShadowActive) ? entityAccelerationStructure : nil
-                enc.setAccelerationStructure(entityASForTrace ?? worldAS, bufferIndex: 5)
-                enc.setBuffer(lightInfo.buffer, offset: 0, index: 6)
-                enc.setBuffer(shadowCounterBuffer, offset: 0, index: 7)
-                enc.setBuffer(emissiveInfo.buffer, offset: 0, index: 9)
-                enc.setBuffer(entityIndexBufferForRT ?? rtASIndexBuffer, offset: 0, index: 10)
-                enc.setBuffer(entityVertexBufferForRT ?? rtASVertexBuffer, offset: 0, index: 11)
-                enc.setBuffer(entityPrimitiveMaterialBufferForRT ?? primitiveMaterialBuffer, offset: 0, index: 12)
-                enc.setBuffer(forcePrevCurrentForMV ? rtASVertexBuffer : (rtPreviousWorldVertexBuffer ?? rtASVertexBuffer), offset: 0, index: 13)
-                enc.dispatchThreadgroups(traceGroups, threadsPerThreadgroup: tg)
-                if let rtDenoiseFence {
-                    enc.updateFence(rtDenoiseFence)
-                }
-                enc.endEncoding()
-            }
-            if auditCaptureActive, let path = ProcessInfo.processInfo.environment["Q3_GPU_TRACE_PATH"] {
-                // Read actual GPU outputs, before denoising, alongside exact material inputs.
-                for (name, source) in [("rawRT", rtTex), ("albedo", gAlbedoTex), ("motion", motionTex)] {
-                    let bytesPerPixel = source.pixelFormat == .rg16Float ? 4 : 8
-                    let rowBytes = ((source.width * bytesPerPixel + 255) / 256) * 256
-                    let byteCount = rowBytes * source.height
-                    if let readback = device.makeBuffer(length: byteCount, options: .storageModeShared),
-                       let blit = commandBuffer.makeBlitCommandEncoder() {
-                        blit.label = "Q3.audit.\(name).readback"
-                        blit.copy(from: source, sourceSlice: 0, sourceLevel: 0,
-                                  sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-                                  sourceSize: MTLSize(width: source.width, height: source.height, depth: 1),
-                                  to: readback, destinationOffset: 0, destinationBytesPerRow: rowBytes,
-                                  destinationBytesPerImage: byteCount)
-                        blit.endEncoding()
-                        let meta: [String: Any] = ["width": source.width, "height": source.height,
-                                                  "rowBytes": rowBytes, "format": source.pixelFormat == .rg16Float ? "rg16Float" : "rgba16Float",
-                                                  "sceneTime": uniforms.sceneAnimationTime.x]
-                        let metadata = try? JSONSerialization.data(withJSONObject: meta, options: .sortedKeys)
-                        commandBuffer.addCompletedHandler { cb in
-                            guard cb.status == .completed else { return }
-                            try? Data(bytes: readback.contents(), count: byteCount).write(to: URL(fileURLWithPath: path + "." + name + ".bin"))
-                            try? metadata?.write(to: URL(fileURLWithPath: path + "." + name + ".json"))
-                        }
-                    }
-                }
-                try? Data(bytes: primitiveMaterialBuffer.contents(), count: primitiveMaterialBuffer.length)
-                    .write(to: URL(fileURLWithPath: path + ".materials.bin"))
-                let meta: [String: Any] = ["stride": MemoryLayout<RTPrimitiveMaterial>.stride,
-                                          "primitiveCount": Q3MetalRenderer_GetWorldIndexCount() / 3,
-                                          "albedoHandles": rtAlbedoHandles,
-                                          "albedoNames": rtAlbedoHandles.map { textureNameForLog($0) },
-                                          "sceneTime": uniforms.sceneAnimationTime.x,
-                                          "materialAtlasTime": uniforms.sceneAnimationTime.y,
-                                          "samplingTime": uniforms.fovParams.z]
-                if let data = try? JSONSerialization.data(withJSONObject: meta, options: .sortedKeys) {
-                    try? data.write(to: URL(fileURLWithPath: path + ".materials.json"))
-                }
-            }
-            var rtColorForBlend: MTLTexture = accumTex
-            var rtAlphaForBlend: MTLTexture = accumTex
-            var rtDenoiseMode = "legacy"
-            let denoiseShouldResetHistory = forcePrevCurrentForMV || !rtHistoryValid
-            encodeRTPerfPoint(commandBuffer: commandBuffer, frame: perfFrame, sample: .denoiseStart)
-            #if canImport(MetalFX) && !os(visionOS)
-            /* MTL4FX first. Its encode runs in a separate MTL4 command buffer,
-             * so a failure there must fall through to the legacy accumulate
-             * path instead of leaving rtDenoisedTexture unwritten. */
-            var rtDenoiseMTL4Encoded = false
-            if rtDenoiseEnabled,
-               let scaler4 = rtDenoiseScaler4,
-               let denoisedTex = rtDenoisedTexture {
-                applyRTDenoiseInputs(scaler4,
-                                     rtTex: rtTex,
-                                     gDepthTex: gDepthTex,
-                                     gNormalTex: gNormalTex,
-                                     gAlbedoTex: gAlbedoTex,
-                                     gRoughnessTex: gRoughnessTex,
-                                     denoiseMaskTex: denoiseMaskTex,
-                                     motionTex: motionTex,
-                                     denoisedTex: denoisedTex,
-                                     jitter: jitter,
-                                     traceW: traceW,
-                                     traceH: traceH,
-                                     resetHistory: denoiseShouldResetHistory,
-                                     viewProj: viewProj)
-                /* MTLFence only orders resources inside a single command
-                 * buffer. The MTL4FX backend encodes into an MTL4 command
-                 * buffer submitted on a different queue, where a fence created
-                 * for the classic frame command buffer does not apply, so
-                 * encodeMetal4Effect orders the trace -> denoise -> blend
-                 * dependency with the produce/consume shared events instead. */
-                scaler4.fence = nil
-                rtDenoiseMTL4Encoded = encodeMetal4Effect(effect: "denoiser",
-                                                          device: device,
-                                                          commandBuffer: commandBuffer,
-                                                          resources: [rtTex, gDepthTex, gNormalTex,
-                                                                      gAlbedoTex, gRoughnessTex,
-                                                                      denoiseMaskTex, reactiveMaskTex, motionTex, denoisedTex],
-                                                          encode: { scaler4.encode(commandBuffer: $0) })
-                if rtDenoiseMTL4Encoded {
-                    rtColorForBlend = denoisedTex
-                    rtAlphaForBlend = rtTex
-                    rtDenoiseMode = "mtl4fx"
-                    rtHistoryValid = true
-                } else {
-                    metal4LogFallback("denoiser", "mtl4-encode-failed")
-                }
-            }
-            if !rtDenoiseMTL4Encoded,
-               rtDenoiseEnabled,
-               #available(iOS 26.0, macOS 26.0, *),
-               let scaler = rtDenoiseScaler,
-               let denoisedTex = rtDenoisedTexture {
-                applyRTDenoiseInputs(scaler,
-                                     rtTex: rtTex,
-                                     gDepthTex: gDepthTex,
-                                     gNormalTex: gNormalTex,
-                                     gAlbedoTex: gAlbedoTex,
-                                     gRoughnessTex: gRoughnessTex,
-                                     denoiseMaskTex: denoiseMaskTex,
-                                     motionTex: motionTex,
-                                     denoisedTex: denoisedTex,
-                                     jitter: jitter,
-                                     traceW: traceW,
-                                     traceH: traceH,
-                                     resetHistory: denoiseShouldResetHistory,
-                                     viewProj: viewProj)
-                // MetalFX documents this fence as the synchronization point
-                // for untracked resources. The Catalyst denoiser/ANE path was
-                // asserting when it consumed the just-written RT G-buffer in
-                // the same command buffer; make the trace -> denoise -> blend
-                // dependency explicit.
-                scaler.fence = rtDenoiseFence
-                scaler.encode(commandBuffer: commandBuffer)
-                rtColorForBlend = denoisedTex
-                rtAlphaForBlend = rtTex
-                rtDenoiseMode = "metalfx"
-                rtHistoryValid = true
-            } else if !rtDenoiseMTL4Encoded {
-                var accumAlpha: Float = offlineActive ? 1.0 / Float(offlineSample + 1) : ((!rtTAAEnabled || !rtHistoryValid) ? 1.0 : rtTAAAlpha)
-                var reactiveEnabled: UInt32 = offlineActive ? 2 : (rtReactiveFXEnabled ? 1 : 0)
-                if let enc = commandBuffer.makeComputeCommandEncoder() {
-                    enc.label = "Q3.RT.accumulate"
-                    enc.setComputePipelineState(accumPSO)
-                    enc.setTexture(rtTex, index: 0)
-                    enc.setTexture(historyTex, index: 1)
-                    enc.setTexture(accumTex, index: 2)
-                    enc.setTexture(motionTex, index: 3)
-                    enc.setTexture(reactiveMaskTex, index: 4)
-                    enc.setBytes(&accumAlpha, length: MemoryLayout<Float>.stride, index: 0)
-                    enc.setBytes(&reactiveEnabled, length: MemoryLayout<UInt32>.stride, index: 1)
-                    enc.dispatchThreadgroups(traceGroups, threadsPerThreadgroup: tg)
-                    enc.endEncoding()
-                }
-                if rtTAAEnabled, let blit = commandBuffer.makeBlitCommandEncoder() {
-                    blit.label = "Q3.RT.copyAccumToHistory"
-                    blit.copy(from: accumTex, sourceSlice: 0, sourceLevel: 0,
-                              sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-                              sourceSize: MTLSize(width: traceW, height: traceH, depth: 1),
-                              to: historyTex, destinationSlice: 0, destinationLevel: 0,
-                              destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
-                    blit.endEncoding()
-                    rtHistoryValid = true
-                }
-            }
-            #else
-            var accumAlpha: Float = offlineActive ? 1.0 / Float(offlineSample + 1) : ((!rtTAAEnabled || !rtHistoryValid) ? 1.0 : rtTAAAlpha)
-            var reactiveEnabled: UInt32 = offlineActive ? 2 : (rtReactiveFXEnabled ? 1 : 0)
-            if let enc = commandBuffer.makeComputeCommandEncoder() {
-                enc.label = "Q3.RT.accumulate"
-                enc.setComputePipelineState(accumPSO)
-                enc.setTexture(rtTex, index: 0)
-                enc.setTexture(historyTex, index: 1)
-                enc.setTexture(accumTex, index: 2)
-                enc.setTexture(motionTex, index: 3)
-                enc.setTexture(reactiveMaskTex, index: 4)
-                enc.setBytes(&accumAlpha, length: MemoryLayout<Float>.stride, index: 0)
-                enc.setBytes(&reactiveEnabled, length: MemoryLayout<UInt32>.stride, index: 1)
-                enc.dispatchThreadgroups(traceGroups, threadsPerThreadgroup: tg)
-                enc.endEncoding()
-            }
-            if rtTAAEnabled, let blit = commandBuffer.makeBlitCommandEncoder() {
-                blit.label = "Q3.RT.copyAccumToHistory"
-                blit.copy(from: accumTex, sourceSlice: 0, sourceLevel: 0,
-                          sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-                          sourceSize: MTLSize(width: traceW, height: traceH, depth: 1),
-                          to: historyTex, destinationSlice: 0, destinationLevel: 0,
-                          destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
-                blit.endEncoding()
-                rtHistoryValid = true
-            }
-            #endif
-            encodeRTPerfPoint(commandBuffer: commandBuffer, frame: perfFrame, sample: .denoiseEnd)
-            var blendUniforms = RTBlendUniforms(mixAmount: mixValue,
-                                                bloomIntensity: (rtDebugView != 0 || rtDebugGBuffer != 0) ? 0 : Q3_RTBloom(),
-                                                bloomThreshold: Q3_RTBloomThreshold(),
-                                                bloomRadius: Q3_RTBloomRadius())
-            if let enc = makeRTPerfComputeEncoder(commandBuffer: commandBuffer,
-                                                  frame: perfFrame,
-                                                  start: .blendStart,
-                                                  end: .blendEnd,
-                                                  label: "Q3.RT.blend") {
-                if rtDenoiseMode == "metalfx", let rtDenoiseFence {
-                    enc.waitForFence(rtDenoiseFence)
-                }
-                enc.setComputePipelineState(blendPSO)
-                enc.setTexture(rtColorForBlend, index: 0)
-                enc.setTexture(rasterTexture, index: 1)
-                enc.setTexture(compositeTex, index: 2)
-                enc.setTexture(rtAlphaForBlend, index: 3)
-                enc.setBytes(&blendUniforms, length: MemoryLayout<RTBlendUniforms>.stride, index: 0)
-                enc.dispatchThreadgroups(compositeGroups, threadsPerThreadgroup: tg)
-                enc.endEncoding()
-            }
-            offlineDidTrace = true
-            rtMetricsFrame &+= 1
-            let metricsNow = CACurrentMediaTime()
-            if metricsNow - rtLastMetricsLogTime >= 2.0 {
-                rtLastMetricsLogTime = metricsNow
-                let frameId = rtMetricsFrame
-                let scaleText = String(format: "%.2f", rtResolutionScale)
-                let taaText = rtTAAEnabled ? "1" : "0"
-                let denoiseText = rtDenoiseRequested ? "1" : "0"
-                let alphaText = String(format: "%.2f", rtTAAAlpha)
-                let bloomText = String(format: "%.2f", blendUniforms.bloomIntensity)
-                print("[RT] metrics frame=\(frameId) trace=\(traceW)x\(traceH) composite=\(renderW)x\(renderH) scale=\(scaleText) bounces=\(Int(rtBounceCount)) taa=\(taaText) denoise=\(denoiseText) denoiseMode=\(rtDenoiseMode) taaAlpha=\(alphaText) hdr=\(Q3_RTHDR()) bloom=\(bloomText) groups=\(traceGroups.width)x\(traceGroups.height)")
-                commandBuffer.addCompletedHandler { cb in
-                    let gpuMs = (cb.gpuEndTime > cb.gpuStartTime) ? (cb.gpuEndTime - cb.gpuStartTime) * 1000.0 : 0.0
-                    if gpuMs > 0.0 {
-                        print(String(format: "[RT] metrics frame=%llu gpuCommandMs=%.3f", frameId, gpuMs))
-                    }
-                }
-            }
-            if rasterTexture === outputDrawableTexture, let blit = commandBuffer.makeBlitCommandEncoder() {
-                blit.label = "Q3.RT.copyCompositeToDrawable"
-                blit.copy(from: compositeTex, sourceSlice: 0, sourceLevel: 0,
-                          sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-                          sourceSize: MTLSize(width: renderW, height: renderH, depth: 1),
-                          to: outputDrawableTexture, destinationSlice: 0, destinationLevel: 0,
-                          destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
-                blit.endEncoding()
-                return nil
-            }
-            return compositeTex
-        }
 
         private func ensuredDepthStencilState(_ preferred: MTLDepthStencilState?, device: MTLDevice?) -> MTLDepthStencilState? {
             if let preferred { return preferred }
@@ -12704,7 +7163,7 @@ struct MetalView: UIViewRepresentable {
         // solid viewmodel parts and true FX sprites. Treat non-explicit-FX
         // leaves as solid components so broad global tokens (`rail`, `plasma`,
         // `glass`, `lightning`) do not bypass PBR or synthesize sprite alpha.
-        private static func isWeaponModelSolidComponentSkin(_ n: String) -> Bool {
+        static func isWeaponModelSolidComponentSkin(_ n: String) -> Bool {
             guard let parts = weaponModelPathParts(n) else { return false }
             if isWeaponViewmodelBaseSkin(n) { return true }
             if isWeaponModelExplicitFXStem(parts.stem) { return false }
@@ -13238,7 +7697,7 @@ struct MetalView: UIViewRepresentable {
         /// install UUID), the binary's mtime, and an embedded compile-time
         /// indicator that this binary has the tolerant DDS loader.
         nonisolated(unsafe) private static var pbrLogStartupMarkerFired = false
-        private func pbrLog(_ message: String) {
+        func pbrLog(_ message: String) {
             if !Self.pbrLogStartupMarkerFired {
                 Self.pbrLogStartupMarkerFired = true
                 let bundlePath = Bundle.main.bundlePath
@@ -13264,7 +7723,7 @@ struct MetalView: UIViewRepresentable {
             }
         }
 
-        private struct PBRMaterialInfo {
+        struct PBRMaterialInfo {
             let albedo: String?
             let normal: String?
             let roughness: String?
@@ -13291,7 +7750,7 @@ struct MetalView: UIViewRepresentable {
         private var pbrMaterialInfoMisses: Set<UInt32> = []
         // Snapshot the master switch once after engine commands execute. Cache
         // contents remain reusable, but disabled lookups never return or cache PBR.
-        private var pbrMaterialsEnabled = false
+        var pbrMaterialsEnabled = false
         private var pbrMaterialExistsCache: [UInt32: Bool] = [:]
         private var loggedBakedTcModHandles: Set<UInt32> = []
 
@@ -13300,7 +7759,7 @@ struct MetalView: UIViewRepresentable {
             return ptr.pointee != 0
         }
 
-        private func pbrMaterialInfo(for handle: UInt32) -> PBRMaterialInfo? {
+        func pbrMaterialInfo(for handle: UInt32) -> PBRMaterialInfo? {
             guard pbrMaterialsEnabled else { return nil }
             if let cached = pbrMaterialInfoCache[handle] { return cached }
             if pbrMaterialInfoMisses.contains(handle) { return nil }
@@ -13337,7 +7796,7 @@ struct MetalView: UIViewRepresentable {
             return exists
         }
 
-        private func worldTcModChain(for stage: Q3MetalWorldStage, drawFlags: UInt32 = 0) -> TcModChainPack {
+        func worldTcModChain(for stage: Q3MetalWorldStage, drawFlags: UInt32 = 0) -> TcModChainPack {
             if (drawFlags & UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS)) != 0 {
                 return Self.fillTcMods(stage)
             }
@@ -13356,13 +7815,13 @@ struct MetalView: UIViewRepresentable {
         // Atlas sidecars share the replacement albedo's coordinate system.
         // If that albedo failed, every channel must use the classic fallback;
         // sampling a six-frame sidecar with full-image UVs is also incorrect.
-        private func pbrAtlasRequiresClassicFallback(_ handle: UInt32) -> Bool {
+        func pbrAtlasRequiresClassicFallback(_ handle: UInt32) -> Bool {
             guard pbrMaterialsEnabled, let mat = pbrMaterialInfo(for: handle),
                   mat.spriteCols > 1 || mat.spriteRows > 1 else { return false }
             return pbrAlbedoTexture(for: handle) == nil
         }
 
-        private func pbrMaterialHasAuxSlots(_ handle: UInt32) -> Bool {
+        func pbrMaterialHasAuxSlots(_ handle: UInt32) -> Bool {
             guard !pbrAtlasRequiresClassicFallback(handle) else { return false }
             return pbrMaterialInfo(for: handle)?.hasAuxSlots ?? false
         }
@@ -13498,7 +7957,7 @@ struct MetalView: UIViewRepresentable {
         private var entityAtlasIsCaptureCache: [String: Bool] = [:]
         private var entityAtlasAlbedoMissed: Set<String> = []
 
-        private func pbrSpriteAtlasParams(for handle: UInt32, atlasTime: Float,
+        func pbrSpriteAtlasParams(for handle: UInt32, atlasTime: Float,
                                           logEnabled: Bool = true) -> SIMD4<Float> {
             guard pbrMaterialsEnabled else { return SIMD4<Float>(repeating: 0) }
             if let mat = pbrMaterialInfo(for: handle) {
@@ -13594,7 +8053,7 @@ struct MetalView: UIViewRepresentable {
             }
         }
 
-        private func pbrAlbedoTexture(for handle: UInt32) -> MTLTexture? {
+        func pbrAlbedoTexture(for handle: UInt32) -> MTLTexture? {
             guard pbrMaterialsEnabled else { return nil }
             if let cached = pbrAlbedoCache[handle] { return cached }
             if pbrTriedAndMissed.contains(handle) { return nil }
@@ -13683,7 +8142,7 @@ struct MetalView: UIViewRepresentable {
         /// vector data, so .SRGB must be false. Without that, the GPU
         /// would gamma-correct the .xyz fields and the per-pixel normals
         /// would point in the wrong direction.
-        private func pbrNormalTexture(for handle: UInt32, allowGenericFallback: Bool = true) -> MTLTexture? {
+        func pbrNormalTexture(for handle: UInt32, allowGenericFallback: Bool = true) -> MTLTexture? {
             guard pbrMaterialsEnabled else { return nil }
             guard !pbrAtlasRequiresClassicFallback(handle) else { return nil }
             if let cached = pbrNormalCache[handle] { return cached }
@@ -14052,7 +8511,7 @@ struct MetalView: UIViewRepresentable {
         /// Phase 6 v3 — read the active skybox stem from the C bridge. Returns
         /// the cvar value (which the engine auto-publishes on map load via
         /// GetSkyFaceTextureForSurface) or nil if unavailable / empty.
-        private func currentPBRSkyboxStem() -> String? {
+        func currentPBRSkyboxStem() -> String? {
             var nameBuf = [CChar](repeating: 0, count: 128)
             let ok = nameBuf.withUnsafeMutableBufferPointer { p -> Int32 in
                 Q3_PBRIBLSkyboxName(p.baseAddress, Int32(p.count))
@@ -14208,7 +8667,7 @@ struct MetalView: UIViewRepresentable {
             return cube
         }
 
-        private func ensurePBREnvCube() -> MTLTexture? {
+        func ensurePBREnvCube() -> MTLTexture? {
             let staticCube = ensurePBRStaticEnvCube()
             guard Q3_PBREnvCubeLive() != 0 else { return staticCube }
             // Authored map skybox cubes keep priority over live captures.
@@ -14669,7 +9128,7 @@ struct MetalView: UIViewRepresentable {
         /// codepath.
         private var pbrFlatNormalDefaultTex: MTLTexture?
         private var pbrFlatNormalDefaultAttempted = false
-        private func pbrFlatNormalDefault() -> MTLTexture? {
+        func pbrFlatNormalDefault() -> MTLTexture? {
             if let t = pbrFlatNormalDefaultTex { return t }
             if pbrFlatNormalDefaultAttempted { return nil }
             pbrFlatNormalDefaultAttempted = true
@@ -14699,7 +9158,7 @@ struct MetalView: UIViewRepresentable {
         /// roughness-DDS. Matches the pre-Phase 6 in-MSL default literal so
         /// the GGX peak width stays unchanged for weapons that DID NOT have
         /// explicit textures before this extension.
-        private func pbrRoughnessDefault() -> MTLTexture? {
+        func pbrRoughnessDefault() -> MTLTexture? {
             if let t = pbrRoughnessDefaultTex { return t }
             if pbrRoughnessDefaultAttempted { return nil }
             pbrRoughnessDefaultAttempted = true
@@ -14717,7 +9176,7 @@ struct MetalView: UIViewRepresentable {
         /// reads as "weathered steel": F0 lerps halfway between dielectric
         /// 0.04 and base.rgb, giving the rocket-style tinted highlight + half
         /// diffuse contribution. Same value as the previous in-MSL default.
-        private func pbrMetallicDefault() -> MTLTexture? {
+        func pbrMetallicDefault() -> MTLTexture? {
             if let t = pbrMetallicDefaultTex { return t }
             if pbrMetallicDefaultAttempted { return nil }
             pbrMetallicDefaultAttempted = true
@@ -14869,7 +9328,7 @@ struct MetalView: UIViewRepresentable {
         /// constant fallback textures for raster/entity shading. RT Stage77
         /// needs a sentinel: sample a map only when Remix authored one and it
         /// actually loaded; otherwise keep `materialParams.z/.w` scalars.
-        private func pbrAuthoredRoughnessTexture(for handle: UInt32) -> MTLTexture? {
+        func pbrAuthoredRoughnessTexture(for handle: UInt32) -> MTLTexture? {
             guard pbrMaterialsEnabled else { return nil }
             guard !pbrAtlasRequiresClassicFallback(handle) else { return nil }
             guard let matPtr = Q3MetalRenderer_GetPBRMaterial(handle),
@@ -14881,7 +9340,7 @@ struct MetalView: UIViewRepresentable {
             return pbrRoughnessCache[handle]
         }
 
-        private func pbrAuthoredMetallicTexture(for handle: UInt32) -> MTLTexture? {
+        func pbrAuthoredMetallicTexture(for handle: UInt32) -> MTLTexture? {
             guard pbrMaterialsEnabled else { return nil }
             guard !pbrAtlasRequiresClassicFallback(handle) else { return nil }
             guard let matPtr = Q3MetalRenderer_GetPBRMaterial(handle),
@@ -14901,7 +9360,7 @@ struct MetalView: UIViewRepresentable {
         /// pipelines never see a nil `emissiveTexture` arg.
         private var pbrEmissiveDefaultTex: MTLTexture?
         private var pbrEmissiveDefaultAttempted = false
-        private func pbrEmissiveDefault() -> MTLTexture? {
+        func pbrEmissiveDefault() -> MTLTexture? {
             if let t = pbrEmissiveDefaultTex { return t }
             if pbrEmissiveDefaultAttempted { return nil }
             pbrEmissiveDefaultAttempted = true
@@ -14938,7 +9397,7 @@ struct MetalView: UIViewRepresentable {
         private var pbrEmissiveAverageCache: [UInt32: SIMD3<Float>] = [:]
         private var pbrEmissiveAverageTried: Set<UInt32> = []
 
-        private static func isCanonicalEmissivePath(_ path: String) -> Bool {
+        static func isCanonicalEmissivePath(_ path: String) -> Bool {
             let lower = path.lowercased()
             return lower.contains("emissive") || lower.hasSuffix(".e.rtex.dds")
         }
@@ -14948,7 +9407,7 @@ struct MetalView: UIViewRepresentable {
         /// used only for the Stage24 area-light importance/radiance estimate;
         /// map-backed lights still sample the real emissive texture in-kernel at
         /// the chosen triangle UV, so sparse masks remain sparse.
-        private func pbrEmissiveAverage(for handle: UInt32) -> SIMD3<Float>? {
+        func pbrEmissiveAverage(for handle: UInt32) -> SIMD3<Float>? {
             guard pbrMaterialsEnabled else { return nil }
             if let cached = pbrEmissiveAverageCache[handle] { return cached }
             if pbrEmissiveAverageTried.contains(handle) { return nil }
@@ -15018,7 +9477,7 @@ struct MetalView: UIViewRepresentable {
             return avg
         }
 
-        private func pbrEmissiveTexture(for handle: UInt32) -> MTLTexture? {
+        func pbrEmissiveTexture(for handle: UInt32) -> MTLTexture? {
             guard pbrMaterialsEnabled else { return nil }
             guard !pbrAtlasRequiresClassicFallback(handle) else { return nil }
             if let cached = pbrEmissiveCache[handle] { return cached }
@@ -15074,9 +9533,9 @@ struct MetalView: UIViewRepresentable {
         /// Returns nil when the material ships no height DDS; callers bind
         /// pbrEmissiveDefault() (1×1 black ⇒ flat) and leave
         /// parallaxParams.x at 0 so the MSL parallax block is skipped.
-        private var pbrHeightCache: [UInt32: MTLTexture] = [:]
+        var pbrHeightCache: [UInt32: MTLTexture] = [:]
         private var pbrHeightTried: Set<UInt32> = []
-        private func pbrHeightTexture(for handle: UInt32) -> MTLTexture? {
+        func pbrHeightTexture(for handle: UInt32) -> MTLTexture? {
             guard pbrMaterialsEnabled else { return nil }
             guard !pbrAtlasRequiresClassicFallback(handle) else { return nil }
             if let cached = pbrHeightCache[handle] { return cached }
@@ -15219,7 +9678,7 @@ struct MetalView: UIViewRepresentable {
             }
         }
 
-        private static let maxInflightFrames = 3
+        static let maxInflightFrames = 3
         private let frameInflightSemaphore = DispatchSemaphore(value: Coordinator.maxInflightFrames)
         private var nextFrameSlot = 0
         private var didLogMetalSync = false
@@ -15249,12 +9708,12 @@ struct MetalView: UIViewRepresentable {
         private var frameSpikeDiagSerial: UInt64 = 0
         private var vertexBuffers: [MTLBuffer?] = Array(repeating: nil, count: Coordinator.maxInflightFrames)
         private var vertexBufferCapacities: [Int] = Array(repeating: 0, count: Coordinator.maxInflightFrames)
-        private var worldVertexBuffer: MTLBuffer?
-        private var worldIndexBuffer: MTLBuffer?
-        private var cachedWorldGeneration: UInt32 = 0
-        private var entityVertexBuffers: [MTLBuffer?] = Array(repeating: nil, count: Coordinator.maxInflightFrames)
+        var worldVertexBuffer: MTLBuffer?
+        var worldIndexBuffer: MTLBuffer?
+        var cachedWorldGeneration: UInt32 = 0
+        var entityVertexBuffers: [MTLBuffer?] = Array(repeating: nil, count: Coordinator.maxInflightFrames)
         private var entityVertexBufferCapacities: [Int] = Array(repeating: 0, count: Coordinator.maxInflightFrames)
-        private var entityIndexBuffers: [MTLBuffer?] = Array(repeating: nil, count: Coordinator.maxInflightFrames)
+        var entityIndexBuffers: [MTLBuffer?] = Array(repeating: nil, count: Coordinator.maxInflightFrames)
         private var entityIndexBufferCapacities: [Int] = Array(repeating: 0, count: Coordinator.maxInflightFrames)
         private var auditEntityDrawRecords: [[String: Any]] = []
         private func auditSceneInputs(snapshot: Q3MetalFrameSnapshot, path: String) {
@@ -15382,7 +9841,7 @@ struct MetalView: UIViewRepresentable {
                 print("[Q3-AUDIT-ERROR] \(error)")
             }
         }
-        private var auditCaptureActive = false
+        var auditCaptureActive = false
         private var auditCaptureAttempted = false
         private func beginAuditCapture(queue: MTLCommandQueue, path: String) -> Bool {
             let manager = MTLCaptureManager.shared()
@@ -18638,19 +13097,19 @@ struct MetalView: UIViewRepresentable {
             URL(fileURLWithPath: $0, isDirectory: true)
         }
         private let offlineFPS = Int(ProcessInfo.processInfo.environment["Q3_OFFLINE_FPS"] ?? "60") ?? 0
-        private let offlineSamples = Int(ProcessInfo.processInfo.environment["Q3_OFFLINE_SAMPLES"] ?? "32") ?? 0
+        let offlineSamples = Int(ProcessInfo.processInfo.environment["Q3_OFFLINE_SAMPLES"] ?? "32") ?? 0
         private let offlineFrameLimit = Int(ProcessInfo.processInfo.environment["Q3_OFFLINE_LIMIT"] ?? "0") ?? 0
-        private var offlineFrame = 0
-        private var offlineSample = 0
-        private var offlineActive = false
+        var offlineFrame = 0
+        var offlineSample = 0
+        var offlineActive = false
         private var offlineConfigured = false
         private var offlineStartupFrames = 0
-        private var offlineSceneTime: Float = 0
+        var offlineSceneTime: Float = 0
         private var offlineServerTime: Int32 = 0
         private var offlineStartServerTime: Int32 = 0
         private var offlineStartedAt = CACurrentMediaTime()
-        private var offlineDidTrace = false
-        private var sceneAnimationClock: Float {
+        var offlineDidTrace = false
+        var sceneAnimationClock: Float {
             offlineActive ? offlineSceneTime : Float(CACurrentMediaTime() - frameTimeOrigin)
         }
 
@@ -19018,7 +13477,7 @@ struct MetalView: UIViewRepresentable {
         /* Persist everything added so far. Guarded by the dirty flag and only
          * called once per pipeline-creation group. */
         @MainActor
-        private func flushPSOBinaryArchive() {
+        func flushPSOBinaryArchive() {
             guard psoBinaryArchiveDirty, !psoBinaryArchiveDisabled,
                   let archive = psoBinaryArchive,
                   let storeURL = psoBinaryArchiveURL else { return }
@@ -19071,7 +13530,7 @@ struct MetalView: UIViewRepresentable {
          * NOTE every fallback below MUST keep the cap, hence makeCapped() rather
          * than the bare makeComputePipelineState(function:) entry point - that one
          * silently discards the constraint. */
-        private func makeComputePipelineState(device: MTLDevice,
+        func makeComputePipelineState(device: MTLDevice,
                                               function: MTLFunction,
                                               maxThreads: Int? = nil) throws -> MTLComputePipelineState {
             func makeCapped() throws -> MTLComputePipelineState {
@@ -19639,7 +14098,7 @@ struct MetalView: UIViewRepresentable {
             return vertexBuffer
         }
 
-        private func uploadWorldBuffers(device: MTLDevice?, generation: UInt32) -> MTLBuffer? {
+        func uploadWorldBuffers(device: MTLDevice?, generation: UInt32) -> MTLBuffer? {
             guard let device,
                   let verticesPointer = Q3MetalRenderer_GetWorldVertices(),
                   let indicesPointer = Q3MetalRenderer_GetWorldIndices(),
@@ -19823,7 +14282,7 @@ struct MetalView: UIViewRepresentable {
             return (entityVertexBuffer, entityIndexBuffer)
         }
 
-        private func texture(for handle: UInt32, device: MTLDevice?) -> MTLTexture? {
+        func texture(for handle: UInt32, device: MTLDevice?) -> MTLTexture? {
             guard let device else { return nil }
 
             var info = Q3MetalTextureInfo()
@@ -20214,7 +14673,7 @@ struct MetalView: UIViewRepresentable {
             )
         }
 
-        private func makeWorldViewProjection(_ sceneView: Q3MetalSceneView) -> simd_float4x4 {
+        func makeWorldViewProjection(_ sceneView: Q3MetalSceneView) -> simd_float4x4 {
             let origin = SIMD3<Float>(sceneView.viewOrigin.0, sceneView.viewOrigin.1, sceneView.viewOrigin.2)
             let axis0 = SIMD3<Float>(sceneView.viewAxis.0, sceneView.viewAxis.1, sceneView.viewAxis.2)
             let axis1 = SIMD3<Float>(sceneView.viewAxis.3, sceneView.viewAxis.4, sceneView.viewAxis.5)
@@ -20227,7 +14686,7 @@ struct MetalView: UIViewRepresentable {
                                            fovY: sceneView.fovY)
         }
 
-        private func makeWorldViewProjection(origin: SIMD3<Float>,
+        func makeWorldViewProjection(origin: SIMD3<Float>,
                                              axis0: SIMD3<Float>,
                                              axis1: SIMD3<Float>,
                                              axis2: SIMD3<Float>,
