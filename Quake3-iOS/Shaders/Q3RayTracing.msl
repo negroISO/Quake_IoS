@@ -1,0 +1,2482 @@
+#include <metal_stdlib>
+#include <metal_raytracing>
+using namespace metal;
+using namespace raytracing;
+
+float3 q3DecodeNormal(float3 sampled, float encoding) {
+    // BC5 has no blue channel. Reconstruct the positive tangent Z;
+    // RGB textures (including flat fallbacks) retain their own Z.
+    if (encoding > 0.5) {
+        bool signedBC5 = encoding > 1.5 && encoding < 2.5;
+        float2 xy = signedBC5 ? sampled.xy : sampled.xy * 2.0 - 1.0;
+        if (encoding > 2.5 && encoding < 3.5) xy.y = -xy.y;
+        return float3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+    }
+    return sampled * 2.0 - 1.0;
+}
+
+struct RayTracingUniforms {
+    float4x4 viewProjection;
+    float4x4 invViewProjection;
+    float4 cameraPos;
+    float4 cameraForward;
+    float4 cameraRight;
+    float4 cameraUp;
+    float4 jitterNearFar;
+    float4 fovParams;
+    float4 rtToneParams;
+    float4 rtControlParams;
+    // P1/P3: x = light count, y = r_rt_light_scale,
+    // z = r_rt_reflections (0/1), w = r_rt_refl_roughness_max.
+    float4 rtLightParams;
+    // x = atmosphere density, y = neutral grey color,
+    // z = sky/miss alpha override, w = max surface fog factor.
+    float4 rtAtmosphereParams;
+    // Step 2c/global controls. x = r_rt_normal_scale (0 = off),
+    // y = r_rt_debug_gbuffer (0 off / 1 motion / 2 normal / 3 depth),
+    // z = lightmap scale, w = direct light scale.
+    float4 rtPBRGlobal;
+    // Stage 17 append-only tail field. Do not insert fields above
+    // this; Swift and MSL structs are byte-bound.
+    float4x4 prevViewProjection;
+    // Stage 19/24 append-only controls:
+    // x = local-light shadow budget, y = emissive NEE light count,
+    // z = emissive NEE enabled, w = r_rt_debug_view.
+    float4 rtBudgetParams;
+    // Stage 60/61 append-only controls:
+    // x = r_rt_entity_refl_roughness_max,
+    // y = entity-reflection counter enabled,
+    // z = r_rt_entity_reflections requested even if AS maintenance is suspended,
+    // w = sun-shadow diagnostic counters enabled; xyz gates ENTITY-AS traversal only.
+    float4 rtEntityReflectionParams;
+    // Stage 67 append-only controls:
+    // x = r_rt_gi strength, y = r_rt_gi_clamp firefly ceiling,
+    // z = r_rt_dark_desat_strength, w = r_rt_dark_desat_luma.
+    float4 rtGIParams;
+    // Stage 75 append-only controls:
+    // x = r_rt_gi_bounces (1=current, 2=one extra diffuse bounce).
+    float4 rtGIExtraParams;
+    // Scene animation time for texture transforms.
+    // x = world scene shaderTime, y = atlas animation time, in seconds.
+    // Do not insert fields above this; Swift and MSL are byte-bound.
+    float4 sceneAnimationTime;
+    float4 rtEntityShadowParams; // x=entity direct-light shadows
+};
+
+// P1: RTX Remix authored per-map light (baked from
+// <map>_lights.usda by scripts/rt_lights_from_usda.py).
+// type (dirType.w): 0 = distant/sun, 1 = sphere, 2 = disk,
+// 3 = rect (radius pre-converted to equivalent-area disk),
+// 4 = transient gameplay light (finite influence radius).
+struct RTLight {
+    float4 posRadius;       // xyz world pos, w radius
+    float4 colorIntensity;  // rgb linear color, w intensity
+    float4 dirType;         // xyz emission dir, w type
+};
+
+struct RTEmissiveLight {
+    float4 p0Area;          // xyz p0, w triangle area
+    float4 edge1Weight;     // xyz p1-p0, w selection base weight
+    float4 edge2Primitive;  // xyz p2-p0, w primitive id
+    float4 colorIntensity;  // rgb authored radiance, w luma
+};
+
+struct RTWorldVertex {
+    packed_float3 position;
+    float2 texCoord;
+    float2 lightmapTexCoord;
+    packed_float3 normal;
+    float4 color;
+    float4 autospriteCenter;
+    float4 autospriteLongAxis;
+    packed_float3 lightingDiffuse;
+};
+
+struct RTPrimitiveMaterial {
+    uint albedoSlot;
+    uint lightmapSlot;
+    uint tcModCount;
+    uint _pad0;
+    float4 alphaTcModControl; // x=alpha threshold, y=tcCount, z=classic rgbGen
+    uint4 materialFlags;
+    float4 materialParams;
+    uint4 tcModTypes;
+    float4 tcModParams0;
+    float4 tcModParams1;
+    float4 tcModParams2;
+    float4 tcModParams3;
+    float4 spriteAtlasParams; // x=cols, y=rows, z=fps, w=pad; 0 cols = not an atlas
+    // Step 1 (RT PBR sidecars) — must mirror the Swift struct exactly.
+    uint4 pbrSlots;      // x=normal y=roughness z=metallic w=height slot; 0xFFFFFFFF = none
+    float4 rtPBRParams;  // x=parallaxScale, y=normalScale, z=normalEncoding, w=pad
+    float4 emissiveTintMode; // xyz=tint, w=1 sample texTable.emissive[albedoSlot]
+    uint4 rasterCullMode; // x: 0 none, 1 back, 2 front; append-only tail
+    uint4 postLightmapLayer; // x=next/head, y=rgbGen, z=wave func, w=clamp
+    float4 postLightmapWaveParams; // base, amplitude, phase, frequency
+    uint4 additiveCarrier; // x=1: validated full-additive flame; offset 256
+    float4 displacementRange; // x=in, y=out, z=enabled; offset 272
+};
+
+struct RTEntityPrimitiveMaterial {
+    uint albedoSlot;
+    uint flags; // bit0=valid, bit1=sample albedo slot, bit2=tcGen env, bit3=PBR albedo
+    uint _pad0;
+    uint _pad1;
+    float4 color;
+    float4 params; // x=alphaTestThreshold, y=blendMode, z=PBR albedo, w reserved
+    float4 shadow; // x=slot, y=alpha test, z=caster, w=clamp
+};
+
+struct RTEntityVertex {
+    float3 position;
+    float2 texCoord;
+    float4 color;
+    float3 normal;
+    float2 lightmapTexCoord;
+};
+
+// Step 2a: RT texture table moved into an argument buffer so the
+// 128 direct-binding limit no longer caps the table. Albedo gets
+// [[id(0..175)]], lightmap [[id(176..239)]], then sidecars.
+// Swift mirrors this id layout when encoding (see encodeRTOverlay).
+struct RTTexTable {
+    array<texture2d<float>, 176> albedo;    // id 0..175
+    array<texture2d<float>, 64> lightmap;   // id 176..239
+    // Step 2b+: PBR sidecar tables, PARALLEL to albedo: sidecar[i]
+    // corresponds to the material at albedo slot i.
+    array<texture2d<float>, 176> normal;    // id 240..415
+    array<texture2d<float>, 176> height;    // id 416..591
+    // RT emissive Increment 2: real authored emissive maps, parallel
+    // to albedo. Missing authored maps bind a 1x1 black default.
+    array<texture2d<float>, 176> emissive;  // id 592..767
+    // Stage77: authored scalar maps, parallel to albedo. Missing
+    // maps bind 1x1 defaults, but the kernel samples them only
+    // when mat.pbrSlots.y/z mark a valid authored sidecar.
+    array<texture2d<float>, 176> roughness; // id 768..943
+    array<texture2d<float>, 176> metallic;  // id 944..1119
+};
+
+float3 rtLightmapFactor(RTPrimitiveMaterial mat, float3 lightmap,
+                         float scale, float ambient) {
+    float3 factor = lightmap * 2.0;
+    // Classic layer stacks finish with a destination-color/zero
+    // raster blend into BGRA8Unorm. That blend clamps its source
+    // before multiplication. Preserve float overbright for the
+    // ordinary combined-lightmap materials.
+    if (mat._pad0 != 0xffffffffu) factor = saturate(factor);
+    return max(factor * scale, float3(ambient));
+}
+
+float3 rtEmissionSample(const device RTTexTable& texTable,
+                        RTPrimitiveMaterial mat,
+                        float3 legacyRGB,
+                        sampler textureSampler,
+                        float2 uv) {
+    if (mat.emissiveTintMode.w > 0.5 && mat.albedoSlot < 176) {
+        return texTable.emissive[mat.albedoSlot].sample(textureSampler, uv).rgb * mat.emissiveTintMode.xyz;
+    }
+    return legacyRGB;
+}
+
+float rtMaterialRoughness(const device RTTexTable& texTable,
+                          RTPrimitiveMaterial mat,
+                          sampler textureSampler,
+                          float2 uv) {
+    float rough = mat.materialParams.z;
+    if (mat.pbrSlots.y < 176u) {
+        rough = texTable.roughness[mat.pbrSlots.y].sample(textureSampler, uv).r;
+    }
+    return clamp(rough, 0.0, 1.0);
+}
+
+float rtMaterialMetallic(const device RTTexTable& texTable,
+                         RTPrimitiveMaterial mat,
+                         sampler textureSampler,
+                         float2 uv) {
+    float metal = mat.materialParams.w;
+    if (mat.pbrSlots.z < 176u) {
+        metal = texTable.metallic[mat.pbrSlots.z].sample(textureSampler, uv).r;
+    }
+    return clamp(metal, 0.0, 1.0);
+}
+
+float rtMax3(float3 v) {
+    return max(v.x, max(v.y, v.z));
+}
+
+float rtLuma(float3 v) {
+    return dot(max(v, float3(0.0)), float3(0.2126, 0.7152, 0.0722));
+}
+
+float rtSaturation(float3 v) {
+    v = max(v, float3(0.0));
+    float peak = rtMax3(v);
+    if (peak <= 1.0e-5) { return 0.0; }
+    float trough = min(v.x, min(v.y, v.z));
+    return saturate((peak - trough) / peak);
+}
+
+float rtCoolMagentaCastGate(float3 v) {
+    v = max(v, float3(0.0));
+    float peak = rtMax3(v);
+    if (peak <= 1.0e-5) { return 0.0; }
+    float3 h = v / peak;
+    float blueCast = saturate((h.z - min(h.x, h.y) * 0.80) * 2.0);
+    float cyanCast = saturate((min(h.y, h.z) - h.x) * 2.0);
+    float magentaCast = saturate((min(h.x, h.z) - h.y) * 2.0);
+    return max(blueCast, max(cyanCast, magentaCast));
+}
+
+float3 rtDarkDirectChromaBlend(float3 directTerm,
+                               float3 fillColor,
+                               float strength,
+                               float lumaKnee) {
+    strength = saturate(strength);
+    if (strength <= 0.0) { return directTerm; }
+
+    float directLum = rtLuma(directTerm);
+    if (directLum <= 1.0e-6) { return directTerm; }
+
+    float fillLum = rtLuma(fillColor);
+    float finalLum = directLum + fillLum;
+    float knee = max(lumaKnee, 0.02);
+    float dark = 1.0 - smoothstep(knee, knee * 2.5, finalLum);
+    float directDominance = saturate(directLum / max(directLum + fillLum, 1.0e-5));
+    float w = strength * dark * directDominance;
+    if (w <= 1.0e-5) { return directTerm; }
+
+    float3 target = (fillLum > 1.0e-5)
+        ? max(fillColor, float3(0.0)) * (directLum / fillLum)
+        : float3(directLum);
+    return mix(directTerm, target, w);
+}
+
+float3 rtDarkLightingChromaBlend(float3 lightTerm,
+                                 float3 albedo,
+                                 float strength,
+                                 float lumaKnee) {
+    strength = saturate(strength);
+    if (strength <= 0.0) { return lightTerm; }
+
+    float litLum = rtLuma(albedo * lightTerm);
+    float knee = max(lumaKnee, 0.02);
+    float dark = 1.0 - smoothstep(knee, knee * 2.5, litLum);
+    if (dark <= 1.0e-5) { return lightTerm; }
+
+    float peak = rtMax3(max(lightTerm, float3(0.0)));
+    if (peak <= 1.0e-5) { return lightTerm; }
+    float trough = min(lightTerm.x, min(lightTerm.y, lightTerm.z));
+    float lightSat = saturate((peak - trough) / peak);
+    float chromaGate = saturate((lightSat - 0.04) * 3.0) *
+                       rtCoolMagentaCastGate(lightTerm);
+    float w = strength * dark * chromaGate;
+    if (w <= 1.0e-5) { return lightTerm; }
+
+    float lightLum = rtLuma(lightTerm);
+    return mix(lightTerm, float3(lightLum), w);
+}
+
+float3 rtDarkMaterialChromaBlend(float3 shaded,
+                                 float3 albedo,
+                                 float strength,
+                                 float lumaKnee) {
+    strength = saturate(strength);
+    if (strength <= 0.0) { return shaded; }
+
+    float shadedLum = rtLuma(shaded);
+    if (shadedLum <= 1.0e-6) { return shaded; }
+
+    float knee = max(lumaKnee, 0.02);
+    float dark = 1.0 - smoothstep(knee, knee * 2.5, shadedLum);
+    if (dark <= 1.0e-5) { return shaded; }
+
+    /* Stage72: only neutral/low-chroma materials get strong
+     * low-luma cast removal. This is the measured failure class
+     * (neutral albedo, saturated lighting); high-chroma authored
+     * surfaces keep their material hue/GI bleed. */
+    float albedoSat = rtSaturation(albedo);
+    float neutralMaterial = 1.0 - smoothstep(0.18, 0.62, albedoSat);
+    float castGate = saturate((rtSaturation(shaded) - max(albedoSat, 0.10)) * 2.5);
+    float w = strength * dark * neutralMaterial * castGate *
+              rtCoolMagentaCastGate(shaded);
+    if (w <= 1.0e-5) { return shaded; }
+
+    float3 materialColor = max(albedo, float3(0.02));
+    float materialLum = rtLuma(materialColor);
+    float3 target = materialColor * (shadedLum / max(materialLum, 1.0e-5));
+    return mix(shaded, target, w);
+}
+
+float3 rtSoftMaxCap(float3 value, float cap, float knee) {
+    value = max(value, float3(0.0));
+    float peak = rtMax3(value);
+    if (peak <= cap) { return value; }
+    float excess = peak - cap;
+    float softPeak = cap + (excess * knee) / max(excess + knee, 1.0e-4);
+    return value * (softPeak / max(peak, 1.0e-4));
+}
+
+float3 rtSoftEmissiveCap(float3 value, float3 emitSample, float intensity) {
+    float ePeak = rtMax3(max(emitSample, float3(0.0)));
+    float eMin = min(emitSample.x, min(emitSample.y, emitSample.z));
+    float neutral = 1.0 - saturate(((ePeak - eMin) / max(ePeak, 1.0e-4)) * 3.0);
+    float fixtureGate = neutral * saturate(ePeak * max(intensity, 0.0) * 2.0);
+    float cap = mix(1.25, 0.45, fixtureGate);
+    float knee = mix(0.75, 0.20, fixtureGate);
+    return rtSoftMaxCap(value, cap, knee);
+}
+
+float2 rtApplyTcMod(float2 uv, float3 worldPos, int type, float4 params, float timeSeconds) {
+    if (type == 1) {
+        float2 adj = params.xy * timeSeconds;
+        adj -= floor(adj);
+        return uv + adj;
+    } else if (type == 2) {
+        float s = sin(timeSeconds * params.w) * params.y;
+        return uv + float2(s, s);
+    } else if (type == 3) {
+        float degrees = fmod(params.x * timeSeconds, 360.0);
+        float a = degrees * (3.14159265 / 180.0);
+        float c = cos(a);
+        float sn = sin(a);
+        float2 p = uv - 0.5;
+        return float2(p.x * c - p.y * sn, p.x * sn + p.y * c) + 0.5;
+    } else if (type == 4) {
+        return uv * params.xy;
+    } else if (type == 5) {
+        float amp = params.x;
+        float freq = params.y;
+        float phase = params.z;
+        float now = fract(phase + timeSeconds * freq);
+        float kX = (worldPos.x + worldPos.z) * (1.0 / 1024.0) + now;
+        float kY = worldPos.y * (1.0 / 1024.0) + now;
+        float twoPi = 2.0 * 3.14159265;
+        return uv + float2(sin(kX * twoPi) * amp, sin(kY * twoPi) * amp);
+    } else if (type == 6) {
+        float angle = 2.0 * 3.14159265 * (params.z + timeSeconds * params.w);
+        float eval = params.x + sin(angle) * params.y;
+        if (abs(eval) < 0.0001) eval = 1.0;
+        return (uv - 0.5) * (1.0 / eval) + 0.5;
+    } else if (type == 7) {
+        return float2(uv.x * params.x + uv.y * params.y,
+                      uv.x * params.z + uv.y * params.w);
+    } else if (type == 8) {
+        return uv + params.xy;
+    }
+    return uv;
+}
+
+float rtHash12(float2 p) {
+    float3 p3 = fract(float3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+float3 rtDebugSlotColor(uint slot) {
+    if (slot >= 176u) {
+        return float3(0.0);
+    }
+    uint x = slot + 1u;
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    x ^= x >> 16u;
+    return float3(float((x >> 0u) & 0xffu),
+                  float((x >> 8u) & 0xffu),
+                  float((x >> 16u) & 0xffu)) / 255.0;
+}
+
+float3 rtCosineHemisphere(float3 n, float2 randv) {
+    float phi = 6.2831853 * randv.x;
+    float cosTheta = sqrt(max(0.0, 1.0 - randv.y));
+    float sinTheta = sqrt(max(0.0, randv.y));
+    float3 up = (abs(n.z) < 0.999) ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
+    float3 tangent = normalize(cross(up, n));
+    float3 bitangent = cross(n, tangent);
+    return normalize(tangent * cos(phi) * sinTheta + bitangent * sin(phi) * sinTheta + n * cosTheta);
+}
+
+struct RTEntityShadeResult {
+    float3 color;
+    float3 albedo;
+    float alpha;
+    uint flags; // bit0=valid material, bit1=alpha passed, bit2=additive
+};
+
+RTEntityShadeResult rtShadeEntityReflection(uint primitiveID,
+                                            float hitDistance,
+                                            float3 rayOrigin,
+                                            float3 rayDir,
+                                            float2 bary,
+                                            const device uint *entityIndices,
+                                            const device RTEntityVertex *entityVertices,
+                                            const device RTEntityPrimitiveMaterial *entityMaterials,
+                                            const device RTTexTable& texTable,
+                                            sampler textureSampler) {
+    RTEntityShadeResult result;
+    result.color = float3(0.03);
+    result.albedo = float3(0.0);
+    result.alpha = 0.0;
+    result.flags = 0u;
+    RTEntityPrimitiveMaterial mat = entityMaterials[primitiveID];
+    if ((mat.flags & 1u) == 0u) {
+        return result;
+    }
+    result.flags = 1u;
+    uint i0 = entityIndices[primitiveID * 3u + 0u];
+    uint i1 = entityIndices[primitiveID * 3u + 1u];
+    uint i2 = entityIndices[primitiveID * 3u + 2u];
+    float w = 1.0 - bary.x - bary.y;
+    float2 uv = entityVertices[i0].texCoord * w +
+                entityVertices[i1].texCoord * bary.x +
+                entityVertices[i2].texCoord * bary.y;
+    float3 c = entityVertices[i0].color.rgb * w +
+               entityVertices[i1].color.rgb * bary.x +
+               entityVertices[i2].color.rgb * bary.y;
+    float3 tint = max(mat.color.rgb, float3(0.0));
+    if (dot(tint, tint) < 1.0e-6) { tint = float3(1.0); }
+    float3 N = entityVertices[i0].normal * w +
+               entityVertices[i1].normal * bary.x +
+               entityVertices[i2].normal * bary.y;
+    if (dot(N, N) < 1.0e-6) {
+        float3 p0 = entityVertices[i0].position;
+        float3 p1 = entityVertices[i1].position;
+        float3 p2 = entityVertices[i2].position;
+        N = cross(p1 - p0, p2 - p0);
+    }
+    if (dot(N, N) > 1.0e-6) {
+        N = normalize(N);
+    } else {
+        N = normalize(-rayDir);
+    }
+    if ((mat.flags & 4u) != 0u) {
+        float3 hitPosEntity = rayOrigin + rayDir * hitDistance;
+        float3 viewer = normalize(rayOrigin - hitPosEntity);
+        float d = 2.0 * dot(viewer, N);
+        float3 refl = N * d - viewer;
+        uv = float2(0.5 + refl.y * 0.5, 0.5 - refl.z * 0.5);
+    }
+    float4 texel = float4(1.0);
+    if ((mat.flags & 2u) != 0u && mat.albedoSlot < 176u) {
+        texel = texTable.albedo[mat.albedoSlot].sample(textureSampler, uv);
+    }
+    float alpha = saturate(texel.a);
+    result.alpha = alpha;
+    float alphaThreshold = mat.params.x;
+    if (alphaThreshold > 0.0) {
+        if (alpha < alphaThreshold) { return result; }
+    } else if (alphaThreshold < 0.0) {
+        if (alpha >= -alphaThreshold) { return result; }
+    }
+    result.flags |= 2u;
+    uint blendMode = uint(max(mat.params.y + 0.5, 0.0));
+    bool additive = (blendMode == 1u || blendMode == 5u);
+    if (additive) { result.flags |= 4u; }
+    float facing = additive ? 1.0 : (0.35 + 0.65 * saturate(abs(dot(N, -rayDir))));
+    float alphaWeight = (blendMode == 5u) ? 1.0 : (additive ? alpha : max(alpha, 0.15));
+    float3 vertexColor = additive ? max(c, float3(0.35)) : max(c, float3(0.08));
+    float3 albedo = texel.rgb * vertexColor * tint;
+    result.albedo = max(albedo * alphaWeight, float3(0.0));
+    result.color = additive ? max(albedo * alphaWeight, float3(0.0))
+                            : max(albedo * facing * alphaWeight, float3(0.01));
+    return result;
+}
+
+float2 rtHeightViewTS(const device RTWorldVertex* vertices,
+                       const device uint* indices, uint primitive,
+                       float3 viewDirection) {
+    uint i0 = indices[primitive * 3], i1 = indices[primitive * 3 + 1], i2 = indices[primitive * 3 + 2];
+    float3 e1 = float3(vertices[i1].position) - float3(vertices[i0].position);
+    float3 e2 = float3(vertices[i2].position) - float3(vertices[i0].position);
+    float2 d1 = vertices[i1].texCoord - vertices[i0].texCoord;
+    float2 d2 = vertices[i2].texCoord - vertices[i0].texCoord;
+    float det = d1.x * d2.y - d1.y * d2.x;
+    float3 N = cross(e1, e2);
+    float3 authoredN = float3(vertices[i0].normal) + float3(vertices[i1].normal) + float3(vertices[i2].normal);
+    if (abs(det) < 1.0e-8 || dot(N, N) < 1.0e-8 || dot(authoredN, authoredN) < 1.0e-8 ||
+        !all(isfinite(N)) || !all(isfinite(authoredN)) || !all(isfinite(viewDirection))) return float2(0.0);
+    N = normalize(N);
+    // Q3's index winding is opposite its authored floor normal.
+    // Orient by the material surface, never turn a back face into relief.
+    if (dot(N, authoredN) < 0.0) N = -N;
+    float facing = dot(N, viewDirection);
+    if (facing <= 0.02) return float2(0.0);
+    float3 T = (e1 * d2.y - e2 * d1.y) / det;
+    T -= N * dot(N, T);
+    float3 rawB = (e2 * d1.x - e1 * d2.x) / det;
+    if (dot(T, T) < 1.0e-8 || dot(rawB, rawB) < 1.0e-8 ||
+        !all(isfinite(T)) || !all(isfinite(rawB))) return float2(0.0);
+    T = normalize(T);
+    float handedness = dot(cross(N, T), rawB) < 0.0 ? -1.0 : 1.0;
+    float3 B = cross(N, T) * handedness;
+    float2 result = float2(dot(viewDirection, T), dot(viewDirection, B)) / max(facing, 0.08);
+    // Fade at the horizon where a shading-only height field cannot
+    // provide a real silhouette. Keep the existing bounded slope.
+    result = clamp(result, float2(-4.0), float2(4.0)) * smoothstep(0.02, 0.08, facing);
+    return all(isfinite(result)) ? result : float2(0.0);
+}
+
+float2 rtParallaxOcclusionUV(RTPrimitiveMaterial mat, float2 baseUV,
+                              const device RTTexTable& texTable,
+                              sampler textureSampler, float2 heightViewTS) {
+    if (mat.pbrSlots.w >= 176u || mat.rtPBRParams.x <= 0.0001 ||
+        !isfinite(mat.rtPBRParams.x) || !all(isfinite(baseUV)) ||
+        !all(isfinite(heightViewTS))) return baseUV;
+    // White-high height. Authored black lies `in` below the plane,
+    // white lies `out` above it; missing metadata keeps legacy POM.
+    bool authored = mat.displacementRange.z > 0.5;
+    float thickness = authored ? mat.displacementRange.x + mat.displacementRange.y
+                               : mat.rtPBRParams.x * 0.15;
+    if (!isfinite(thickness) || thickness <= 0.0) return baseUV;
+    float topPlane = authored ? mat.displacementRange.y / thickness : 0.5;
+    float2 rayUV = heightViewTS * thickness;
+    float rayLength = length(rayUV);
+    if (!isfinite(rayLength) || rayLength < 1.0e-8) return baseUV;
+    // Bound total travel to a quarter tile even for extreme cvars.
+    // This does not clamp repeating UVs or change their wrap mode.
+    if (rayLength > 0.25) rayUV *= 0.25 / rayLength;
+    float2 topUV = baseUV + rayUV * topPlane;
+    float topHeight = texTable.height[mat.pbrSlots.w].sample(textureSampler, topUV, level(0.0)).r;
+    if (!isfinite(topHeight)) return baseUV;
+    if (saturate(topHeight) >= 1.0) return topUV;
+    float previousDepth = 0.0;
+    float previousGap = 1.0 - saturate(topHeight);
+    // Fixed bounded search favors visibility correctness over cost.
+    // Refine the FIRST crossing, so a nearer ridge hides a groove.
+    for (uint step = 1u; step <= 256u; ++step) {
+        float depth = float(step) / 256.0;
+        float2 sampleUV = topUV - rayUV * depth;
+        float h = texTable.height[mat.pbrSlots.w].sample(textureSampler, sampleUV, level(0.0)).r;
+        if (!isfinite(h)) return baseUV;
+        float gap = 1.0 - depth - saturate(h);
+        if (gap <= 0.0) {
+            float lo = previousDepth;
+            float hi = depth;
+            float loGap = previousGap;
+            float hiGap = gap;
+            for (uint refine = 0u; refine < 6u; ++refine) {
+                float mid = (lo + hi) * 0.5;
+                float2 midUV = topUV - rayUV * mid;
+                float midHeight = texTable.height[mat.pbrSlots.w].sample(textureSampler, midUV, level(0.0)).r;
+                if (!isfinite(midHeight)) return baseUV;
+                float midGap = 1.0 - mid - saturate(midHeight);
+                if (midGap <= 0.0) { hi = mid; hiGap = midGap; }
+                else { lo = mid; loGap = midGap; }
+            }
+            // Interpolate the bracket to preserve the authored
+            // neutral plane (in / total), including asymmetric depth.
+            float denom = loGap - hiGap;
+            float hitDepth = denom > 1.0e-8 ? mix(lo, hi, saturate(loGap / denom)) : hi;
+            return baseUV + rayUV * (topPlane - hitDepth);
+        }
+        previousDepth = depth;
+        previousGap = gap;
+    }
+    return baseUV;
+}
+
+float2 rtClassicLayerUV(RTPrimitiveMaterial layer, float2 baseUV,
+                         float3 worldPos, float sceneTime,
+                         const device RTTexTable& texTable,
+                         sampler textureSampler, float2 heightViewTS) {
+    float2 uv = baseUV;
+    for (uint j = 0; j < layer.tcModCount && j < 4; j++) {
+        int type = int(layer.tcModTypes[j]);
+        float4 params;
+        if (j == 0) params = layer.tcModParams0;
+        else if (j == 1) params = layer.tcModParams1;
+        else if (j == 2) params = layer.tcModParams2;
+        else params = layer.tcModParams3;
+        uv = rtApplyTcMod(uv, worldPos, type, params, sceneTime);
+    }
+    return rtParallaxOcclusionUV(layer, uv, texTable, textureSampler, heightViewTS);
+}
+
+float3 rtVertexColor(const device RTWorldVertex* vertices,
+                     const device uint* indices, uint primitive, float2 bary) {
+    return vertices[indices[primitive * 3]].color.rgb * (1.0 - bary.x - bary.y) +
+           vertices[indices[primitive * 3 + 1]].color.rgb * bary.x +
+           vertices[indices[primitive * 3 + 2]].color.rgb * bary.y;
+}
+
+float4 rtCompositeClassicLayers(
+    float4 base,
+    float2 baseUV,
+    float3 worldPos,
+    float sceneTime,
+    uint nextLayer,
+    const device RTPrimitiveMaterial* materials,
+    const device RTTexTable& texTable,
+    sampler textureSampler, float2 heightViewTS, float3 vertexColor, float baseRGBGen)
+{
+    float4 result = base;
+    if (baseRGBGen == 1.0) result.rgb *= vertexColor;
+
+    for (uint i = 0; i < 3; i++) {
+        if (nextLayer == 0xffffffffu) break;
+
+        const device RTPrimitiveMaterial& layer = materials[nextLayer];
+        uint slot = layer.albedoSlot;
+        if (slot >= 176) break;
+
+        float2 uv = rtClassicLayerUV(layer, baseUV, worldPos, sceneTime,
+                                    texTable, textureSampler, heightViewTS);
+
+        float4 src = texTable.albedo[slot].sample(textureSampler, uv);
+        if (layer.alphaTcModControl.z == 1.0) src.rgb *= vertexColor;
+
+        uint blendClass = uint(layer.materialParams.y + 0.5);
+        if (blendClass == 2) {
+            result.rgb = src.rgb * src.a + result.rgb * (1.0 - src.a);
+        } else if (blendClass == 3) {
+            result.rgb = src.rgb * result.rgb;
+        } else if (blendClass == 5) {
+            // Only the exact stock panel admits a pre-mask additive
+            // layer. Clip its sum BEFORE the following alpha mask.
+            result.rgb = saturate(result.rgb + src.rgb);
+        }
+
+        nextLayer = layer._pad0;
+    }
+
+    return result;
+}
+
+// Same parser-local wave enum and evaluation as raster evalWave.
+float rtStageWave(uint func, float4 params, float sceneTime) {
+    float f = fract(params.z + sceneTime * params.w);
+    float wave;
+    if (func == 3u) wave = (f < 0.5) ? 1.0 : -1.0;
+    else if (func == 4u) wave = f;
+    else if (func == 5u) wave = 1.0 - f;
+    else if (func == 2u) {
+        wave = (f < 0.25) ? 4.0 * f
+             : (f < 0.75) ? 2.0 - 4.0 * f : 4.0 * f - 4.0;
+    } else wave = sin(2.0 * 3.14159265 * f);
+    return clamp(params.x + wave * params.y, 0.0, 1.0);
+}
+
+float3 rtPostLightmapAdditive(float2 baseUV, float3 worldPos,
+                              float sceneTime, uint nextLayer,
+                              const device RTPrimitiveMaterial* materials,
+                              const device RTTexTable& texTable) {
+    constexpr sampler repeatStageSampler(filter::linear, address::repeat);
+    constexpr sampler clampStageSampler(filter::linear, address::clamp_to_edge);
+    float3 radiance = float3(0.0);
+    // Opaque programs start at the first overlay (up to two).
+    // A validated flame starts at its primitive root (three stages).
+    // Each stage starts with the surface UV in authored order.
+    for (uint i = 0; i < 3 && nextLayer != 0xffffffffu; ++i) {
+        const device RTPrimitiveMaterial& layer = materials[nextLayer];
+        if (layer.albedoSlot >= 176u) break;
+        float2 uv = baseUV;
+        for (uint j = 0; j < min(layer.tcModCount, 4u); ++j) {
+            float4 params = layer.tcModParams0;
+            if (j == 1) params = layer.tcModParams1;
+            else if (j == 2) params = layer.tcModParams2;
+            else if (j == 3) params = layer.tcModParams3;
+            uv = rtApplyTcMod(uv, worldPos, int(layer.tcModTypes[j]), params, sceneTime);
+        }
+        float3 sampleRGB = layer.postLightmapLayer.w != 0
+            ? texTable.albedo[layer.albedoSlot].sample(clampStageSampler, uv).rgb
+            : texTable.albedo[layer.albedoSlot].sample(repeatStageSampler, uv).rgb;
+        float wave = layer.postLightmapLayer.y == 3u
+            ? rtStageWave(layer.postLightmapLayer.z, layer.postLightmapWaveParams, sceneTime)
+            : 1.0;
+        // GL_ONE/GL_ONE is full RGB addition: no alpha synthesis,
+        // no lightmap multiplication, and no opaque-owner emission.
+        radiance += sampleRGB * wave;
+        nextLayer = layer.postLightmapLayer.x;
+    }
+    return radiance;
+}
+
+float rtGameplayLightWeight(float3 position, float3 normal, float3 lightPosition, float radius) {
+    float r = max(radius, 1.0);
+    float3 toL = lightPosition - position;
+    float dist = length(toL);
+
+    float attenuation = saturate(1.0 - dist / r);
+    attenuation *= attenuation;
+
+    bool normalValid = (length(normal) > 1e-4f);
+    if (normalValid && dist > 1e-4f) {
+        float3 n = normalize(normal);
+        float3 lDir = toL / dist;
+        float facing = clamp(dot(n, lDir), 0.0, 1.0);
+        attenuation *= (0.15 + 0.85 * facing);
+    }
+
+    return attenuation * 0.65;
+}
+
+
+// Preserve a function boundary around traversal to avoid the AGXMetalG19P
+// code-emission abort on iOS 27.2; queries keep default intersector settings.
+__attribute__((noinline)) intersection_result<triangle_data> rtIntersect(ray r, acceleration_structure<> accel) {
+    intersector<triangle_data> query;
+    return query.intersect(r, accel);
+}
+bool rtPrimaryRasterCulled(uint primitive, float3 rayDirection,
+                           const device uint* indices,
+                           const device RTWorldVertex* vertices,
+                           const device RTPrimitiveMaterial* materials) {
+    uint cull = materials[primitive].rasterCullMode.x;
+    if (cull == 0u) return false;
+    uint i0 = indices[primitive * 3u];
+    uint i1 = indices[primitive * 3u + 1u];
+    uint i2 = indices[primitive * 3u + 2u];
+    float3 p0 = float3(vertices[i0].position);
+    float3 p1 = float3(vertices[i1].position);
+    float3 p2 = float3(vertices[i2].position);
+    // Q3's uploaded index order + makeWorldViewProjection project
+    // positive dot(cross(e1,e2), rayDirection) as clockwise, the
+    // main raster pass's front-facing winding. Use geometry rather
+    // than interpolated/PBR normals so curved lighting cannot cull.
+    float facing = dot(cross(p1 - p0, p2 - p0), rayDirection);
+    bool frontFacing = facing > 0.0;
+    return (cull == 2u) ? frontFacing : !frontFacing;
+}
+
+struct RTWorldTraceResult {
+    intersection_result<triangle_data> hit;
+    float3 additiveRGB;
+    float3 transmission;
+    intersection_result<triangle_data> waterHit;
+    bool exhausted;
+};
+
+// Closest-hit traversal with bounded skips: the shared entity AS also
+// contains viewmodels, sprites and alpha holes which cannot cast shadows.
+bool rtEntityShadowed(ray r, acceleration_structure<> entityAS,
+                      const device uint* indices, const device RTEntityVertex* vertices,
+                      const device RTEntityPrimitiveMaterial* materials,
+                      const device RTTexTable& texTable) {
+    constexpr sampler repeatSampler(filter::linear, address::repeat);
+    constexpr sampler clampSampler(filter::linear, address::clamp_to_edge);
+    float start = r.min_distance;
+    for (uint skip = 0u; skip < 16u && start < r.max_distance; ++skip) {
+        auto hit = rtIntersect(ray(r.origin, r.direction, start, r.max_distance), entityAS);
+        if (hit.type != intersection_type::triangle) return false;
+        float4 shadow = materials[hit.primitive_id].shadow;
+        if (shadow.z > 0.5) {
+            if (shadow.y == 0.0) return true;
+            uint slot = uint(max(shadow.x, 0.0));
+            float2 b = hit.triangle_barycentric_coord;
+            uint base = hit.primitive_id * 3u;
+            float2 uv = vertices[indices[base]].texCoord * (1.0 - b.x - b.y) +
+                        vertices[indices[base + 1u]].texCoord * b.x +
+                        vertices[indices[base + 2u]].texCoord * b.y;
+            if (shadow.x >= 0.0 && slot < 176u) {
+                float alpha = shadow.w > 0.5 ? texTable.albedo[slot].sample(clampSampler, uv).a
+                                            : texTable.albedo[slot].sample(repeatSampler, uv).a;
+                if (shadow.y > 0.0 ? alpha >= shadow.y : alpha < -shadow.y) return true;
+            }
+        }
+        start = hit.distance + 0.05;
+    }
+    // Exhaustion is unshadowed, avoiding dark artifacts from effect stacks.
+    return false;
+}
+
+// Same default rtIntersect boundary as before. Secondary queries
+// pass validated flame/water layers; raster culling and
+// the older generic additive skip remain primary-ray behavior only.
+__attribute__((noinline)) RTWorldTraceResult rtTraceWorld(
+    ray r, acceleration_structure<> worldAS,
+    const device uint* indices, const device RTWorldVertex* vertices,
+    const device RTPrimitiveMaterial* materials,
+    const device RTTexTable& texTable, float sceneTime,
+    bool primaryRay, bool gatherAdditive) {
+    RTWorldTraceResult result = {};
+    result.hit.type = intersection_type::none;
+    result.hit.distance = r.max_distance;
+    result.waterHit.type = intersection_type::none;
+    result.transmission = float3(1.0);
+    if (!(r.max_distance > r.min_distance)) return result;
+    result.hit = rtIntersect(r, worldAS);
+    float minDistance = r.min_distance;
+    for (uint stepIndex = 0; stepIndex < 8u; ++stepIndex) {
+        if (result.hit.type != intersection_type::triangle) return result;
+        uint tri = result.hit.primitive_id;
+        RTPrimitiveMaterial mat = materials[tri];
+        bool carrier = mat.additiveCarrier.x != 0u;
+        bool water = mat.materialFlags.w == 3u;
+        bool culled = primaryRay && rtPrimaryRasterCulled(tri, r.direction,
+                                                          indices, vertices, materials);
+        float blend = mat.materialParams.y;
+        bool legacyAdditive = primaryRay &&
+            (abs(blend - 1.0) < 0.5 || abs(blend - 5.0) < 0.5);
+        if (!water && !carrier && !culled && !legacyAdditive) return result;
+        if (water && !culled) {
+            if (result.waterHit.type == intersection_type::none) result.waterHit = result.hit;
+            uint i0 = indices[tri * 3u];
+            uint i1 = indices[tri * 3u + 1u];
+            uint i2 = indices[tri * 3u + 2u];
+            float2 b = result.hit.triangle_barycentric_coord;
+            float2 uv = vertices[i0].texCoord * (1.0 - b.x - b.y) +
+                        vertices[i1].texCoord * b.x + vertices[i2].texCoord * b.y;
+            float3 position = r.origin + r.direction * result.hit.distance;
+            constexpr sampler waterSampler(filter::linear, address::repeat);
+            float3 filter = float3(1.0);
+            float3 highlight = float3(0.0);
+            uint record = tri;
+            for (uint layerIndex = 0u; layerIndex < 4u && record != 0xffffffffu; ++layerIndex) {
+                RTPrimitiveMaterial layer = materials[record];
+                float2 layerUV = uv;
+                for (uint i = 0; i < min(layer.tcModCount, 4u); ++i) {
+                    float4 params = i == 0u ? layer.tcModParams0 : (i == 1u ? layer.tcModParams1 : (i == 2u ? layer.tcModParams2 : layer.tcModParams3));
+                    layerUV = rtApplyTcMod(layerUV, position, int(layer.tcModTypes[i]), params, sceneTime);
+                }
+                float3 sample = texTable.albedo[layer.albedoSlot].sample(waterSampler, layerUV).rgb;
+                if (layer.materialParams.y == 5.0 || layer.materialParams.y == 1.0) highlight += sample;
+                else { filter *= sample; highlight *= sample; }
+                record = layer._pad0;
+            }
+            if (gatherAdditive) result.additiveRGB += result.transmission * highlight;
+            result.transmission *= filter;
+        }
+        if (carrier && !culled && gatherAdditive) {
+            uint i0 = indices[tri * 3u];
+            uint i1 = indices[tri * 3u + 1u];
+            uint i2 = indices[tri * 3u + 2u];
+            float2 b = result.hit.triangle_barycentric_coord;
+            float w = 1.0 - b.x - b.y;
+            float2 baseUV = vertices[i0].texCoord * w +
+                            vertices[i1].texCoord * b.x + vertices[i2].texCoord * b.y;
+            float3 position = r.origin + r.direction * result.hit.distance;
+            // Start at the primitive root: adjacent animMap frames
+            // with inverse-saw/saw weights, then the flameball stage.
+            result.additiveRGB += result.transmission * rtPostLightmapAdditive(baseUV, position, sceneTime,
+                                                         tri, materials, texTable);
+        }
+        float step = (water || carrier || culled) ? max(0.001, result.hit.distance * 1.0e-6) : 0.5;
+        float nextMin = max(result.hit.distance + step, minDistance + step);
+        if (!isfinite(nextMin)) break;
+        if (nextMin >= r.max_distance) {
+            result.hit.type = intersection_type::none;
+            result.hit.distance = r.max_distance;
+            return result;
+        }
+        minDistance = nextMin;
+        result.hit = rtIntersect(ray(r.origin, r.direction, minDistance, r.max_distance), worldAS);
+    }
+    // Preserve the old bounded primary walk. Never shade its last
+    // rejected carrier as an opaque surface or use an unresolved
+    // secondary walk as open visibility to an environment/light.
+    if (result.hit.type == intersection_type::triangle) {
+        RTPrimitiveMaterial mat = materials[result.hit.primitive_id];
+        float blend = mat.materialParams.y;
+        bool rejected = mat.materialFlags.w == 3u || mat.additiveCarrier.x != 0u || (primaryRay &&
+            ((abs(blend - 1.0) < 0.5 || abs(blend - 5.0) < 0.5) ||
+             rtPrimaryRasterCulled(result.hit.primitive_id, r.direction, indices, vertices, materials)));
+        if (rejected) {
+            result.exhausted = true;
+            result.additiveRGB = float3(0.0);
+            result.transmission = float3(0.0);
+            result.hit.type = intersection_type::none;
+            result.hit.distance = r.max_distance;
+        }
+    }
+    return result;
+}
+
+// One reflected world ray, with the same lightmap/emissive/ambient
+// hit shading used by the existing P3 reflection path. Water crossed
+// by this ray is filtered by rtTraceWorld rather than treated opaque.
+float3 rtWaterReflection(ray r, acceleration_structure<> worldAS,
+                         const device uint* indices, const device RTWorldVertex* vertices,
+                         const device RTPrimitiveMaterial* materials, const device RTTexTable& texTable,
+                         texturecube<float> envCube, constant RayTracingUniforms& uniforms,
+                         acceleration_structure<> entityAS, bool includeEntities,
+                         const device uint* entityIndices, const device RTEntityVertex* entityVertices,
+                         const device RTEntityPrimitiveMaterial* entityMaterials,
+                         device atomic_uint* counters) {
+    constexpr sampler repeatSampler(filter::linear, address::repeat);
+    constexpr sampler clampSampler(filter::linear, address::clamp_to_edge);
+    auto trace = rtTraceWorld(r, worldAS, indices, vertices, materials, texTable,
+                              uniforms.sceneAnimationTime.x, false, true);
+    auto hit = trace.hit;
+    if (trace.exhausted) return float3(0.0);
+    float3 color = is_null_texture(envCube) ? float3(0.03) : envCube.sample(clampSampler, r.direction).rgb;
+    float3 entityAdditive = float3(0.0);
+    if (includeEntities) {
+        float end = hit.type == intersection_type::triangle ? hit.distance : r.max_distance;
+        float start = r.min_distance;
+        for (uint i = 0u; i < 8u && start < end; ++i) {
+            if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[8], 1u, memory_order_relaxed);
+            auto entityHit = rtIntersect(ray(r.origin, r.direction, start, end), entityAS);
+            if (entityHit.type != intersection_type::triangle) break;
+            if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[9], 1u, memory_order_relaxed);
+            auto shaded = rtShadeEntityReflection(entityHit.primitive_id, entityHit.distance,
+                                                  r.origin, r.direction, entityHit.triangle_barycentric_coord,
+                                                  entityIndices, entityVertices, entityMaterials, texTable, repeatSampler);
+            start = entityHit.distance + 0.05;
+            if ((shaded.flags & 3u) != 3u) continue;
+            auto visible = rtTraceWorld(ray(r.origin, r.direction, r.min_distance, entityHit.distance),
+                                        worldAS, indices, vertices, materials, texTable,
+                                        uniforms.sceneAnimationTime.x, false, true);
+            if (visible.exhausted) return float3(0.0);
+            if ((shaded.flags & 4u) != 0u) {
+                if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[11], 1u, memory_order_relaxed);
+                entityAdditive += visible.transmission * shaded.color;
+                continue;
+            }
+            if (uniforms.rtEntityReflectionParams.y > 0.5) atomic_fetch_add_explicit(&counters[10], 1u, memory_order_relaxed);
+            return visible.transmission * shaded.color + visible.additiveRGB + entityAdditive;
+        }
+    }
+    if (hit.type == intersection_type::triangle) {
+        RTPrimitiveMaterial mat = materials[hit.primitive_id];
+        if (mat.albedoSlot < 176u && mat.materialFlags.x == 0u) {
+            uint i0 = indices[hit.primitive_id * 3u];
+            uint i1 = indices[hit.primitive_id * 3u + 1u];
+            uint i2 = indices[hit.primitive_id * 3u + 2u];
+            float2 b = hit.triangle_barycentric_coord;
+            float w = 1.0 - b.x - b.y;
+            float2 baseUV = vertices[i0].texCoord * w + vertices[i1].texCoord * b.x + vertices[i2].texCoord * b.y;
+            float2 lmUV = vertices[i0].lightmapTexCoord * w + vertices[i1].lightmapTexCoord * b.x + vertices[i2].lightmapTexCoord * b.y;
+            float3 position = r.origin + r.direction * hit.distance;
+            float2 uv = baseUV;
+            for (uint i = 0u; i < min(mat.tcModCount, 4u); ++i) {
+                float4 params = i == 0u ? mat.tcModParams0 : (i == 1u ? mat.tcModParams1 : (i == 2u ? mat.tcModParams2 : mat.tcModParams3));
+                uv = rtApplyTcMod(uv, position, int(mat.tcModTypes[i]), params, uniforms.sceneAnimationTime.x);
+            }
+            if (mat.spriteAtlasParams.x > 0.5) {
+                float2 grid = mat.spriteAtlasParams.xy;
+                float frame = fmod(floor(uniforms.sceneAnimationTime.y * mat.spriteAtlasParams.z), max(1.0, grid.x * grid.y));
+                uv = (fract(uv) + float2(fmod(frame, grid.x), floor(frame / grid.x))) / grid;
+            }
+            uv = rtParallaxOcclusionUV(mat, uv, texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -r.direction));
+            float4 sample = texTable.albedo[mat.albedoSlot].sample(repeatSampler, uv);
+            float3 albedo = rtCompositeClassicLayers(sample, baseUV, position, uniforms.sceneAnimationTime.x,
+                                                     mat._pad0, materials, texTable, repeatSampler,
+                                                     rtHeightViewTS(vertices, indices, hit.primitive_id, -r.direction),
+                                                     rtVertexColor(vertices, indices, hit.primitive_id, b), mat.alphaTcModControl.z).rgb;
+            float3 lightmap = mat.lightmapSlot < 64u ? texTable.lightmap[mat.lightmapSlot].sample(clampSampler, lmUV).rgb : float3(1.0);
+            color = albedo * rtLightmapFactor(mat, lightmap, 1.0, uniforms.rtToneParams.z);
+            if (mat.materialFlags.y != 0u) color += rtEmissionSample(texTable, mat, albedo, repeatSampler, uv) * mat.materialParams.x;
+            color += rtPostLightmapAdditive(baseUV, position, uniforms.sceneAnimationTime.x, mat.postLightmapLayer.x, materials, texTable);
+            color += min(albedo * (uniforms.rtToneParams.z * max(uniforms.rtGIParams.x, 0.0) * 3.0), float3(max(uniforms.rtGIParams.y, 0.05)));
+        }
+    }
+    return color * trace.transmission + trace.additiveRGB + entityAdditive;
+}
+
+kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
+                     texturecube<float> envCube [[texture(1)]],
+                     texture2d<float, access::write> gNormal [[texture(2)]],
+                     texture2d<float, access::write> gDepth [[texture(3)]],
+                     texture2d<float, access::write> gAlbedo [[texture(4)]],
+                     texture2d<float, access::write> gMotion [[texture(5)]],
+                     texture2d<float, access::write> gRoughness [[texture(6)]],
+                     texture2d<float, access::write> gDenoiseMask [[texture(7)]],
+                     texture2d<float, access::write> gReactiveMask [[texture(8)]],
+                     const device RTTexTable& texTable [[buffer(8)]],
+                     constant RayTracingUniforms &uniforms [[buffer(0)]],
+                     acceleration_structure<> worldAS [[buffer(1)]],
+                     const device uint *indices [[buffer(2)]],
+                     const device RTWorldVertex *vertices [[buffer(3)]],
+                     const device RTPrimitiveMaterial *primitiveMaterials [[buffer(4)]],
+                     acceleration_structure<> entityAS [[buffer(5)]],
+                     const device RTLight *rtLights [[buffer(6)]],
+                     device atomic_uint *rtShadowCounters [[buffer(7)]],
+                     const device RTEmissiveLight *rtEmissiveLights [[buffer(9)]],
+                     const device uint *entityIndices [[buffer(10)]],
+                     const device RTEntityVertex *entityVertices [[buffer(11)]],
+                     const device RTEntityPrimitiveMaterial *entityPrimitiveMaterials [[buffer(12)]],
+                     const device RTWorldVertex *previousWorldVertices [[buffer(13)]],
+                     uint2 tid [[thread_position_in_grid]]) {
+    if (tid.x >= output.get_width() || tid.y >= output.get_height()) return;
+    float2 curUv = (float2(tid) + 0.5) / float2(output.get_width(), output.get_height());
+    float2 uv = curUv + uniforms.jitterNearFar.xy;
+    float2 ndc = uv * 2.0 - 1.0;
+    float4 farClip = float4(ndc.x, -ndc.y, 1.0, 1.0);
+    float4 farWorld = uniforms.invViewProjection * farClip;
+    farWorld.xyz /= max(abs(farWorld.w), 1.0e-6);
+    float3 rayDir = normalize(farWorld.xyz - uniforms.cameraPos.xyz);
+    ray r(uniforms.cameraPos.xyz, rayDir, uniforms.jitterNearFar.z, uniforms.jitterNearFar.w);
+    // 2026-06-09: force_opaque + assume_geometry_type were
+    // attempted as intersector hints but don't exist on the
+    // Metal version shipping with the iPad M4 toolchain — the
+    // RT library failed to compile at runtime
+    // ("no member named 'force_opaque' in
+    // metal::raytracing::intersector<triangle_data>"). Reverted
+    // to the default-configured intersector. The hints are
+    // available on macOS Metal 3.x but not the iOS variant we
+    // build against; revisit if Apple ships them in a later
+    // iOS toolchain update.
+
+    auto primaryTrace = rtTraceWorld(r, worldAS, indices, vertices, primitiveMaterials,
+                                     texTable, uniforms.sceneAnimationTime.x, true, true);
+    auto hit = primaryTrace.hit;
+    bool primaryCullUnresolved = primaryTrace.exhausted;
+    float3 primaryAdditive = primaryTrace.additiveRGB;
+    float3 primaryTransmission = primaryTrace.transmission;
+    auto primaryWaterHit = primaryTrace.waterHit;
+    float entityASMode = round(uniforms.fovParams.w);
+    bool entityPrimaryEnabled = (entityASMode == 1.0 || entityASMode == 3.0);
+    bool entityReflectionEnabled = (entityASMode == 2.0 || entityASMode == 3.0);
+    auto entityHit = hit;
+    bool useEntityHit = false;
+    if (entityPrimaryEnabled) {
+        entityHit = rtIntersect(r, entityAS);
+        useEntityHit = entityHit.type == intersection_type::triangle &&
+            (hit.type != intersection_type::triangle || entityHit.distance < hit.distance);
+    }
+
+    if (useEntityHit) {
+        // Flame geometry behind an opaque entity must not shine
+        // through it. Retain only world carriers before that hit.
+        ray visibleRay(r.origin, r.direction, r.min_distance, entityHit.distance);
+        auto visibleTrace = rtTraceWorld(visibleRay, worldAS, indices, vertices, primitiveMaterials,
+                                         texTable, uniforms.sceneAnimationTime.x, true, true);
+        primaryAdditive = visibleTrace.additiveRGB;
+        primaryTransmission = visibleTrace.transmission;
+        primaryWaterHit = visibleTrace.waterHit;
+        primaryCullUnresolved = visibleTrace.exhausted;
+    }
+    float3 color;
+    float outputAlpha = 1.0;
+    float primaryDistance = uniforms.jitterNearFar.w;
+    float3 gNormalValue = float3(0.0, 0.0, 1.0);
+    // Diagnostic color only: preserve geometric gNormal for MetalFX.
+    float3 mappedNormalDebugValue = gNormalValue;
+    float3 gAlbedoValue = float3(0.0);
+    float3 gLightmapValue = float3(0.0);
+    float2 gMotionValue = float2(0.0);
+    float gRoughnessValue = 0.55;
+    float gDenoiseMaskValue = 0.0;
+    // UV scroll and authored wave changes have no geometric
+    // motion vector. Mark only the validated animated FX paths.
+    float gReactiveValue = any(primaryAdditive > float3(0.0001)) ? 1.0 : 0.0;
+    uint gMaterialSlotValue = 0xFFFFFFFFu;
+    float rtDebugViewMode = round(uniforms.rtBudgetParams.w);
+    bool gHasPrimaryHit = false;
+    if (useEntityHit) {
+        gDenoiseMaskValue = 1.0;
+        primaryDistance = entityHit.distance;
+        float3 hitWorld = uniforms.cameraPos.xyz + rayDir * primaryDistance;
+        float4 pc = uniforms.prevViewProjection * float4(hitWorld, 1.0);
+        float2 pndc = pc.xy / max(pc.w, 1.0e-6);
+        float2 pUv = float2(pndc.x, -pndc.y) * 0.5 + 0.5;
+        // Stage 17 MV convention: UV-space, cur-prev, unjittered.
+        // The hit projects to the jittered ray position in the
+        // unjittered current camera; static geometry must have zero motion.
+        gMotionValue = curUv + uniforms.jitterNearFar.xy - pUv;
+        gAlbedoValue = float3(0.65, 0.65, 0.68);
+        gHasPrimaryHit = true;
+        float shade = 1.0 - saturate(entityHit.distance / uniforms.jitterNearFar.w);
+        color = mix(float3(0.35, 0.35, 0.38), float3(0.9, 0.9, 0.95), shade);
+    } else if (hit.type == intersection_type::triangle && !primaryCullUnresolved) {
+        primaryDistance = hit.distance;
+        uint tri = hit.primitive_id;
+        uint i0 = indices[tri * 3 + 0];
+        uint i1 = indices[tri * 3 + 1];
+        uint i2 = indices[tri * 3 + 2];
+        float3 n0 = float3(vertices[i0].normal);
+        float3 n1 = float3(vertices[i1].normal);
+        float3 n2 = float3(vertices[i2].normal);
+        float2 bary = hit.triangle_barycentric_coord;
+        float w = 1.0 - bary.x - bary.y;
+        float3 N = n0 * w + n1 * bary.x + n2 * bary.y;
+        if (dot(N, N) < 1.0e-6) {
+            float3 p0 = float3(vertices[i0].position);
+            float3 p1 = float3(vertices[i1].position);
+            float3 p2 = float3(vertices[i2].position);
+            N = cross(p1 - p0, p2 - p0);
+        }
+        N = normalize(N);
+        gNormalValue = N;
+        mappedNormalDebugValue = N;
+        float3 normalColor = N * 0.5 + 0.5;
+
+        RTPrimitiveMaterial mat = primitiveMaterials[tri];
+        gMaterialSlotValue = mat.albedoSlot;
+        constexpr sampler envSampler(filter::linear, address::clamp_to_edge);
+        if (mat.materialFlags.x != 0) {
+            if (!is_null_texture(envCube)) {
+                color = envCube.sample(envSampler, rayDir).rgb;
+            } else {
+                color = float3(0.04, 0.07, 0.13) + float3(0.01, 0.03, 0.06) * (1.0 - ndc.y);
+            }
+            // Hybrid RT mode must not replace the authored Q3 sky.
+            // The raster sky pipeline already renders the correct
+            // multi-stage shader/cloud dome. RT's envCube is only
+            // an IBL/reflection source and is often procedural or
+            // stale; compositing it with alpha=1 turns q3dm1/q3dm17
+            // skies black/wrong between Q3.world.additiveFull and
+            // Q3.render.postRT. Preserve the raster sky for primary
+            // camera rays while still letting reflective rays sample
+            // envCube in the reflection/miss paths.
+            outputAlpha = (uniforms.rtAtmosphereParams.x > 0.0)
+                ? saturate(uniforms.rtAtmosphereParams.z)
+                : 0.0;
+            primaryDistance = uniforms.jitterNearFar.w;
+        } else if (mat.albedoSlot < 176) {
+            float2 uv0 = vertices[i0].texCoord;
+            float2 uv1 = vertices[i1].texCoord;
+            float2 uv2 = vertices[i2].texCoord;
+            float2 lm0 = vertices[i0].lightmapTexCoord;
+            float2 lm1 = vertices[i1].lightmapTexCoord;
+            float2 lm2 = vertices[i2].lightmapTexCoord;
+            float3 hitPos = uniforms.cameraPos.xyz + rayDir * hit.distance;
+            float3 previousHit = float3(previousWorldVertices[i0].position) * w +
+                                 float3(previousWorldVertices[i1].position) * bary.x +
+                                 float3(previousWorldVertices[i2].position) * bary.y;
+            float4 pc = uniforms.prevViewProjection * float4(previousHit, 1.0);
+            float2 pndc = pc.xy / max(pc.w, 1.0e-6);
+            float2 pUv = float2(pndc.x, -pndc.y) * 0.5 + 0.5;
+            // Stage 17 MV convention: UV-space, cur-prev,
+            // unjittered. Compare the ray's current projected hit with
+            // the previous hit, so sampling jitter does not become motion.
+            gMotionValue = curUv + uniforms.jitterNearFar.xy - pUv;
+            gHasPrimaryHit = true;
+            float2 uv = uv0 * w + uv1 * bary.x + uv2 * bary.y;
+            float2 uvForLayers = uv;
+            float2 lmuv = lm0 * w + lm1 * bary.x + lm2 * bary.y;
+            uint tcCount = min(mat.tcModCount, 4u);
+            for (uint mi = 0; mi < tcCount; ++mi) {
+                uint type = mat.tcModTypes[mi];
+                if (type == 0) { continue; }
+                float4 params = mat.tcModParams0;
+                if (mi == 1) { params = mat.tcModParams1; }
+                else if (mi == 2) { params = mat.tcModParams2; }
+                else if (mi == 3) { params = mat.tcModParams3; }
+                uv = rtApplyTcMod(uv, hitPos, int(type), params, uniforms.sceneAnimationTime.x);
+            }
+            constexpr sampler repeatSampler(filter::linear, address::repeat);
+            constexpr sampler clampSampler(filter::linear, address::clamp_to_edge);
+            // PBR animation atlases (jump pads, teleporters, lamp flares) are stored
+            // as cols×rows sprite sheets. Raster world/entity shaders already remap
+            // to the current frame; pure RT must do the same or it samples the whole
+            // sheet, producing the vertical comb/strip seen in r_rt_mix 1.
+            if (mat.spriteAtlasParams.x > 0.5) {
+                float aCols  = mat.spriteAtlasParams.x;
+                float aRows  = mat.spriteAtlasParams.y;
+                float aFps   = mat.spriteAtlasParams.z;
+                float aTotal = max(1.0, aCols * aRows);
+                float frame  = (aFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * aFps) : 0.0;
+                float idx    = fmod(frame, aTotal);
+                if (idx < 0.0) { idx += aTotal; }
+                float col = fmod(idx, aCols);
+                float row = floor(idx / aCols);
+                float2 localUV = fract(uv);
+                uv = float2((localUV.x + col) / aCols,
+                            (localUV.y + row) / aRows);
+            }
+            // One visible height-field UV drives the base color,
+            // normal, roughness, metallic and emissive samples below.
+            // Ray hit position/depth and the AS remain unchanged.
+            uv = rtParallaxOcclusionUV(mat, uv, texTable, repeatSampler,
+                                      rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir));
+            float4 albedoSample = texTable.albedo[mat.albedoSlot].sample(repeatSampler, uv);
+            albedoSample = rtCompositeClassicLayers(albedoSample, uvForLayers, hitPos, uniforms.sceneAnimationTime.x, mat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir), rtVertexColor(vertices, indices, hit.primitive_id, hit.triangle_barycentric_coord), mat.alphaTcModControl.z);
+            gAlbedoValue = albedoSample.rgb;
+            float rough = rtMaterialRoughness(texTable, mat, repeatSampler, uv);
+            float metal = rtMaterialMetallic(texTable, mat, repeatSampler, uv);
+            gRoughnessValue = rough;
+            // Step 2c: RT normal mapping. Gated by r_rt_normal_scale
+            // (rtPBRGlobal.x); 0 = exact no-op. Samples the per-material
+            // normal DDS (parallel to albedo), builds an analytic TBN from
+            // the hit triangle's positions + base UVs, and perturbs N. The
+            // existing NEE sun/light dot(N,L) terms then pick up the bump.
+            if (uniforms.rtPBRGlobal.x > 0.0) {
+                RTPrimitiveMaterial normalMat = mat;
+                float2 normalUV = uv;
+                float normalWeight = 1.0;
+                uint normalLayer = mat._pad0;
+                for (uint ni = 0; ni < 3 && normalLayer != 0xffffffffu; ni++) {
+                    RTPrimitiveMaterial layer = primitiveMaterials[normalLayer];
+                    if (layer.pbrSlots.x < 176) {
+                        normalMat = layer;
+                        normalUV = rtClassicLayerUV(layer, uvForLayers, hitPos, uniforms.sceneAnimationTime.x,
+                                                   texTable, repeatSampler, rtHeightViewTS(vertices, indices, hit.primitive_id, -rayDir));
+                        normalWeight = texTable.albedo[layer.albedoSlot].sample(repeatSampler, normalUV).a;
+                    }
+                    normalLayer = layer._pad0;
+                }
+                uint normalSlot = normalMat.pbrSlots.x < 176 ? normalMat.pbrSlots.x : normalMat.albedoSlot;
+                float3 p0n = float3(vertices[i0].position);
+                float3 p1n = float3(vertices[i1].position);
+                float3 p2n = float3(vertices[i2].position);
+                float3 e1 = p1n - p0n;
+                float3 e2 = p2n - p0n;
+                float2 du1 = uv1 - uv0;
+                float2 du2 = uv2 - uv0;
+                float det = du1.x * du2.y - du2.x * du1.y;
+                if (abs(det) > 1.0e-8) {
+                    float3 T = (e1 * du2.y - e2 * du1.y) / det;
+                    T = T - N * dot(N, T);            // Gram-Schmidt orthonormalize
+                    if (dot(T, T) > 1.0e-8) {
+                        T = normalize(T);
+                        float3 bitangent = (e2 * du1.x - e1 * du2.x) / det;
+                        float handedness = dot(cross(N, T), bitangent) < 0.0 ? -1.0 : 1.0;
+                        float3 Bn = cross(N, T) * handedness;
+                        float3 nTan = q3DecodeNormal(texTable.normal[normalSlot].sample(repeatSampler, normalUV).rgb, normalMat.rtPBRParams.z);
+                        nTan.xy *= uniforms.rtPBRGlobal.x;
+                        float3 pN = T * nTan.x + Bn * nTan.y + N * nTan.z;
+                        if (dot(pN, pN) > 1.0e-8) { N = normalize(mix(N, normalize(pN), normalWeight)); }
+                    }
+                }
+            }
+            // Capture the exact normal consumed by primary lighting,
+            // after decoded sidecar, UV/TBN and classic alpha weighting.
+            // No G-buffer or lighting input is changed by this copy.
+            mappedNormalDebugValue = N;
+            float blendMode = mat.materialParams.y;
+            bool additiveBlend = (abs(blendMode - 1.0) < 0.5 || abs(blendMode - 5.0) < 0.5);
+            bool alphaSensitive = (mat.materialFlags.z != 0 || mat.materialFlags.w != 0 || additiveBlend);
+            float sampledAlpha = albedoSample.a;
+            // Several RTX/effect DDS captures are effectively RGB-only even though
+            // the original Q3 shader expects luminance alpha. Synthesize alpha in
+            // shader for effect/blended/alpha-test materials so smoke, flares and
+            // sprites do not become opaque white quads.
+            float luminanceAlpha = max(max(albedoSample.r, albedoSample.g), albedoSample.b);
+            float effectiveAlpha = (alphaSensitive && sampledAlpha >= 0.995) ? luminanceAlpha : sampledAlpha;
+            float alphaThreshold = mat.alphaTcModControl.x;
+            bool alphaReject = (alphaThreshold > 0.0 && effectiveAlpha < alphaThreshold) ||
+                               (alphaThreshold < 0.0 && effectiveAlpha >= -alphaThreshold);
+            if (mat.materialFlags.w == 2u) {
+                // Validated calm_poollight: retain raster's destination
+                // filters, additive highlight and deformVertexes wave.
+                // This is a primary-view fallback, not RT refraction.
+                color = float3(0.0);
+                outputAlpha = 0.0;
+            } else if (alphaReject) {
+                // Let the already-rasterized world show through. A primitive AS
+                // cannot alpha-discard and continue traversal without custom
+                // intersection/multi-hit logic, so alpha holes preserve raster.
+                color = float3(0.0);
+                outputAlpha = 0.0;
+            } else if (additiveBlend) {
+                // Additive Q3 stages are raster effect overlays, not opaque
+                // primary-hit surfaces. The triangle AS cannot continue past
+                // this hit without custom intersection traversal, so any RT
+                // contribution here replaces the real geometry behind the
+                // effect (projection beams become solid grey slabs). Preserve
+                // the already-correct raster composite for the entire additive
+                // class; opaque authored emissive fixtures remain RT-shaded.
+                color = float3(0.0);
+                outputAlpha = 0.0;
+            } else if (mat.materialFlags.w != 0) {
+                // First-pass translucency: shade blended surfaces but emit partial
+                // alpha so the composite pass preserves raster behind/through them.
+                float3 lightmap = float3(1.0);
+                if (mat.lightmapSlot < 64) {
+                    lightmap = texTable.lightmap[mat.lightmapSlot].sample(clampSampler, lmuv).rgb;
+                }
+                gLightmapValue = lightmap;
+                float ambientFloor = uniforms.rtToneParams.z;
+                // Match the raster world's Quake 3 2x lightmap overbright.
+                // rtPBRGlobal.z remains the user scale on top of that invariant.
+                float3 baseLight = rtLightmapFactor(mat, lightmap, uniforms.rtPBRGlobal.z, ambientFloor);
+                baseLight = rtDarkLightingChromaBlend(baseLight,
+                                                      albedoSample.rgb,
+                                                      uniforms.rtGIParams.z,
+                                                      uniforms.rtGIParams.w);
+                color = albedoSample.rgb * baseLight;
+                if (mat.materialFlags.y != 0) {
+                    float3 emitSample = rtEmissionSample(texTable, mat, albedoSample.rgb, repeatSampler, uv);
+                    color += emitSample * mat.materialParams.x * effectiveAlpha;
+                    color = rtSoftEmissiveCap(color, emitSample, mat.materialParams.x * effectiveAlpha);
+                }
+                outputAlpha = clamp(effectiveAlpha, 0.0, 0.70);
+            } else {
+                float3 lightmap = float3(1.0);
+                if (mat.lightmapSlot < 64) {
+                    lightmap = texTable.lightmap[mat.lightmapSlot].sample(clampSampler, lmuv).rgb;
+                }
+                gLightmapValue = lightmap;
+                float ambientFloor = uniforms.rtToneParams.z;
+                // Match the raster world's Quake 3 2x lightmap overbright.
+                // rtPBRGlobal.z remains the user scale on top of that invariant.
+                float3 baseLight = rtLightmapFactor(mat, lightmap, uniforms.rtPBRGlobal.z, ambientFloor);
+                baseLight = rtDarkLightingChromaBlend(baseLight,
+                                                      albedoSample.rgb,
+                                                      uniforms.rtGIParams.z,
+                                                      uniforms.rtGIParams.w);
+                color = albedoSample.rgb * baseLight;
+                if (mat.materialFlags.y != 0) {
+                    float3 emitSample = rtEmissionSample(texTable, mat, albedoSample.rgb, repeatSampler, uv);
+                    color += emitSample * mat.materialParams.x;
+                    color = rtSoftEmissiveCap(color, emitSample, mat.materialParams.x);
+                }
+                bool emissiveNEEEnabled = uniforms.rtBudgetParams.z > 0.5 &&
+                                           uniforms.rtBudgetParams.y > 0.5;
+                /* Stage67 colored GI: r_rt_gi owns the single
+                 * secondary diffuse bounce when enabled. The old
+                 * r_rt_bounces path below is left byte-for-byte in
+                 * the r_rt_gi==0 case for exact legacy A/B. */
+                /* Q3's LDR lightmaps + one stochastic secondary
+                 * ray under-estimate the Remix truth set's
+                 * higher-order diffuse recirculation by ~3x at
+                 * NV15 dark ROIs. Keep the user cvar simple:
+                 * r_rt_gi 1 = calibrated Stage67 visible
+                 * single-bounce transport; r_rt_gi 0 remains an
+                 * exact no-op and leaves legacy r_rt_bounces. */
+                const float stage67GIScale = 3.0;
+                float giStrength = max(uniforms.rtGIParams.x, 0.0) * stage67GIScale;
+                if (giStrength > 0.0) {
+                    float rnd0 = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(17.0, 31.0));
+                    float rnd1 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(47.0, 11.0));
+                    float3 bounceDir = rtCosineHemisphere(N, float2(rnd0, rnd1));
+                    float3 bounceOrigin = hitPos + N * 0.75;
+                    ray bounceRay(bounceOrigin, bounceDir, 0.1, 2048.0);
+                    auto bounceTrace = rtTraceWorld(bounceRay, worldAS, indices, vertices, primitiveMaterials,
+                                                    texTable, uniforms.sceneAnimationTime.x, false, true);
+                    auto bounceHit = bounceTrace.hit;
+                    float3 bounceRadiance = float3(0.0);
+                    if (bounceHit.type == intersection_type::triangle) {
+                        uint btri = bounceHit.primitive_id;
+                        RTPrimitiveMaterial bounceMat = primitiveMaterials[btri];
+                        if (bounceMat.materialFlags.x != 0) {
+                            if (!is_null_texture(envCube)) {
+                                bounceRadiance = envCube.sample(envSampler, bounceDir).rgb * 0.06;
+                            }
+                        } else if (bounceMat.albedoSlot < 176) {
+                            uint bi0 = indices[btri * 3 + 0];
+                            uint bi1 = indices[btri * 3 + 1];
+                            uint bi2 = indices[btri * 3 + 2];
+                            float2 bb = bounceHit.triangle_barycentric_coord;
+                            float bw = 1.0 - bb.x - bb.y;
+                            float3 bp0 = float3(vertices[bi0].position);
+                            float3 bp1 = float3(vertices[bi1].position);
+                            float3 bp2 = float3(vertices[bi2].position);
+                            float3 bN = float3(vertices[bi0].normal) * bw +
+                                        float3(vertices[bi1].normal) * bb.x +
+                                        float3(vertices[bi2].normal) * bb.y;
+                            if (dot(bN, bN) < 1.0e-6) {
+                                bN = cross(bp1 - bp0, bp2 - bp0);
+                            }
+                            if (dot(bN, bN) > 1.0e-8) {
+                                bN = normalize(bN);
+                                if (dot(bN, -bounceDir) < 0.0) { bN = -bN; }
+                            } else {
+                                bN = -bounceDir;
+                            }
+                            float3 bHitPos = bounceOrigin + bounceDir * bounceHit.distance;
+                            float2 buv = vertices[bi0].texCoord * bw +
+                                         vertices[bi1].texCoord * bb.x +
+                                         vertices[bi2].texCoord * bb.y;
+                            float2 buvForLayers = buv;
+                            float2 blm = vertices[bi0].lightmapTexCoord * bw +
+                                         vertices[bi1].lightmapTexCoord * bb.x +
+                                         vertices[bi2].lightmapTexCoord * bb.y;
+                            uint btcCount = min(bounceMat.tcModCount, 4u);
+                            for (uint mi = 0; mi < btcCount; ++mi) {
+                                uint btype = bounceMat.tcModTypes[mi];
+                                if (btype == 0) { continue; }
+                                float4 bparams = bounceMat.tcModParams0;
+                                if (mi == 1) { bparams = bounceMat.tcModParams1; }
+                                else if (mi == 2) { bparams = bounceMat.tcModParams2; }
+                                else if (mi == 3) { bparams = bounceMat.tcModParams3; }
+                                buv = rtApplyTcMod(buv, bHitPos, int(btype), bparams, uniforms.sceneAnimationTime.x);
+                            }
+                            if (bounceMat.spriteAtlasParams.x > 0.5) {
+                                float bCols = bounceMat.spriteAtlasParams.x;
+                                float bRows = bounceMat.spriteAtlasParams.y;
+                                float bFps = bounceMat.spriteAtlasParams.z;
+                                float bTotal = max(1.0, bCols * bRows);
+                                float bFrame = (bFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * bFps) : 0.0;
+                                float bIdx = fmod(bFrame, bTotal);
+                                if (bIdx < 0.0) { bIdx += bTotal; }
+                                float bCol = fmod(bIdx, bCols);
+                                float bRow = floor(bIdx / bCols);
+                                float2 bLocalUV = fract(buv);
+                                buv = float2((bLocalUV.x + bCol) / bCols,
+                                             (bLocalUV.y + bRow) / bRows);
+                            }
+                            buv = rtParallaxOcclusionUV(bounceMat, buv, texTable, repeatSampler,
+                                                       rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir));
+                            float4 bAlbedoSample = texTable.albedo[bounceMat.albedoSlot].sample(repeatSampler, buv);
+                            bAlbedoSample = rtCompositeClassicLayers(bAlbedoSample, buvForLayers, bHitPos, uniforms.sceneAnimationTime.x, bounceMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, bounceHit.primitive_id, -bounceDir), rtVertexColor(vertices, indices, bounceHit.primitive_id, bounceHit.triangle_barycentric_coord), bounceMat.alphaTcModControl.z);
+                            float bBlendMode = bounceMat.materialParams.y;
+                            bool bAdditive = (abs(bBlendMode - 1.0) < 0.5 || abs(bBlendMode - 5.0) < 0.5);
+                            bool bAlphaSensitive = (bounceMat.materialFlags.z != 0 || bounceMat.materialFlags.w != 0 || bAdditive);
+                            float bLumaAlpha = max(max(bAlbedoSample.r, bAlbedoSample.g), bAlbedoSample.b);
+                            float bEffectiveAlpha = (bAlphaSensitive && bAlbedoSample.a >= 0.995) ? bLumaAlpha : bAlbedoSample.a;
+                            float bAlphaThreshold = bounceMat.alphaTcModControl.x;
+                            bool bAlphaReject = (bAlphaThreshold > 0.0 && bEffectiveAlpha < bAlphaThreshold) ||
+                                                (bAlphaThreshold < 0.0 && bEffectiveAlpha >= -bAlphaThreshold);
+                            if (!bAlphaReject) {
+                                if (!bAdditive) {
+                                    float3 bLightmap = float3(1.0);
+                                    if (bounceMat.lightmapSlot < 64) {
+                                        bLightmap = texTable.lightmap[bounceMat.lightmapSlot].sample(clampSampler, blm).rgb;
+                                    }
+                                    /* Renderer-space lightmaps are already the
+                                     * surface's baked exitant light term in the
+                                     * primary RT path (`albedo * lightmap*2`).
+                                     * Carry that colored surface radiance as-is;
+                                     * only the live one-sample direct term below
+                                     * is an irradiance estimate that needs the
+                                     * diffuse 1/pi BRDF factor. */
+                                    float3 bLightmapExitant = rtLightmapFactor(bounceMat, bLightmap, uniforms.rtPBRGlobal.z, ambientFloor);
+                                    float3 bDirectIncident = float3(0.0);
+                                    uint lightCountGI = (uint)uniforms.rtLightParams.x;
+                                    if (lightCountGI > 0) {
+                                        float lightScaleGI = uniforms.rtLightParams.y;
+                                        uint firstLocalGI = (rtLights[0].dirType.w < 0.5) ? 1u : 0u;
+                                        uint bestLocal = 0xFFFFFFFFu;
+                                        float bestLocalScore = 0.0;
+                                        for (uint li = firstLocalGI; li < lightCountGI; ++li) {
+                            if (rtLights[li].dirType.w > 3.5) { continue; }
+                                            float3 toL = rtLights[li].posRadius.xyz - bHitPos;
+                                            float d2 = max(dot(toL, toL), 1.0);
+                                            float ndl = max(dot(bN, toL * rsqrt(d2)), 0.0);
+                                            float r = rtLights[li].posRadius.w;
+                                            float score = rtLights[li].colorIntensity.w * ndl /
+                                                          (d2 + r * r + 1.0);
+                                            if (score > bestLocalScore) {
+                                                bestLocalScore = score;
+                                                bestLocal = li;
+                                            }
+                                        }
+                                        bool useSunGI = (bestLocal == 0xFFFFFFFFu && firstLocalGI == 1u);
+                                        uint chosenGI = useSunGI ? 0u : bestLocal;
+                                        if (chosenGI != 0xFFFFFFFFu) {
+                                            float3 L;
+                                            float maxDistance;
+                                            float3 directGI = float3(0.0);
+                                            if (useSunGI) {
+                                                L = -normalize(rtLights[0].dirType.xyz);
+                                                maxDistance = 20000.0;
+                                                float ndl = max(dot(bN, L), 0.0);
+                                                if (ndl > 0.0) {
+                                                    directGI = rtLights[0].colorIntensity.rgb *
+                                                               (rtLights[0].colorIntensity.w * 0.3 * lightScaleGI) * ndl;
+                                                }
+                                            } else {
+                                                RTLight Lgt = rtLights[chosenGI];
+                                                float3 toL = Lgt.posRadius.xyz - bHitPos;
+                                                float d2 = max(dot(toL, toL), 1.0);
+                                                float dist = sqrt(d2);
+                                                L = toL / dist;
+                                                float ndl = max(dot(bN, L), 0.0);
+                                                float r = Lgt.posRadius.w;
+                                                float E = Lgt.colorIntensity.w * 60.0 * lightScaleGI /
+                                                          (d2 + r * r + 1.0);
+                                                maxDistance = max(dist - r - 1.0, 0.2);
+                                                if (ndl > 0.0 && E * ndl > 0.004) {
+                                                    directGI = Lgt.colorIntensity.rgb * min(E * ndl, 3.0);
+                                                }
+                                            }
+                                            if (rtMax3(directGI) > 0.0) {
+                                                ray bsray(bHitPos + bN * 0.75, L, 0.1, maxDistance);
+                                                auto bShadowTrace = rtTraceWorld(bsray, worldAS, indices, vertices, primitiveMaterials,
+                                                                                texTable, uniforms.sceneAnimationTime.x, false, false);
+                                                auto bsh = bShadowTrace.hit;
+                                                bool bShadowBlocked = bShadowTrace.exhausted || (bsh.type == intersection_type::triangle &&
+                                                                      primitiveMaterials[bsh.primitive_id].materialFlags.x == 0);
+                                                if (!bShadowBlocked) {
+                                                    bDirectIncident += directGI * bShadowTrace.transmission * uniforms.rtPBRGlobal.w;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    float bAlphaWeight = (bounceMat.materialFlags.w != 0) ? clamp(bEffectiveAlpha, 0.0, 1.0) : 1.0;
+                                    bounceRadiance = bAlbedoSample.rgb * bAlphaWeight *
+                                                     (bLightmapExitant + bDirectIncident * 0.31830988618);
+                                    if (uniforms.rtGIExtraParams.x > 1.5) {
+                                        float rnd2 = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(71.0, 19.0) + bHitPos.xz * 0.013);
+                                        float rnd3 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(29.0, 83.0) + bHitPos.zy * 0.017);
+                                        float3 secondDir = rtCosineHemisphere(bN, float2(rnd2, rnd3));
+                                        ray secondRay(bHitPos + bN * 0.75, secondDir, 0.1, 2048.0);
+                                        auto secondTrace = rtTraceWorld(secondRay, worldAS, indices, vertices, primitiveMaterials,
+                                                                        texTable, uniforms.sceneAnimationTime.x, false, true);
+                                        auto secondHit = secondTrace.hit;
+                                        float3 secondRadiance = float3(0.0);
+                                        if (secondHit.type == intersection_type::triangle) {
+                                            uint stri = secondHit.primitive_id;
+                                            RTPrimitiveMaterial secondMat = primitiveMaterials[stri];
+                                            if (secondMat.materialFlags.x != 0) {
+                                                if (!is_null_texture(envCube)) {
+                                                    secondRadiance = envCube.sample(envSampler, secondDir).rgb * 0.06;
+                                                }
+                                            } else if (secondMat.albedoSlot < 176) {
+                                                uint si0 = indices[stri * 3 + 0];
+                                                uint si1 = indices[stri * 3 + 1];
+                                                uint si2 = indices[stri * 3 + 2];
+                                                float2 sbc = secondHit.triangle_barycentric_coord;
+                                                float sw = 1.0 - sbc.x - sbc.y;
+                                                float3 sp0 = float3(vertices[si0].position);
+                                                float3 sp1 = float3(vertices[si1].position);
+                                                float3 sp2 = float3(vertices[si2].position);
+                                                float3 sN = float3(vertices[si0].normal) * sw +
+                                                            float3(vertices[si1].normal) * sbc.x +
+                                                            float3(vertices[si2].normal) * sbc.y;
+                                                if (dot(sN, sN) < 1.0e-6) {
+                                                    sN = cross(sp1 - sp0, sp2 - sp0);
+                                                }
+                                                if (dot(sN, sN) > 1.0e-8) {
+                                                    sN = normalize(sN);
+                                                    if (dot(sN, -secondDir) < 0.0) { sN = -sN; }
+                                                } else {
+                                                    sN = -secondDir;
+                                                }
+                                                float3 sHitPos = bHitPos + secondDir * secondHit.distance;
+                                                float2 suv = vertices[si0].texCoord * sw +
+                                                             vertices[si1].texCoord * sbc.x +
+                                                             vertices[si2].texCoord * sbc.y;
+                                                float2 suvForLayers = suv;
+                                                float2 slm = vertices[si0].lightmapTexCoord * sw +
+                                                             vertices[si1].lightmapTexCoord * sbc.x +
+                                                             vertices[si2].lightmapTexCoord * sbc.y;
+                                                uint stcCount = min(secondMat.tcModCount, 4u);
+                                                for (uint smi = 0; smi < stcCount; ++smi) {
+                                                    uint stype = secondMat.tcModTypes[smi];
+                                                    if (stype == 0) { continue; }
+                                                    float4 sparams = secondMat.tcModParams0;
+                                                    if (smi == 1) { sparams = secondMat.tcModParams1; }
+                                                    else if (smi == 2) { sparams = secondMat.tcModParams2; }
+                                                    else if (smi == 3) { sparams = secondMat.tcModParams3; }
+                                                    suv = rtApplyTcMod(suv, sHitPos, int(stype), sparams, uniforms.sceneAnimationTime.x);
+                                                }
+                                                if (secondMat.spriteAtlasParams.x > 0.5) {
+                                                    float sCols = secondMat.spriteAtlasParams.x;
+                                                    float sRows = secondMat.spriteAtlasParams.y;
+                                                    float sFps = secondMat.spriteAtlasParams.z;
+                                                    float sTotal = max(1.0, sCols * sRows);
+                                                    float sFrame = (sFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * sFps) : 0.0;
+                                                    float sIdx = fmod(sFrame, sTotal);
+                                                    if (sIdx < 0.0) { sIdx += sTotal; }
+                                                    float sCol = fmod(sIdx, sCols);
+                                                    float sRow = floor(sIdx / sCols);
+                                                    float2 sLocalUV = fract(suv);
+                                                    suv = float2((sLocalUV.x + sCol) / sCols,
+                                                                 (sLocalUV.y + sRow) / sRows);
+                                                }
+                                                suv = rtParallaxOcclusionUV(secondMat, suv, texTable, repeatSampler,
+                                                                           rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir));
+                                                float4 sAlbedoSample = texTable.albedo[secondMat.albedoSlot].sample(repeatSampler, suv);
+                                                sAlbedoSample = rtCompositeClassicLayers(sAlbedoSample, suvForLayers, sHitPos, uniforms.sceneAnimationTime.x, secondMat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, secondHit.primitive_id, -secondDir), rtVertexColor(vertices, indices, secondHit.primitive_id, secondHit.triangle_barycentric_coord), secondMat.alphaTcModControl.z);
+                                                float sBlendMode = secondMat.materialParams.y;
+                                                bool sAdditive = (abs(sBlendMode - 1.0) < 0.5 || abs(sBlendMode - 5.0) < 0.5);
+                                                bool sAlphaSensitive = (secondMat.materialFlags.z != 0 || secondMat.materialFlags.w != 0 || sAdditive);
+                                                float sLumaAlpha = max(max(sAlbedoSample.r, sAlbedoSample.g), sAlbedoSample.b);
+                                                float sEffectiveAlpha = (sAlphaSensitive && sAlbedoSample.a >= 0.995) ? sLumaAlpha : sAlbedoSample.a;
+                                                float sAlphaThreshold = secondMat.alphaTcModControl.x;
+                                                bool sAlphaReject = (sAlphaThreshold > 0.0 && sEffectiveAlpha < sAlphaThreshold) ||
+                                                                    (sAlphaThreshold < 0.0 && sEffectiveAlpha >= -sAlphaThreshold);
+                                                if (!sAlphaReject) {
+                                                    if (!sAdditive) {
+                                                        float3 sLightmap = float3(1.0);
+                                                        if (secondMat.lightmapSlot < 64) {
+                                                            sLightmap = texTable.lightmap[secondMat.lightmapSlot].sample(clampSampler, slm).rgb;
+                                                        }
+                                                        float3 sLightmapExitant = rtLightmapFactor(secondMat, sLightmap, uniforms.rtPBRGlobal.z, ambientFloor);
+                                                        float3 sDirectIncident = float3(0.0);
+                                                        uint lightCountSecond = (uint)uniforms.rtLightParams.x;
+                                                        if (lightCountSecond > 0) {
+                                                            float lightScaleSecond = uniforms.rtLightParams.y;
+                                                            uint firstLocalSecond = (rtLights[0].dirType.w < 0.5) ? 1u : 0u;
+                                                            uint bestSecond = 0xFFFFFFFFu;
+                                                            float bestSecondScore = 0.0;
+                                                            for (uint sli = firstLocalSecond; sli < lightCountSecond; ++sli) {
+                            if (rtLights[sli].dirType.w > 3.5) { continue; }
+                                                                float3 stoL = rtLights[sli].posRadius.xyz - sHitPos;
+                                                                float sd2 = max(dot(stoL, stoL), 1.0);
+                                                                float sndl = max(dot(sN, stoL * rsqrt(sd2)), 0.0);
+                                                                float sr = rtLights[sli].posRadius.w;
+                                                                float sscore = rtLights[sli].colorIntensity.w * sndl /
+                                                                               (sd2 + sr * sr + 1.0);
+                                                                if (sscore > bestSecondScore) {
+                                                                    bestSecondScore = sscore;
+                                                                    bestSecond = sli;
+                                                                }
+                                                            }
+                                                            bool useSunSecond = (bestSecond == 0xFFFFFFFFu && firstLocalSecond == 1u);
+                                                            uint chosenSecond = useSunSecond ? 0u : bestSecond;
+                                                            if (chosenSecond != 0xFFFFFFFFu) {
+                                                                float3 sL;
+                                                                float sMaxDistance;
+                                                                float3 sDirect = float3(0.0);
+                                                                if (useSunSecond) {
+                                                                    sL = -normalize(rtLights[0].dirType.xyz);
+                                                                    sMaxDistance = 20000.0;
+                                                                    float sndl = max(dot(sN, sL), 0.0);
+                                                                    if (sndl > 0.0) {
+                                                                        sDirect = rtLights[0].colorIntensity.rgb *
+                                                                                  (rtLights[0].colorIntensity.w * 0.3 * lightScaleSecond) * sndl;
+                                                                    }
+                                                                } else {
+                                                                    RTLight SLgt = rtLights[chosenSecond];
+                                                                    float3 stoL = SLgt.posRadius.xyz - sHitPos;
+                                                                    float sd2 = max(dot(stoL, stoL), 1.0);
+                                                                    float sdist = sqrt(sd2);
+                                                                    sL = stoL / sdist;
+                                                                    float sndl = max(dot(sN, sL), 0.0);
+                                                                    float sr = SLgt.posRadius.w;
+                                                                    float sE = SLgt.colorIntensity.w * 60.0 * lightScaleSecond /
+                                                                               (sd2 + sr * sr + 1.0);
+                                                                    sMaxDistance = max(sdist - sr - 1.0, 0.2);
+                                                                    if (sndl > 0.0 && sE * sndl > 0.004) {
+                                                                        sDirect = SLgt.colorIntensity.rgb * min(sE * sndl, 3.0);
+                                                                    }
+                                                                }
+                                                                if (rtMax3(sDirect) > 0.0) {
+                                                                    ray ssray(sHitPos + sN * 0.75, sL, 0.1, sMaxDistance);
+                                                                    auto sShadowTrace = rtTraceWorld(ssray, worldAS, indices, vertices, primitiveMaterials,
+                                                                                                    texTable, uniforms.sceneAnimationTime.x, false, false);
+                                                                    auto ssh = sShadowTrace.hit;
+                                                                    bool sShadowBlocked = sShadowTrace.exhausted || (ssh.type == intersection_type::triangle &&
+                                                                                          primitiveMaterials[ssh.primitive_id].materialFlags.x == 0);
+                                                                    if (!sShadowBlocked) {
+                                                                        sDirectIncident += sDirect * sShadowTrace.transmission * uniforms.rtPBRGlobal.w;
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                        float sAlphaWeight = (secondMat.materialFlags.w != 0) ? clamp(sEffectiveAlpha, 0.0, 1.0) : 1.0;
+                                                        secondRadiance = sAlbedoSample.rgb * sAlphaWeight *
+                                                                         (sLightmapExitant + sDirectIncident * 0.31830988618);
+                                                    }
+                                                    if (secondMat.materialFlags.y != 0) {
+                                                        float3 sEmitSample = rtEmissionSample(texTable, secondMat, sAlbedoSample.rgb, repeatSampler, suv);
+                                                        secondRadiance += sEmitSample * secondMat.materialParams.x;
+                                                    }
+                                                    secondRadiance += rtPostLightmapAdditive(suvForLayers, sHitPos, uniforms.sceneAnimationTime.x,
+                                                                                             secondMat.postLightmapLayer.x, primitiveMaterials, texTable);
+                                                }
+                                            }
+                                        } else if (!secondTrace.exhausted && !is_null_texture(envCube)) {
+                                            secondRadiance = envCube.sample(envSampler, secondDir).rgb * 0.06;
+                                        }
+                                        secondRadiance = secondRadiance * secondTrace.transmission + secondTrace.additiveRGB;
+                                        float giCeilingInner = max(uniforms.rtGIParams.y, 0.05);
+                                        bounceRadiance += min(bAlbedoSample.rgb * bAlphaWeight * secondRadiance,
+                                                              float3(giCeilingInner));
+                                    }
+                                }
+                                if (bounceMat.materialFlags.y != 0) {
+                                    float3 bEmitSample = rtEmissionSample(texTable, bounceMat, bAlbedoSample.rgb, repeatSampler, buv);
+                                    bounceRadiance += bEmitSample * bounceMat.materialParams.x;
+                                }
+                                bounceRadiance += rtPostLightmapAdditive(buvForLayers, bHitPos, uniforms.sceneAnimationTime.x,
+                                                                         bounceMat.postLightmapLayer.x, primitiveMaterials, texTable);
+                            }
+                        }
+                    } else if (!bounceTrace.exhausted && !is_null_texture(envCube)) {
+                        bounceRadiance = envCube.sample(envSampler, bounceDir).rgb * 0.06;
+                    }
+                    bounceRadiance = bounceRadiance * bounceTrace.transmission + bounceTrace.additiveRGB;
+                    /* The bounce direction is cosine-hemisphere sampled at the
+                     * primary hit, so diffuse throughput collapses to the primary
+                     * albedo term (BRDF*cos/pdf = albedo). Clamp only the final
+                     * one-sample add; this guards fireflies without desaturating
+                     * normal colored bleed. */
+                    float giCeiling = max(uniforms.rtGIParams.y, 0.05);
+                    float3 gi = albedoSample.rgb * bounceRadiance * giStrength;
+                    color += min(gi, float3(giCeiling));
+                } else if (uniforms.rtControlParams.y > 0.5) {
+                    float rnd0 = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(17.0, 31.0));
+                    float rnd1 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(47.0, 11.0));
+                    float3 bounceDir = rtCosineHemisphere(N, float2(rnd0, rnd1));
+                    ray bounceRay(hitPos + N * 0.75, bounceDir, 0.1, 2048.0);
+                    auto bounceTrace = rtTraceWorld(bounceRay, worldAS, indices, vertices, primitiveMaterials,
+                                                    texTable, uniforms.sceneAnimationTime.x, false, true);
+                    auto bounceHit = bounceTrace.hit;
+                    float3 indirect = float3(0.0);
+                    if (bounceHit.type == intersection_type::triangle) {
+                        uint btri = bounceHit.primitive_id;
+                        RTPrimitiveMaterial bounceMat = primitiveMaterials[btri];
+                        if (bounceMat.materialFlags.y != 0 && bounceMat.albedoSlot < 176) {
+                            if (!emissiveNEEEnabled) {
+                                uint bi0 = indices[btri * 3 + 0];
+                                uint bi1 = indices[btri * 3 + 1];
+                                uint bi2 = indices[btri * 3 + 2];
+                                float2 bb = bounceHit.triangle_barycentric_coord;
+                                float bw = 1.0 - bb.x - bb.y;
+                                float2 buv = vertices[bi0].texCoord * bw + vertices[bi1].texCoord * bb.x + vertices[bi2].texCoord * bb.y;
+                                float3 emitAlbedo = texTable.albedo[bounceMat.albedoSlot].sample(repeatSampler, buv).rgb;
+                                float3 emitSample = rtEmissionSample(texTable, bounceMat, emitAlbedo, repeatSampler, buv);
+                                indirect = emitSample * max(bounceMat.materialParams.x, 0.8) * 0.22;
+                            }
+                            /* Stage24 bias note: when emissive NEE is enabled, skip the
+                             * old one-bounce emissive-hit add instead of MIS-weighting it.
+                             * Direct visibility of the emissive primary surface is unchanged. */
+                        } else {
+                            indirect = float3(0.035);
+                        }
+                        if (bounceMat.postLightmapLayer.x != 0xffffffffu) {
+                            uint bi0 = indices[btri * 3 + 0];
+                            uint bi1 = indices[btri * 3 + 1];
+                            uint bi2 = indices[btri * 3 + 2];
+                            float2 bb = bounceHit.triangle_barycentric_coord;
+                            float bw = 1.0 - bb.x - bb.y;
+                            float2 baseUV = vertices[bi0].texCoord * bw + vertices[bi1].texCoord * bb.x + vertices[bi2].texCoord * bb.y;
+                            float3 bouncePos = bounceRay.origin + bounceDir * bounceHit.distance;
+                            indirect += rtPostLightmapAdditive(baseUV, bouncePos, uniforms.sceneAnimationTime.x,
+                                                               bounceMat.postLightmapLayer.x, primitiveMaterials, texTable) * 0.22;
+                        }
+                    } else if (!bounceTrace.exhausted && !is_null_texture(envCube)) {
+                        indirect = envCube.sample(envSampler, bounceDir).rgb * 0.06;
+                    } else if (!bounceTrace.exhausted) {
+                        indirect = float3(0.01, 0.015, 0.025);
+                    }
+                    indirect = indirect * bounceTrace.transmission + bounceTrace.additiveRGB * 0.22;
+                    color += albedoSample.rgb * indirect;
+                }
+                /* P1 — NEE direct lighting from the RTX Remix
+                 * authored per-map light set, with a real shadow
+                 * ray per sample. Two samples max per pixel:
+                 * the sun (lights[0] when type==0, always), plus
+                 * one stochastically picked local light. */
+                float3 preDirectColor = color;
+                uint lightCount = (uint)uniforms.rtLightParams.x;
+                if (lightCount > 0) {
+                    float lightScale = uniforms.rtLightParams.y;
+                    uint localShadowBudget = min((uint)max(uniforms.rtBudgetParams.x, 0.0), 4u);
+                    float3 direct = float3(0.0);
+                    uint firstLocal = 0;
+                    // Sun: always sampled when present (loader
+                    // sorts distant lights to slot 0).
+                    if (rtLights[0].dirType.w < 0.5) {
+                        firstLocal = 1;
+                        if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[3], 1u, memory_order_relaxed); }
+                        float3 L = -normalize(rtLights[0].dirType.xyz);
+                        float ndl = max(dot(N, L), 0.0);
+                        if (ndl > 0.0) {
+                            if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[0], 1u, memory_order_relaxed); }
+                            ray sray(hitPos + N * 0.75, L, 0.1, 20000.0);
+                            auto shadowTrace = rtTraceWorld(sray, worldAS, indices, vertices, primitiveMaterials,
+                                                            texTable, uniforms.sceneAnimationTime.x, false, false);
+                            auto sh = shadowTrace.hit;
+                            bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
+                                                 primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
+                            if (!shadowBlocked && uniforms.rtEntityShadowParams.x > 0.5) {
+                                shadowBlocked = rtEntityShadowed(sray, entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
+                            }
+                            if (!shadowBlocked) {
+                                if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[2], 1u, memory_order_relaxed); }
+                                direct += shadowTrace.transmission * rtLights[0].colorIntensity.rgb *
+                                          (rtLights[0].colorIntensity.w * 0.3 * lightScale) * ndl;
+                            } else {
+                                if (uniforms.rtEntityReflectionParams.w > 0.5) { atomic_fetch_add_explicit(&rtShadowCounters[1], 1u, memory_order_relaxed); }
+                            }
+                        }
+                    }
+                    /* Deterministic top-K light selection: scan
+                     * the whole list with cheap ALU scoring, cast
+                     * shadow rays ONLY for the strongest local
+                     * contributors. No stochastic pick → no pdf
+                     * multiply → no firefly noise (the v1 sampler
+                     * picked 1 of N and multiplied by N, which
+                     * sparkled at N≈90). ~100 lights × ~15 flops
+                     * is far cheaper than one shadow ray. */
+                    if (localShadowBudget > 0) {
+                        uint bestIdx0 = 0xFFFFFFFFu, bestIdx1 = 0xFFFFFFFFu;
+                        uint bestIdx2 = 0xFFFFFFFFu, bestIdx3 = 0xFFFFFFFFu;
+                        float bestS0 = 0.0, bestS1 = 0.0, bestS2 = 0.0, bestS3 = 0.0;
+                        for (uint li = firstLocal; li < lightCount; ++li) {
+                            if (rtLights[li].dirType.w > 3.5) { continue; }
+                            float3 toL = rtLights[li].posRadius.xyz - hitPos;
+                            float d2 = max(dot(toL, toL), 1.0);
+                            float ndl = max(dot(N, toL * rsqrt(d2)), 0.0);
+                            float r = rtLights[li].posRadius.w;
+                            float s = rtLights[li].colorIntensity.w * ndl /
+                                      (d2 + r * r + 1.0);
+                            if (s > bestS0) {
+                                bestS3 = bestS2; bestIdx3 = bestIdx2;
+                                bestS2 = bestS1; bestIdx2 = bestIdx1;
+                                bestS1 = bestS0; bestIdx1 = bestIdx0;
+                                bestS0 = s; bestIdx0 = li;
+                            } else if (s > bestS1) {
+                                bestS3 = bestS2; bestIdx3 = bestIdx2;
+                                bestS2 = bestS1; bestIdx2 = bestIdx1;
+                                bestS1 = s; bestIdx1 = li;
+                            } else if (s > bestS2) {
+                                bestS3 = bestS2; bestIdx3 = bestIdx2;
+                                bestS2 = s; bestIdx2 = li;
+                            } else if (s > bestS3) {
+                                bestS3 = s; bestIdx3 = li;
+                            }
+                        }
+                        for (uint k = 0; k < localShadowBudget; ++k) {
+                            uint li = (k == 0) ? bestIdx0 : ((k == 1) ? bestIdx1 : ((k == 2) ? bestIdx2 : bestIdx3));
+                            if (li == 0xFFFFFFFFu) { continue; }
+                            RTLight Lgt = rtLights[li];
+                            float3 toL = Lgt.posRadius.xyz - hitPos;
+                            float d2 = max(dot(toL, toL), 1.0);
+                            float dist = sqrt(d2);
+                            float3 L = toL / dist;
+                            float ndl = max(dot(N, L), 0.0);
+                            float r = Lgt.posRadius.w;
+                            float E = Lgt.colorIntensity.w * 60.0 * lightScale /
+                                      (d2 + r * r + 1.0);
+                            if (ndl > 0.0 && E * ndl > 0.004) {
+                                ray sray(hitPos + N * 0.75, L, 0.1, max(dist - r - 1.0, 0.2));
+                                auto shadowTrace = rtTraceWorld(sray, worldAS, indices, vertices, primitiveMaterials,
+                                                                texTable, uniforms.sceneAnimationTime.x, false, false);
+                                auto sh = shadowTrace.hit;
+                                bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
+                                                     primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
+                                if (!shadowBlocked && uniforms.rtEntityShadowParams.x > 0.5) {
+                                    shadowBlocked = rtEntityShadowed(sray, entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
+                                }
+                                if (!shadowBlocked) {
+                                    direct += shadowTrace.transmission * Lgt.colorIntensity.rgb * min(E * ndl, 3.0);
+                                }
+                            }
+                        }
+                    }
+                    // RT lighting rebalance: rtPBRGlobal.w boosts the
+                    // ray-traced direct (sun + local NEE, shadowed) term.
+                    float3 directTerm = albedoSample.rgb * direct * uniforms.rtPBRGlobal.w;
+                    directTerm = rtDarkDirectChromaBlend(directTerm,
+                                                         preDirectColor,
+                                                         uniforms.rtGIParams.z,
+                                                         uniforms.rtGIParams.w);
+                    color += directTerm;
+                    // Native gameplay dlights use a finite influence volume,
+                    // not a large physical emitter radius. Keep their color
+                    // separate from authored-light top-K and dark chroma blending.
+                    float3 gameplay = float3(0.0);
+                    for (uint li = 0; li < lightCount; ++li) {
+                        RTLight light = rtLights[li];
+                        if (light.dirType.w < 3.5) { continue; }
+                        float weight = rtGameplayLightWeight(hitPos, N, light.posRadius.xyz, light.posRadius.w);
+                        if (weight <= 0.0001) { continue; }
+                        float3 delta = light.posRadius.xyz - hitPos;
+                        float distance = length(delta);
+                        bool blocked = false;
+                        float3 visibility = float3(1.0);
+                        if (distance > 1.0) {
+                            ray shadowRay(hitPos + N * 0.75, delta / distance, 0.1, max(distance - 1.0, 0.2));
+                            auto gameplayShadowTrace = rtTraceWorld(shadowRay, worldAS, indices, vertices, primitiveMaterials,
+                                                            texTable, uniforms.sceneAnimationTime.x, false, false);
+                            auto shadowHit = gameplayShadowTrace.hit;
+                            visibility = gameplayShadowTrace.transmission;
+                            blocked = gameplayShadowTrace.exhausted || (shadowHit.type == intersection_type::triangle &&
+                                      primitiveMaterials[shadowHit.primitive_id].materialFlags.x == 0);
+                        }
+                        if (!blocked && distance > 1.0 && uniforms.rtEntityShadowParams.x > 0.5) {
+                            blocked = rtEntityShadowed(ray(hitPos + N * 0.75, delta / distance, 0.1, max(distance - 1.0, 0.2)),
+                                                      entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
+                        }
+                        if (!blocked) { gameplay += visibility * light.colorIntensity.rgb * weight; }
+                    }
+                    color += min(gameplay, float3(0.85)) * lightScale * uniforms.rtPBRGlobal.w;
+                }
+                if (emissiveNEEEnabled) {
+                    uint emissiveCount = min((uint)max(uniforms.rtBudgetParams.y, 0.0), 64u);
+                    float totalWeight = 0.0;
+                    for (uint li = 0; li < emissiveCount; ++li) {
+                        RTEmissiveLight el = rtEmissiveLights[li];
+                        float3 center = el.p0Area.xyz + (el.edge1Weight.xyz + el.edge2Primitive.xyz) * (1.0 / 3.0);
+                        float3 toC = center - hitPos;
+                        float d2 = max(dot(toC, toC), 1.0);
+                        totalWeight += max(el.edge1Weight.w, 0.0) / d2;
+                    }
+                    if (totalWeight > 0.0) {
+                        float pick = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(71.0, 13.0)) * totalWeight;
+                        RTEmissiveLight chosen = rtEmissiveLights[0];
+                        float chosenWeight = 0.0;
+                        float accumWeight = 0.0;
+                        for (uint li = 0; li < emissiveCount; ++li) {
+                            RTEmissiveLight el = rtEmissiveLights[li];
+                            float3 center = el.p0Area.xyz + (el.edge1Weight.xyz + el.edge2Primitive.xyz) * (1.0 / 3.0);
+                            float3 toC = center - hitPos;
+                            float d2 = max(dot(toC, toC), 1.0);
+                            float wLight = max(el.edge1Weight.w, 0.0) / d2;
+                            accumWeight += wLight;
+                            if (pick <= accumWeight || li + 1u == emissiveCount) {
+                                chosen = el;
+                                chosenWeight = wLight;
+                                break;
+                            }
+                        }
+                        float area = max(chosen.p0Area.w, 0.0005);
+                        float pdfSelect = max(chosenWeight / totalWeight, 0.0001);
+                        float r0 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(97.0, 23.0));
+                        float r1 = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(43.0, 89.0));
+                        float su = sqrt(max(r0, 0.0));
+                        float b1 = su * (1.0 - r1);
+                        float b2 = su * r1;
+                        float3 lp = chosen.p0Area.xyz + chosen.edge1Weight.xyz * b1 + chosen.edge2Primitive.xyz * b2;
+                        float3 toL = lp - hitPos;
+                        float d2 = max(dot(toL, toL), 1.0);
+                        float dist = sqrt(d2);
+                        float3 L = toL / dist;
+                        float ndl = max(dot(N, L), 0.0);
+                        float3 lightN = cross(chosen.edge1Weight.xyz, chosen.edge2Primitive.xyz);
+                        if (dot(lightN, lightN) > 1.0e-8) {
+                            lightN = normalize(lightN);
+                            float cosEmit = max(dot(lightN, -L), 0.0);
+                            float3 chosenHintForWrap = max(chosen.colorIntensity.rgb, float3(0.0));
+                            bool greenEmissiveHint = chosenHintForWrap.y > max(chosenHintForWrap.x, chosenHintForWrap.z) * 1.35 &&
+                                                     chosenHintForWrap.y > 0.01;
+                            if (greenEmissiveHint) {
+                                /* Same-plane medallion plaques should visibly
+                                 * bleed onto adjacent wall blocks in the RTX
+                                 * reference. A strict Lambert area term is near
+                                 * zero for coplanar receivers, so use a small
+                                 * wrap floor only for green emissive masks; the
+                                 * normal shadow ray below still prevents leaks. */
+                                ndl = max(ndl, 0.12);
+                                cosEmit = max(cosEmit, 0.10);
+                            }
+                            if (ndl > 0.0 && cosEmit > 0.0) {
+                                uint chosenPrim = (uint)max(chosen.edge2Primitive.w + 0.5, 0.0);
+                                ray sray(hitPos + N * 0.75, L, 0.1, max(dist - 0.05, 0.1));
+                                auto shadowTrace = rtTraceWorld(sray, worldAS, indices, vertices, primitiveMaterials,
+                                                                texTable, uniforms.sceneAnimationTime.x, false, false);
+                                auto sh = shadowTrace.hit;
+                                bool shadowBlocked = shadowTrace.exhausted || (sh.type == intersection_type::triangle &&
+                                                     sh.primitive_id != chosenPrim &&
+                                                     primitiveMaterials[sh.primitive_id].materialFlags.x == 0);
+                                if (!shadowBlocked && uniforms.rtEntityShadowParams.x > 0.5) {
+                                    shadowBlocked = rtEntityShadowed(sray, entityAS, entityIndices, entityVertices, entityPrimitiveMaterials, texTable);
+                                }
+                                if (!shadowBlocked) {
+                                    float3 emissionRadiance = chosen.colorIntensity.rgb;
+                                    if (chosen.colorIntensity.w < 0.0) {
+                                        RTPrimitiveMaterial lightMat = primitiveMaterials[chosenPrim];
+                                        if (lightMat.albedoSlot < 176) {
+                                            uint ei0 = indices[chosenPrim * 3 + 0];
+                                            uint ei1 = indices[chosenPrim * 3 + 1];
+                                            uint ei2 = indices[chosenPrim * 3 + 2];
+                                            float b0 = 1.0 - b1 - b2;
+                                            float2 euv = vertices[ei0].texCoord * b0 +
+                                                         vertices[ei1].texCoord * b1 +
+                                                         vertices[ei2].texCoord * b2;
+                                            float3 eMask = texTable.emissive[lightMat.albedoSlot].sample(repeatSampler, euv).rgb;
+                                            float eMax = max(eMask.x, max(eMask.y, eMask.z));
+                                            float eMin = min(eMask.x, min(eMask.y, eMask.z));
+                                            float neutralMask = 1.0 - saturate(((eMax - eMin) / max(eMax, 0.001)) * 4.0);
+                                            /* Remix emissive DDSes often store a grayscale mask while
+                                             * the source surface's albedo carries the authored hue
+                                             * (q3dm1 medallion green, orange pips). For NEE, tint only
+                                             * low-saturation masks by albedo; already-colored emissive
+                                             * maps keep their own hue. Direct primary emission path is
+                                             * unchanged. */
+                                            float3 albedoTint = max(texTable.albedo[lightMat.albedoSlot].sample(repeatSampler, euv).rgb,
+                                                                    float3(0.02));
+                                            float3 hint = max(chosen.colorIntensity.rgb, float3(0.0));
+                                            float hintMax = max(hint.x, max(hint.y, hint.z));
+                                            float hintMin = min(hint.x, min(hint.y, hint.z));
+                                            bool hintSaturated = hintMax > 0.001 && (hintMax - hintMin) > hintMax * 0.25;
+                                            if (hintSaturated) {
+                                                albedoTint = hint / hintMax;
+                                            }
+                                            emissionRadiance = eMask *
+                                                                mix(float3(1.0), albedoTint, neutralMask) *
+                                                                lightMat.emissiveTintMode.xyz *
+                                                                lightMat.materialParams.x;
+                                            if (hintSaturated) {
+                                                emissionRadiance = hint;
+                                            }
+                                        }
+                                    }
+                                    float geometry = ndl * cosEmit / d2;
+                                    float3 brdf = albedoSample.rgb * (1.0 / 3.14159265);
+                                    if (dot(emissionRadiance, float3(0.2126, 0.7152, 0.0722)) > 1.0e-5) {
+                                        float3 nee = shadowTrace.transmission * emissionRadiance *
+                                                     brdf *
+                                                     (geometry * area / pdfSelect);
+                                        // Same direct-light rebalance scalar as authored local lights.
+                                        color += min(nee * uniforms.rtPBRGlobal.w, float3(4.0));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (mat.materialFlags.y == 0) {
+                    color = rtDarkMaterialChromaBlend(color,
+                                                      albedoSample.rgb,
+                                                      uniforms.rtGIParams.z,
+                                                      uniforms.rtGIParams.w);
+                }
+                /* P3 — one-level specular reflection. Gated on
+                 * sampled roughness/metallic when authored RT
+                 * sidecar maps exist; otherwise falls back to
+                 * materialParams.z/.w scalar constants. */
+                if (uniforms.rtLightParams.z > 0.5) {
+                    if (metal > 0.5 || rough < uniforms.rtLightParams.w) {
+                        float3 V = -rayDir;
+                        float3 R = reflect(rayDir, N);
+                        // Roughness jitter (TAA integrates).
+                        float rj0 = rtHash12(float2(tid) + uniforms.fovParams.zz * float2(3.0, 29.0));
+                        float rj1 = rtHash12(float2(tid.yx) + uniforms.fovParams.zz * float2(19.0, 5.0));
+                        float3 jdir = rtCosineHemisphere(R, float2(rj0, rj1));
+                        R = normalize(mix(R, jdir, rough * rough));
+                        ray rray(hitPos + N * 0.75, R, 0.1, 20000.0);
+                        auto reflectionTrace = rtTraceWorld(rray, worldAS, indices, vertices, primitiveMaterials,
+                                                            texTable, uniforms.sceneAnimationTime.x, false, true);
+                        auto rh = reflectionTrace.hit;
+                        float3 worldAdditiveReflection = reflectionTrace.additiveRGB;
+                        float3 worldReflectionTransmission = reflectionTrace.transmission;
+                        bool entityReflCounter = uniforms.rtEntityReflectionParams.y > 0.5;
+                        bool entityReflectionRequested = entityReflectionEnabled ||
+                            uniforms.rtEntityReflectionParams.z > 0.5;
+                        if (entityReflectionRequested && entityReflCounter) {
+                            atomic_fetch_add_explicit(&rtShadowCounters[4], 1u, memory_order_relaxed);
+                            if (rh.type == intersection_type::triangle) {
+                                atomic_fetch_add_explicit(&rtShadowCounters[17], 1u, memory_order_relaxed);
+                            }
+                        }
+                        float3 reflColor;
+                        float3 reflectionGIAlbedo = float3(0.0);
+                        bool reflectionGIEligible = false;
+                        bool useEntityReflectionHit = false;
+                        bool hasEntityAdditiveReflection = false;
+                        float3 entityAdditiveReflection = float3(0.0);
+                        bool entityReflGatePass = false;
+                        if (entityReflectionRequested) {
+                            float entityReflRoughMax = clamp(uniforms.rtEntityReflectionParams.x, 0.0, 1.0);
+                            // Stage60: rough surfaces skip ENTITY-AS traversal, but keep a
+                            // narrow reflectivity escape for authored metal/mirror-like
+                            // surfaces whose Q3/PBR roughness lands around 0.35-0.45.
+                            entityReflGatePass = rough <= entityReflRoughMax ||
+                                (metal > 0.50 && rough < max(entityReflRoughMax, 0.45));
+                            if (entityReflCounter) {
+                                atomic_fetch_add_explicit(&rtShadowCounters[5], 1u, memory_order_relaxed);
+                                if (rough < 0.10) {
+                                    atomic_fetch_add_explicit(&rtShadowCounters[12], 1u, memory_order_relaxed);
+                                } else if (rough < 0.20) {
+                                    atomic_fetch_add_explicit(&rtShadowCounters[13], 1u, memory_order_relaxed);
+                                } else if (rough < 0.30) {
+                                    atomic_fetch_add_explicit(&rtShadowCounters[14], 1u, memory_order_relaxed);
+                                } else if (rough < 0.45) {
+                                    atomic_fetch_add_explicit(&rtShadowCounters[15], 1u, memory_order_relaxed);
+                                }
+                                if (metal > 0.5) {
+                                    atomic_fetch_add_explicit(&rtShadowCounters[16], 1u, memory_order_relaxed);
+                                }
+                                if (entityReflGatePass) {
+                                    atomic_fetch_add_explicit(&rtShadowCounters[6], 1u, memory_order_relaxed);
+                                } else {
+                                    atomic_fetch_add_explicit(&rtShadowCounters[7], 1u, memory_order_relaxed);
+                                }
+                            }
+                        }
+                        if (entityReflectionEnabled && entityReflGatePass && !reflectionTrace.exhausted) {
+                            float entityMaxDistance = (rh.type == intersection_type::triangle) ? rh.distance : 20000.0;
+                            float entityMinDistance = 0.1;
+                            for (uint entityStep = 0u; entityStep < 8u && entityMinDistance < entityMaxDistance; ++entityStep) {
+                                ray eray(hitPos + N * 0.75, R, entityMinDistance, entityMaxDistance);
+                                if (entityReflCounter) {
+                                    atomic_fetch_add_explicit(&rtShadowCounters[8], 1u, memory_order_relaxed);
+                                }
+                                auto erh = rtIntersect(eray, entityAS);
+                                if (erh.type != intersection_type::triangle) {
+                                    break;
+                                }
+                                if (entityReflCounter) {
+                                    atomic_fetch_add_explicit(&rtShadowCounters[9], 1u, memory_order_relaxed);
+                                }
+                                RTEntityShadeResult es = rtShadeEntityReflection(erh.primitive_id,
+                                                                                 erh.distance,
+                                                                                 hitPos + N * 0.75,
+                                                                                 R,
+                                                                                 erh.triangle_barycentric_coord,
+                                                                                 entityIndices,
+                                                                                 entityVertices,
+                                                                                 entityPrimitiveMaterials,
+                                                                                 texTable,
+                                                                                 repeatSampler);
+                                entityMinDistance = max(erh.distance + 0.05, entityMinDistance + 0.05);
+                                if ((es.flags & 1u) == 0u) {
+                                    continue;
+                                }
+                                if ((es.flags & 2u) == 0u) {
+                                    continue;
+                                }
+                                if ((es.flags & 4u) != 0u) {
+                                    entityAdditiveReflection += es.color;
+                                    hasEntityAdditiveReflection = true;
+                                    if (entityReflCounter) {
+                                        atomic_fetch_add_explicit(&rtShadowCounters[11], 1u, memory_order_relaxed);
+                                    }
+                                    continue;
+                                }
+                                if (entityReflCounter) {
+                                    atomic_fetch_add_explicit(&rtShadowCounters[10], 1u, memory_order_relaxed);
+                                }
+                                reflColor = es.color + entityAdditiveReflection;
+                                reflectionGIAlbedo = es.albedo;
+                                reflectionGIEligible = true;
+                                useEntityReflectionHit = true;
+                                // Accumulated world flames beyond this opaque
+                                // entity are occluded, even though the world-AS
+                                // background hit was farther away.
+                                ray visibleRay(rray.origin, R, rray.min_distance, erh.distance);
+                                auto visibleTrace = rtTraceWorld(visibleRay, worldAS, indices, vertices, primitiveMaterials,
+                                                                 texTable, uniforms.sceneAnimationTime.x, false, true);
+                                worldAdditiveReflection = visibleTrace.additiveRGB;
+                                worldReflectionTransmission = visibleTrace.transmission;
+                                break;
+                            }
+                        }
+                        if (!useEntityReflectionHit) {
+                            if (rh.type == intersection_type::triangle) {
+                                uint rtri = rh.primitive_id;
+                                RTPrimitiveMaterial rmat = primitiveMaterials[rtri];
+                                float3 reflHitOrigin = hitPos + N * 0.75;
+                                float3 reflHitPos = reflHitOrigin + R * rh.distance;
+                                if (rmat.albedoSlot < 176) {
+                                    uint ri0 = indices[rtri * 3 + 0];
+                                    uint ri1 = indices[rtri * 3 + 1];
+                                    uint ri2 = indices[rtri * 3 + 2];
+                                    float2 rb = rh.triangle_barycentric_coord;
+                                    float rw = 1.0 - rb.x - rb.y;
+                                    float2 ruv = vertices[ri0].texCoord * rw +
+                                                 vertices[ri1].texCoord * rb.x +
+                                                 vertices[ri2].texCoord * rb.y;
+                                    float2 ruvForLayers = ruv;
+                                    float2 rlm = vertices[ri0].lightmapTexCoord * rw +
+                                                 vertices[ri1].lightmapTexCoord * rb.x +
+                                                 vertices[ri2].lightmapTexCoord * rb.y;
+                                    uint rtcCount = min(rmat.tcModCount, 4u);
+                                    for (uint mi = 0; mi < rtcCount; ++mi) {
+                                        uint rtype = rmat.tcModTypes[mi];
+                                        if (rtype == 0) { continue; }
+                                        float4 rparams = rmat.tcModParams0;
+                                        if (mi == 1) { rparams = rmat.tcModParams1; }
+                                        else if (mi == 2) { rparams = rmat.tcModParams2; }
+                                        else if (mi == 3) { rparams = rmat.tcModParams3; }
+                                        ruv = rtApplyTcMod(ruv, reflHitPos, int(rtype), rparams, uniforms.sceneAnimationTime.x);
+                                    }
+                                    if (rmat.spriteAtlasParams.x > 0.5) {
+                                        float rCols = rmat.spriteAtlasParams.x;
+                                        float rRows = rmat.spriteAtlasParams.y;
+                                        float rFps = rmat.spriteAtlasParams.z;
+                                        float rTotal = max(1.0, rCols * rRows);
+                                        float rFrame = (rFps > 0.0) ? floor(uniforms.sceneAnimationTime.y * rFps) : 0.0;
+                                        float rIdx = fmod(rFrame, rTotal);
+                                        if (rIdx < 0.0) { rIdx += rTotal; }
+                                        float rCol = fmod(rIdx, rCols);
+                                        float rRow = floor(rIdx / rCols);
+                                        float2 rLocalUV = fract(ruv);
+                                        ruv = float2((rLocalUV.x + rCol) / rCols,
+                                                     (rLocalUV.y + rRow) / rRows);
+                                    }
+                                    ruv = rtParallaxOcclusionUV(rmat, ruv, texTable, repeatSampler,
+                                                               rtHeightViewTS(vertices, indices, rh.primitive_id, -R));
+                                    float4 rSample = texTable.albedo[rmat.albedoSlot].sample(repeatSampler, ruv);
+                                    float3 ralb = rtCompositeClassicLayers(rSample, ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x, rmat._pad0, primitiveMaterials, texTable, repeatSampler, rtHeightViewTS(vertices, indices, rh.primitive_id, -R), rtVertexColor(vertices, indices, rh.primitive_id, rh.triangle_barycentric_coord), rmat.alphaTcModControl.z).rgb;
+                                    // Stage77: keep the Stage73 reflection-hit shading path
+                                    // on the same map-derived material inputs as primary hits.
+                                    // Current reflected-hit math only consumes albedo/light/emissive;
+                                    // these samples intentionally do not introduce a new BRDF.
+                                    float rrough = rtMaterialRoughness(texTable, rmat, repeatSampler, ruv);
+                                    float rmetal = rtMaterialMetallic(texTable, rmat, repeatSampler, ruv);
+                                    (void)rrough;
+                                    (void)rmetal;
+                                    float3 rlight = float3(1.0);
+                                    if (rmat.lightmapSlot < 64) {
+                                        rlight = texTable.lightmap[rmat.lightmapSlot].sample(clampSampler, rlm).rgb;
+                                    }
+                                    reflColor = ralb * rtLightmapFactor(rmat, rlight, 1.0, uniforms.rtToneParams.z);
+                                    if (rmat.materialFlags.y != 0) {
+                                        float3 remitSample = rtEmissionSample(texTable, rmat, ralb, repeatSampler, ruv);
+                                        reflColor += remitSample * rmat.materialParams.x;
+                                    }
+                                    reflColor += rtPostLightmapAdditive(ruvForLayers, reflHitPos, uniforms.sceneAnimationTime.x,
+                                                                       rmat.postLightmapLayer.x, primitiveMaterials, texTable);
+                                    if (rmat.materialFlags.x == 0) {
+                                        reflectionGIAlbedo = ralb;
+                                        reflectionGIEligible = true;
+                                    }
+                                } else if (!is_null_texture(envCube)) {
+                                    reflColor = envCube.sample(envSampler, R).rgb;
+                                } else {
+                                    reflColor = float3(0.03);
+                                }
+                            } else if (reflectionTrace.exhausted) {
+                                reflColor = float3(0.0);
+                            } else if (!is_null_texture(envCube)) {
+                                reflColor = envCube.sample(envSampler, R).rgb;
+                            } else {
+                                reflColor = float3(0.03);
+                            }
+                            if (hasEntityAdditiveReflection) {
+                                reflColor += entityAdditiveReflection;
+                            }
+                        }
+                        if (reflectionGIEligible && giStrength > 0.0 && rtMax3(reflectionGIAlbedo) > 0.0) {
+                            /* Stage73: the measured one-ray replay of
+                             * Stage67 GI from reflection hits was too
+                             * expensive in reflective-heavy scenes.
+                             * Use the cheap chosen path instead:
+                             * inject the calibrated ambient share of
+                             * primary GI into reflected hit shading.
+                             * No extra rays, no recursive tree. */
+                            float giCeiling = max(uniforms.rtGIParams.y, 0.05);
+                            float3 reflGI = reflectionGIAlbedo * (ambientFloor * giStrength);
+                            reflColor += min(reflGI, float3(giCeiling));
+                        }
+                        reflColor = reflColor * worldReflectionTransmission + worldAdditiveReflection;
+                        // Fresnel-Schlick; F0 0.04 dielectric → albedo for metal.
+                        float ndv = max(dot(N, V), 0.0);
+                        float3 F0 = mix(float3(0.04), albedoSample.rgb, metal);
+                        float3 F = F0 + (1.0 - F0) * pow(1.0 - ndv, 5.0);
+                        float gloss = 1.0 - rough;
+                        color = mix(color, reflColor, saturate(F * gloss));
+                    }
+                }
+                color += rtPostLightmapAdditive(uvForLayers, hitPos, uniforms.sceneAnimationTime.x,
+                                                mat.postLightmapLayer.x, primitiveMaterials, texTable);
+                color = mix(color, normalColor, uniforms.rtToneParams.w);
+            }
+        } else {
+            // Missing RT material slot: keep raster instead of painting debug
+            // normals over unmapped maps/surfaces.
+            color = normalColor;
+            outputAlpha = 0.0;
+        }
+    } else {
+        constexpr sampler envSampler(filter::linear, address::clamp_to_edge);
+        if (!is_null_texture(envCube)) {
+            color = envCube.sample(envSampler, rayDir).rgb;
+        } else {
+            color = float3(0.04, 0.07, 0.13) + float3(0.01, 0.03, 0.06) * (1.0 - ndc.y);
+        }
+        // Hybrid RT safety: if the world AS misses geometry that
+        // raster drew (current symptom: "half the geometry"
+        // disappears only when r_rt_mix > 0), do not let an RT
+        // miss overwrite the already-correct raster pixel. Real
+        // sky BSP surfaces still hit sky materials above and keep
+        // alpha=1, so this only preserves raster on true AS misses.
+        // A bounded cull-walk failure is also a raster-preserve case.
+        outputAlpha = (!primaryCullUnresolved && uniforms.rtAtmosphereParams.x > 0.0)
+            ? saturate(uniforms.rtAtmosphereParams.z)
+            : 0.0;
+    }
+    if (!primaryCullUnresolved && outputAlpha > 0.0) {
+        color *= primaryTransmission;
+        if (primaryWaterHit.type == intersection_type::triangle) {
+            uint tri = primaryWaterHit.primitive_id;
+            uint i0 = indices[tri * 3u], i1 = indices[tri * 3u + 1u], i2 = indices[tri * 3u + 2u];
+            float3 p0 = float3(vertices[i0].position), p1 = float3(vertices[i1].position), p2 = float3(vertices[i2].position);
+            float3 N = normalize(cross(p1 - p0, p2 - p0));
+            if (dot(N, rayDir) > 0.0) N = -N;
+            float3 position = r.origin + r.direction * primaryWaterHit.distance;
+            if (uniforms.rtLightParams.z > 0.5) {
+                float3 R = reflect(rayDir, N);
+                bool entityGate = 0.03 <= clamp(uniforms.rtEntityReflectionParams.x, 0.0, 1.0);
+                // Keep secondary entity-AS demand alive for water even
+                // when the submerged floor itself is not reflective.
+                if (uniforms.rtEntityReflectionParams.z > 0.5 && uniforms.rtEntityReflectionParams.y > 0.5) {
+                    atomic_fetch_add_explicit(&rtShadowCounters[4], 1u, memory_order_relaxed);
+                    atomic_fetch_add_explicit(&rtShadowCounters[5], 1u, memory_order_relaxed);
+                    atomic_fetch_add_explicit(&rtShadowCounters[entityGate ? 6 : 7], 1u, memory_order_relaxed);
+                    atomic_fetch_add_explicit(&rtShadowCounters[12], 1u, memory_order_relaxed);
+                }
+                float3 reflected = rtWaterReflection(ray(position + N * 0.05, R, 0.01, 20000.0),
+                                                    worldAS, indices, vertices, primitiveMaterials, texTable, envCube, uniforms,
+                                                    entityAS, entityReflectionEnabled && entityGate, entityIndices, entityVertices, entityPrimitiveMaterials, rtShadowCounters);
+                // Dielectric water F0 for IOR1.333; no metallic tint.
+                float fresnel = 0.02037 + 0.97963 * pow(1.0 - saturate(dot(N, -rayDir)), 5.0);
+                color = mix(color, reflected, fresnel);
+            }
+            // Export the moving interface, not its static submerged
+            // background, for depth/normal/motion and history rejection.
+            float2 b = primaryWaterHit.triangle_barycentric_coord;
+            float3 previousPosition = float3(previousWorldVertices[i0].position) * (1.0 - b.x - b.y) +
+                                      float3(previousWorldVertices[i1].position) * b.x + float3(previousWorldVertices[i2].position) * b.y;
+            float4 pc = uniforms.prevViewProjection * float4(previousPosition, 1.0);
+            float2 previousUV = float2(pc.x, -pc.y) / max(pc.w, 1.0e-6) * 0.5 + 0.5;
+            gMotionValue = curUv + uniforms.jitterNearFar.xy - previousUV;
+            gNormalValue = N;
+            mappedNormalDebugValue = N;
+            gAlbedoValue = primaryTransmission;
+            gRoughnessValue = 0.03;
+            gMaterialSlotValue = primitiveMaterials[tri].albedoSlot;
+            gReactiveValue = 1.0;
+            gHasPrimaryHit = true;
+            primaryDistance = primaryWaterHit.distance;
+        }
+        color += primaryAdditive;
+    }
+    if (!gHasPrimaryHit) {
+        primaryDistance = uniforms.jitterNearFar.w;
+        gMotionValue = float2(0.0);
+        gAlbedoValue = float3(0.0);
+        gNormalValue = float3(0.0, 0.0, 1.0);
+        mappedNormalDebugValue = gNormalValue;
+        gRoughnessValue = 1.0;
+        gDenoiseMaskValue = 1.0;
+    }
+    if (primaryCullUnresolved) outputAlpha = 0.0;
+    if (outputAlpha < 0.5) {
+        gDenoiseMaskValue = 1.0;
+    }
+    // Stage 17 trace-res G-buffer export. Motion is stored as raw
+    // UV-space cur-prev, unjittered; miss/sky pixels are MV=0 and
+    // depth=far so downstream denoise/FI can reject them cheaply.
+    gNormal.write(float4(gNormalValue, 1.0), tid);
+    gDepth.write(float4(primaryDistance, 0.0, 0.0, 1.0), tid);
+    gAlbedo.write(float4(gAlbedoValue, outputAlpha), tid);
+    gMotion.write(float4(gMotionValue, 0.0, 1.0), tid);
+    gRoughness.write(float4(gRoughnessValue, 0.0, 0.0, 1.0), tid);
+    if (!useEntityHit && hit.type == intersection_type::triangle && !primaryCullUnresolved &&
+        primitiveMaterials[hit.primitive_id].postLightmapLayer.x != 0xffffffffu) {
+        gReactiveValue = 1.0;
+    }
+    if (primaryCullUnresolved || outputAlpha < 0.5) gReactiveValue = 0.0;
+    gDenoiseMask.write(float4(gDenoiseMaskValue, 0.0, 0.0, 1.0), tid);
+    gReactiveMask.write(float4(gReactiveValue, 0.0, 0.0, 1.0), tid);
+
+    if (rtDebugViewMode > 0.5) {
+        float3 debugColor = float3(0.0);
+        if (rtDebugViewMode < 1.5) {
+            debugColor = gAlbedoValue;
+        } else if (rtDebugViewMode < 2.5) {
+            debugColor = gLightmapValue;
+        } else if (rtDebugViewMode < 3.5) {
+            debugColor = rtDebugSlotColor(gMaterialSlotValue);
+        } else if (rtDebugViewMode < 4.5) {
+            debugColor = gNormalValue * 0.5 + 0.5;
+        } else {
+            // Mode 5 is selectable only by the Debug C cvar reader.
+            debugColor = mappedNormalDebugValue * 0.5 + 0.5;
+        }
+        output.write(float4(saturate(debugColor), 1.0), tid);
+        return;
+    }
+
+    float debugMode = round(uniforms.rtPBRGlobal.y);
+    if (debugMode > 0.5) {
+        float3 debugColor = float3(0.0);
+        if (debugMode < 1.5) {
+            // Motion debug: black = zero; red = +X, green = -X,
+            // blue = |Y|. Stored texture remains raw RG cur-prev.
+            float2 mv = gMotionValue * 64.0;
+            debugColor = saturate(float3(max(mv.x, 0.0),
+                                         max(-mv.x, 0.0),
+                                         abs(mv.y)));
+        } else if (debugMode < 2.5) {
+            debugColor = gNormalValue * 0.5 + 0.5;
+        } else {
+            debugColor = float3(sqrt(saturate(primaryDistance / 2048.0)));
+        }
+        output.write(float4(debugColor, 1.0), tid);
+        return;
+    }
+    // GL_ONE/ONE adds RGB over the shaded background. Black
+    // flame texels contribute zero; do not turn the carrier quad
+    // into an alpha mask or a rectangle of raster fallback.
+    if (uniforms.rtAtmosphereParams.x > 0.0) {
+        float density = max(uniforms.rtAtmosphereParams.x, 0.0);
+        float fogMax = saturate(uniforms.rtAtmosphereParams.w);
+        float grey = saturate(uniforms.rtAtmosphereParams.y);
+        float3 fogColor = float3(grey);
+        float fogAmount = saturate((1.0 - exp(-primaryDistance * density)) * fogMax);
+        color = mix(color, fogColor, fogAmount);
+    }
+    if (any(isnan(color)) || any(isinf(color))) { color = float3(0.0); }
+    // P2 HDR: do not clamp here when the RT target is rgba16F.
+    // blendRT extracts bloom from >1.0 values, then tonemaps to
+    // the LDR drawable/composite. Legacy rgba8 mode still clamps
+    // at the texture format boundary.
+    color = max(color * uniforms.rtToneParams.x, float3(0.0));
+    color = pow(color, float3(max(uniforms.rtToneParams.y, 0.001)));
+    output.write(float4(color, saturate(outputAlpha)), tid);
+}
+
+kernel void accumulateRT(texture2d<float, access::read> current [[texture(0)]],
+                         texture2d<float, access::sample> history [[texture(1)]],
+                         texture2d<float, access::write> output [[texture(2)]],
+                         texture2d<float, access::read> motion [[texture(3)]],
+                         texture2d<float, access::read> reactiveMask [[texture(4)]],
+                         constant float &alpha [[buffer(0)]],
+                         constant uint &reactiveEnabled [[buffer(1)]],
+                         uint2 tid [[thread_position_in_grid]]) {
+    if (tid.x >= output.get_width() || tid.y >= output.get_height()) return;
+    float4 c = current.read(tid);
+    float a = saturate(alpha);
+    if (reactiveEnabled == 2u) {
+        constexpr sampler pointSampler(coord::pixel, filter::nearest, address::clamp_to_edge);
+        float4 mean = a >= 0.999 ? c : mix(history.sample(pointSampler, float2(tid) + 0.5), c, a);
+        output.write(mean, tid);
+        return;
+    }
+    // Shader animation has no geometric motion vector. The same
+    // opt-in mask used by MetalFX also rejects stale FX history
+    // in the Catalyst/legacy accumulator; static pixels retain TAA.
+    if (reactiveEnabled != 0) a = max(a, reactiveMask.read(tid).r);
+    float2 dims = float2(output.get_width(), output.get_height());
+    float2 uv = (float2(tid) + 0.5) / dims;
+    // Stage 17 motion is UV-space cur-prev, so previous history lives at cur-motion.
+    float2 mv = motion.read(tid).xy;
+    float2 prevUv = uv - mv;
+    bool historyInside = all(prevUv >= float2(0.0)) && all(prevUv <= float2(1.0));
+    if (!historyInside) { a = 1.0; }
+    // Low alpha is needed at rest for 1spp GI convergence; raise current weight
+    // during camera motion so disocclusions do not turn into visible trails.
+    float motionPixels = length(mv * dims);
+    a = max(a, saturate((motionPixels - 0.5) / 12.0) * 0.10);
+    if (a >= 0.999) {
+        output.write(c, tid);
+        return;
+    }
+    constexpr sampler historySampler(filter::linear, address::clamp_to_edge);
+    float4 h = history.sample(historySampler, saturate(prevUv));
+
+    /* Stage82: strictly clamp reprojected history to the current
+     * frame's 3x3 color box before blending. Stage71 expanded the
+     * box by max(1.5x its range, 0.08), which admitted out-of-box
+     * history and kept both soft rest detail and disocclusion
+     * trails. The strict local min/max keeps accepted history
+     * bounded to detail present in the current neighborhood. */
+    uint2 maxTid = uint2(output.get_width() - 1, output.get_height() - 1);
+    float3 boxMin = c.rgb;
+    float3 boxMax = c.rgb;
+    for (int oy = -1; oy <= 1; ++oy) {
+        for (int ox = -1; ox <= 1; ++ox) {
+            int2 ip = int2(tid) + int2(ox, oy);
+            uint2 p = uint2(clamp(ip, int2(0), int2(maxTid)));
+            float3 n = current.read(p).rgb;
+            boxMin = min(boxMin, n);
+            boxMax = max(boxMax, n);
+        }
+    }
+    float3 hRGB = clamp(h.rgb, boxMin, boxMax);
+
+    float3 rgb = mix(hRGB, c.rgb, a);
+    output.write(float4(rgb, c.a), tid);
+}
+
+kernel void blendRT(texture2d<float, access::sample> rt [[texture(0)]],
+                    texture2d<float, access::read> raster [[texture(1)]],
+                    texture2d<float, access::write> output [[texture(2)]],
+                    texture2d<float, access::sample> rtAlpha [[texture(3)]],
+                    constant float4 &blendParams [[buffer(0)]],
+                    uint2 tid [[thread_position_in_grid]]) {
+    if (tid.x >= output.get_width() || tid.y >= output.get_height()) return;
+    float m = saturate(blendParams.x);
+    float2 uv = (float2(tid) + 0.5) / float2(output.get_width(), output.get_height());
+    constexpr sampler rtUpscaleSampler(filter::linear, address::clamp_to_edge);
+    float4 rtSample = rt.sample(rtUpscaleSampler, uv);
+    float3 rtColor = max(rtSample.rgb, float3(0.0));
+    float bloomIntensity = max(blendParams.y, 0.0);
+    if (bloomIntensity > 0.001) {
+        float threshold = max(blendParams.z, 0.0);
+        float radius = max(blendParams.w, 0.5);
+        float2 texel = radius / float2(float(max(rt.get_width(), 1u)),
+                                       float(max(rt.get_height(), 1u)));
+        float3 bloom = max(rtColor - float3(threshold), float3(0.0)) * 0.20;
+        bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2( 1.0,  0.0)).rgb - float3(threshold), float3(0.0)) * 0.12;
+        bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2(-1.0,  0.0)).rgb - float3(threshold), float3(0.0)) * 0.12;
+        bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2( 0.0,  1.0)).rgb - float3(threshold), float3(0.0)) * 0.12;
+        bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2( 0.0, -1.0)).rgb - float3(threshold), float3(0.0)) * 0.12;
+        bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2( 1.5,  1.5)).rgb - float3(threshold), float3(0.0)) * 0.08;
+        bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2(-1.5,  1.5)).rgb - float3(threshold), float3(0.0)) * 0.08;
+        bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2( 1.5, -1.5)).rgb - float3(threshold), float3(0.0)) * 0.08;
+        bloom += max(rt.sample(rtUpscaleSampler, uv + texel * float2(-1.5, -1.5)).rgb - float3(threshold), float3(0.0)) * 0.08;
+        rtColor += bloom * bloomIntensity;
+        rtColor = saturate(rtColor);
+    } else {
+        rtColor = saturate(rtColor);
+    }
+    float3 rasterColor = saturate(raster.read(tid).rgb);
+    // RT alpha is a per-pixel preserve-raster mask used for alpha-test
+    // holes, blended world surfaces, and unmapped RT materials.
+    float effectiveMix = m * saturate(rtAlpha.sample(rtUpscaleSampler, uv).a);
+    float3 blended = mix(rasterColor, rtColor, effectiveMix);
+    output.write(float4(blended, 1.0), tid);
+}

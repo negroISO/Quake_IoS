@@ -1,0 +1,176 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct PPUniforms {
+    float intensity;
+    float gamma;
+    float tonemap;
+    float autoExposure;
+    float exposureMin;
+    float exposureMax;
+    float exposureKey;
+    float exposureHighlightLimit;
+    float deltaTime;
+    float taaSharpen;
+};
+
+inline float q3_active_exposure(constant PPUniforms &u,
+                                device const float *exposureBuffer) {
+    if (u.autoExposure > 0.5 && exposureBuffer != nullptr) {
+        return clamp(exposureBuffer[0], u.exposureMin, u.exposureMax);
+    }
+    return u.intensity;
+}
+
+kernel void q3_exposure_reduce(texture2d<float, access::sample> source [[texture(0)]],
+                               device float *exposureBuffer [[buffer(0)]],
+                               constant PPUniforms &u [[buffer(1)]],
+                               uint tid [[thread_index_in_threadgroup]]) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    threadgroup float partial[256];
+    threadgroup float partialMax[256];
+    threadgroup atomic_uint highlightHist[16];
+    const uint grid = 64u;
+    const uint total = grid * grid;
+    const float2 regionOrigin = float2(0.175, 0.175);
+    const float2 regionScale = float2(0.65, 0.65);
+    const bool highlightGuard = u.exposureHighlightLimit > 0.0;
+    const float highlightBinMax = 2.0;
+    const float highlightBinWidth = highlightBinMax / 16.0;
+    if (highlightGuard && tid < 16u) {
+        atomic_store_explicit(&highlightHist[tid], 0u, memory_order_relaxed);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float sum = 0.0;
+    float localMax = 0.0;
+    for (uint i = tid; i < total; i += 256u) {
+        uint sx = i & 63u;
+        uint sy = i >> 6u;
+        float2 uv = (float2(sx, sy) + 0.5) / float(grid);
+        float2 centralUV = regionOrigin + uv * regionScale;
+        float3 rgb = max(source.sample(s, centralUV).rgb, float3(0.0));
+        float lum = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+        sum += log(max(lum, 1.0e-4));
+        if (highlightGuard) {
+            float3 fullRgb = max(source.sample(s, uv).rgb, float3(0.0));
+            float fullLum = dot(fullRgb, float3(0.2126, 0.7152, 0.0722));
+            localMax = max(localMax, fullLum);
+            uint bin = uint(clamp(floor((fullLum / highlightBinMax) * 16.0), 0.0, 15.0));
+            atomic_fetch_add_explicit(&highlightHist[bin], 1u, memory_order_relaxed);
+        }
+    }
+    partial[tid] = sum;
+    partialMax[tid] = localMax;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint stride = 128u; stride > 0u; stride >>= 1u) {
+        if (tid < stride) {
+            partial[tid] += partial[tid + stride];
+            partialMax[tid] = max(partialMax[tid], partialMax[tid + stride]);
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    if (tid == 0u) {
+        float avgLum = exp(partial[0] / float(total));
+        float lo = min(u.exposureMin, u.exposureMax);
+        float hi = max(u.exposureMin, u.exposureMax);
+        float target = clamp(u.exposureKey / max(avgLum, 1.0e-4), lo, hi);
+        if (highlightGuard) {
+            const uint threshold = (total * 95u + 99u) / 100u;
+            uint cumulative = 0u;
+            uint percentileBin = 15u;
+            for (uint b = 0u; b < 16u; ++b) {
+                cumulative += atomic_load_explicit(&highlightHist[b], memory_order_relaxed);
+                if (cumulative >= threshold) {
+                    percentileBin = b;
+                    break;
+                }
+            }
+            float highlightLum = max((float(percentileBin) + 0.5) * highlightBinWidth,
+                                     partialMax[0]);
+            float highlightExposure = u.exposureHighlightLimit / max(highlightLum, 1.0e-4);
+            target = clamp(min(target, highlightExposure), lo, hi);
+        }
+        float prev = exposureBuffer[0];
+        bool cold = (!isfinite(prev)) || prev <= 0.0;
+        if (cold) {
+            prev = clamp(u.intensity, lo, hi);
+        }
+        float tau = 0.70;
+        float alpha = cold ? 1.0 : clamp(1.0 - exp(-max(u.deltaTime, 0.0) / tau), 0.0, 1.0);
+        exposureBuffer[0] = mix(prev, target, alpha);
+    }
+}
+
+kernel void q3_postprocess(texture2d<float, access::read> source [[texture(0)]],
+                           texture2d<float, access::write> target [[texture(1)]],
+                           constant PPUniforms &u [[buffer(0)]],
+                           device const float *exposureBuffer [[buffer(1)]],
+                           uint2 tid [[thread_position_in_grid]]) {
+    uint w = target.get_width();
+    uint h = target.get_height();
+    if (tid.x >= w || tid.y >= h) return;
+    float4 c = source.read(tid);
+    /* Stage82: sharpen the already-upscaled image on the output
+     * pixel grid. The previous implementation lived inside
+     * q3_spatial_upscale and stepped by one SOURCE texel, so a
+     * medium-quality tap spanned two drawable pixels and was
+     * immediately mixed with the scaler's linear reconstruction.
+     * Keeping this here makes the order explicit:
+     * upscale -> output-resolution sharpen -> tone map. */
+    float sharpen = saturate(u.taaSharpen);
+    if (sharpen > 0.001) {
+        uint2 maxTid = uint2(max(w, 1u) - 1u, max(h, 1u) - 1u);
+        uint2 pL = uint2(tid.x > 0u ? tid.x - 1u : 0u, tid.y);
+        uint2 pR = uint2(min(tid.x + 1u, maxTid.x), tid.y);
+        uint2 pU = uint2(tid.x, tid.y > 0u ? tid.y - 1u : 0u);
+        uint2 pD = uint2(tid.x, min(tid.y + 1u, maxTid.y));
+        float3 c0 = c.rgb;
+        float3 cL = source.read(pL).rgb;
+        float3 cR = source.read(pR).rgb;
+        float3 cU = source.read(pU).rgb;
+        float3 cD = source.read(pD).rgb;
+        float3 boxMin = min(c0, min(min(cL, cR), min(cU, cD)));
+        float3 boxMax = max(c0, max(max(cL, cR), max(cU, cD)));
+        float3 blur = (cL + cR + cU + cD) * 0.25;
+        c.rgb = clamp(c0 + (c0 - blur) * sharpen, boxMin, boxMax);
+    }
+    // Pre-exposure first so the ACES curve has HDR-ish values to
+    // roll off. With the old hard `saturate(c.rgb * intensity)`,
+    // any intensity > 1 clipped lit walls to flat white; the ACES
+    // filmic curve instead lifts mid-tones and rolls highlights
+    // smoothly back into [0,1], so exposure can be raised toward
+    // the RTX reference brightness without blowout. (T3 exposure
+    // parity — the postprocess input is the composited drawable,
+    // which is still LDR-ish, so this reshapes tone rather than
+    // recovering truly-clipped emissive; the HDR backbuffer is the
+    // separate T2 follow-up for true highlight recovery.)
+    float exposure = q3_active_exposure(u, exposureBuffer);
+    float3 rgb = max(c.rgb * exposure, float3(0.0));
+    if (u.tonemap > 0.5) {
+        // ACES filmic fit (Narkowicz) — same curve as the RT blendRT path.
+        rgb = (rgb * (2.51 * rgb + 0.03)) /
+              (rgb * (2.43 * rgb + 0.59) + 0.14);
+    }
+    rgb = pow(saturate(rgb), float3(u.gamma));
+    target.write(float4(rgb, c.a), tid);
+}
+
+kernel void q3_spatial_upscale(texture2d<float, access::sample> source [[texture(0)]],
+                               texture2d<float, access::write> output [[texture(1)]],
+                               constant PPUniforms &u [[buffer(0)]],
+                               device const float *exposureBuffer [[buffer(1)]],
+                               uint2 tid [[thread_position_in_grid]]) {
+    uint w = output.get_width();
+    uint h = output.get_height();
+    if (tid.x >= w || tid.y >= h) return;
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    float2 uv = (float2(tid) + 0.5) / float2(max(w, 1u), max(h, 1u));
+    float4 c = source.sample(s, uv);
+    /* Keep the upscale linear. encodeSpatialUpscale updates the
+     * shared exposure meter, then q3_postprocess applies exposure,
+     * ACES and gamma exactly once at drawable resolution. Merely
+     * setting u.tonemap=0 here is not sufficient: the old else
+     * branch multiplied exposure a second time and saturated the
+     * intermediate before the final post pass. */
+    output.write(c, tid);
+}

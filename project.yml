@@ -84,6 +84,19 @@ targets:
         type: group
       - path: code/libvorbis
         type: group
+      # Text MSL sources (Q3Core/Q3PostProcess/Q3RayTracing). Resources,
+      # not sources: Q3MetalShaders loads them as strings for
+      # makeLibrary(source:options:), which needs per-library compile
+      # options a precompiled .air bundle cannot carry. NOTE: this must
+      # be a `sources:` entry — the target-level `resources:` key below is
+      # silently ignored by this xcodegen version (verified 2026-11-10
+      # with a minimal spec; the .metal files never reach the pbxproj).
+      - path: Quake3-iOS/Shaders/Q3Core.msl
+        buildPhase: resources
+      - path: Quake3-iOS/Shaders/Q3PostProcess.msl
+        buildPhase: resources
+      - path: Quake3-iOS/Shaders/Q3RayTracing.msl
+        buildPhase: resources
 
     resources:
       - path: Resources/baseq3
