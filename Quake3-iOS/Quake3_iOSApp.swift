@@ -36,6 +36,9 @@ struct Quake3_iOSApp: App {
     /// queue this Q3 console command (e.g. "demo four", "map q3dm6").
     @State private var launchCommand: String? = ProcessInfo.processInfo.environment["Q3_LAUNCH_COMMAND"]
     @State private var engineStarted = false
+    /// Visible confirmation for a Performance Lab profile received while a
+    /// session is already running (saved for the next launch).
+    @State private var labPresetNotice: String? = nil
     /// True while `Quake3_Init` is running. Drives the "Loading…" overlay
     /// so the user gets feedback during the synchronous (~5–30s) engine
     /// init instead of staring at a black MetalView while the main thread
@@ -203,6 +206,17 @@ struct Quake3_iOSApp: App {
                             NSLog("[Q3-BOOT] back on main; engine ready")
                             DebugTelemetry.shared.log(source: Self.telemetrySource, type: "engine_ready")
                             print("[Swift] Engine initialized")
+                            // Performance Lab preset: apply startup-only
+                            // renderer state before the on-screen pickers so
+                            // an on-screen customization wins for this Play.
+                            if let labProfile = Q3PerformancePreset.current {
+                                let labLine = labProfile.preset.cvarLine + "\n"
+                                NSLog("[Q3-BOOT] Performance Lab preset %@: %@", labProfile.preset.title, labProfile.preset.cvarLine)
+                                labLine.withCString { Q3Exec_Command($0) }
+                                if labProfile.keepAwake {
+                                    UIApplication.shared.isIdleTimerDisabled = true
+                                }
+                            }
                             let appliedRTMix = Q3_SetRTMix(rtMix.value)
                             NSLog("[Q3-BOOT] applied RT cvar: %@ (actual %.3f)", rtMix.consoleCommand, appliedRTMix)
                             let appliedTemporalAA = Q3_SetRTTAA(temporalAA.enabledInt)
@@ -228,6 +242,32 @@ struct Quake3_iOSApp: App {
             .persistentSystemOverlays(.hidden)
             .onAppear {
                 Self.requestLandscapeSceneGeometry()
+            }
+            .onOpenURL { url in
+                // Performance Lab v2 gaming contract: q3rt://profile.
+                guard let received = Q3GamingPreset.parse(url) else {
+                    NSLog("[Q3-LAB] rejected link: %@", url.absoluteString)
+                    return
+                }
+                let profile = Q3PerformancePreset(preset: received.preset, keepAwake: received.keepAwake)
+                profile.save()
+                if launchCommand != nil {
+                    // A running game only saves the new profile for its next
+                    // launch; it does not restart the session or discard
+                    // progress. Startup-only renderer state is not mutated
+                    // mid-session.
+                    labPresetNotice = "Performance Lab: \(received.preset.title) saved for the next launch. This session keeps its current settings."
+                } else {
+                    labPresetNotice = "Performance Lab: \(received.preset.title) — \(received.preset.detail) Tap Play to apply it."
+                }
+            }
+            .alert("Performance Lab", isPresented: Binding(
+                get: { labPresetNotice != nil },
+                set: { if !$0 { labPresetNotice = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(labPresetNotice ?? "")
             }
         }
     }

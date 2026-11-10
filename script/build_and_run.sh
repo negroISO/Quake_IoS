@@ -43,7 +43,7 @@ if ! xcodebuild -project Quake3-iOS.xcodeproj -scheme Quake3-iOS \
   -configuration "$CONFIGURATION" \
   -destination 'platform=macOS,variant=Mac Catalyst,arch=arm64' \
   -derivedDataPath "$DERIVED" -resultBundlePath "$RUN_DIR/build.xcresult" \
-  ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build > "$RUN_DIR/build.log" 2>&1; then
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=YES -allowProvisioningUpdates build > "$RUN_DIR/build.log" 2>&1; then
   tail -80 "$RUN_DIR/build.log"
   exit 1
 fi

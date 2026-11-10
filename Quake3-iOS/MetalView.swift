@@ -371,8 +371,21 @@ struct MetalView: UIViewRepresentable {
             displayLink?.invalidate()
 
             let link = CADisplayLink(target: self, selector: #selector(displayLinkDidFire(_:)))
+            // Performance Lab presentation pacing: when a v2 profile is
+            // active, its presentation rate (60/120) becomes a fixed
+            // display-link range, overriding the per-mode RT pacing below.
+            // Game-logic frame-rate limits are untouched; 120 Hz enables
+            // finer presentation opportunities, not a 120 FPS game.
+            let labFPS = Q3PerformancePreset.current?.presentationFPS
             #if os(iOS) && !targetEnvironment(macCatalyst)
             if #available(iOS 15.0, *) {
+                if let labFPS {
+                    let fps = Float(labFPS)
+                    link.preferredFrameRateRange = CAFrameRateRange(minimum: fps,
+                                                                    maximum: fps,
+                                                                    preferred: fps)
+                    print("[Metal] display link range min=\(fps) max=\(fps) preferred=\(fps) [Q3-LAB presentation]")
+                } else {
                 let rtPacingActive = Q3RTMix.current != .off
                 let rtTargetFPS = preferredFPS >= 120 ? 40 : 30
                 let minimum = Float(rtPacingActive ? rtTargetFPS : min(60, preferredFPS))
@@ -382,13 +395,19 @@ struct MetalView: UIViewRepresentable {
                                                                 maximum: maximum,
                                                                 preferred: target)
                 print("[Metal] display link range min=\(minimum) max=\(maximum) preferred=\(target) rtPacing=\(rtPacingActive ? 1 : 0)")
+                }
             } else {
                 link.preferredFramesPerSecond = preferredFPS
                 print("[Metal] display link preferredFPS=\(link.preferredFramesPerSecond)")
             }
             #else
-            link.preferredFramesPerSecond = preferredFPS
-            print("[Metal] display link preferredFPS=\(link.preferredFramesPerSecond)")
+            if let labFPS {
+                link.preferredFramesPerSecond = labFPS
+                print("[Metal] display link preferredFPS=\(labFPS) [Q3-LAB presentation]")
+            } else {
+                link.preferredFramesPerSecond = preferredFPS
+                print("[Metal] display link preferredFPS=\(link.preferredFramesPerSecond)")
+            }
             #endif
             link.add(to: .main, forMode: .common)
             displayLink = link

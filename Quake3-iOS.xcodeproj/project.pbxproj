@@ -23,6 +23,7 @@
 		1429DF2DC476DAEBF90E2FF1 /* cg_event.c in Sources */ = {isa = PBXBuildFile; fileRef = 7C694BCD32A1D89049E56E48 /* cg_event.c */; settings = {COMPILER_FLAGS = "-DCGAME_NATIVE=1 -Wno-strict-prototypes -Wno-pointer-sign"; }; };
 		189F78E68999E48A5EB95A61 /* vm_interpreted.c in Sources */ = {isa = PBXBuildFile; fileRef = B9471CE7E302A923A3EA032A /* vm_interpreted.c */; };
 		18AF63312B61A58C6A3811D3 /* sv_init.c in Sources */ = {isa = PBXBuildFile; fileRef = FDBD6A962C53CFD96CB442B7 /* sv_init.c */; };
+		19AC27C2F87034C812D5AAB6 /* Q3PostProcess.msl in Resources */ = {isa = PBXBuildFile; fileRef = 812111AE997394883257DECE /* Q3PostProcess.msl */; };
 		19D0039BA001BCEF093B509B /* snd_mem.c in Sources */ = {isa = PBXBuildFile; fileRef = 9E6CFCE716A4116EFEC68481 /* snd_mem.c */; };
 		1A06DD2E6024BC6A27882316 /* jccolor.c in Sources */ = {isa = PBXBuildFile; fileRef = 17C617755A7B0965FA3A1CBD /* jccolor.c */; };
 		1A355D1E3AC8BC5FA6255325 /* cg_players.c in Sources */ = {isa = PBXBuildFile; fileRef = A917E8D28F3A092A2769D6AE /* cg_players.c */; settings = {COMPILER_FLAGS = "-DCGAME_NATIVE=1 -Wno-strict-prototypes -Wno-pointer-sign"; }; };
@@ -47,8 +48,6 @@
 		2E61945BBFA86209C838AEF0 /* envelope.c in Sources */ = {isa = PBXBuildFile; fileRef = AC08886BD27814B9C99A8144 /* envelope.c */; };
 		2F941A7564E1FA0DCC22C7E3 /* l_libvar.c in Sources */ = {isa = PBXBuildFile; fileRef = 36276A9523E4CEE0D37400F5 /* l_libvar.c */; };
 		2FCA20DA19A0C9809553CD7F /* md5.c in Sources */ = {isa = PBXBuildFile; fileRef = 487C2B0539A08F62C73C6D81 /* md5.c */; };
-		3115BC252FD9BF9F006F5DB4 /* vm.c in Sources */ = {isa = PBXBuildFile; fileRef = 3115BC242FD9BF9E006F5DB4 /* vm.c */; };
-		3115BC272FD9BFA8006F5DB4 /* vm 2.c in Sources */ = {isa = PBXBuildFile; fileRef = 3115BC262FD9BFA8006F5DB4 /* vm 2.c */; };
 		339B0DA7F41BDA7DB99FCC1D /* cg_servercmds.c in Sources */ = {isa = PBXBuildFile; fileRef = B4783F09E96EBCEF730A43B5 /* cg_servercmds.c */; settings = {COMPILER_FLAGS = "-DCGAME_NATIVE=1 -Wno-strict-prototypes -Wno-pointer-sign"; }; };
 		33F4AEDD16D354419E564840 /* md4.c in Sources */ = {isa = PBXBuildFile; fileRef = FDEFE89E236EDA943D78E2F5 /* md4.c */; };
 		35D79B56479E395B9433CE2C /* framing.c in Sources */ = {isa = PBXBuildFile; fileRef = EABAA152BE627C65DFEE6EB7 /* framing.c */; };
@@ -60,6 +59,7 @@
 		3DAFCE140E9A740F2CFCA6B1 /* huffman_static.c in Sources */ = {isa = PBXBuildFile; fileRef = 65F2F2635EB76FCEE400DCF9 /* huffman_static.c */; };
 		3DD3766ED5C734AA6A78FC0A /* block.c in Sources */ = {isa = PBXBuildFile; fileRef = 3CA6EFCE1472E38EE44115A7 /* block.c */; };
 		41D5A79FF6D76CEA942BC424 /* cg_effects.c in Sources */ = {isa = PBXBuildFile; fileRef = 3687CEC782967F86B248E896 /* cg_effects.c */; settings = {COMPILER_FLAGS = "-DCGAME_NATIVE=1 -Wno-strict-prototypes -Wno-pointer-sign"; }; };
+		42A6A844868D15D2242863B0 /* Q3Core.msl in Resources */ = {isa = PBXBuildFile; fileRef = 3ED53744B04AA13BF2387CB9 /* Q3Core.msl */; };
 		42FA4D5BE0D7BE04274CA679 /* tr_image_bmp.c in Sources */ = {isa = PBXBuildFile; fileRef = A9C25873866F08292E5EC07D /* tr_image_bmp.c */; };
 		43058DF8C993EA9EB9F33FAA /* cmd.c in Sources */ = {isa = PBXBuildFile; fileRef = FA68CE331D7394E76B180E13 /* cmd.c */; };
 		443D5ED629C877A6EAA59AC6 /* snd_adpcm.c in Sources */ = {isa = PBXBuildFile; fileRef = 7D5CBEF0BCB79DCEDAF57E19 /* snd_adpcm.c */; };
@@ -78,6 +78,7 @@
 		4DF2C23178D78E857E30EF88 /* libjpeg-changes.diff in Resources */ = {isa = PBXBuildFile; fileRef = 3F175305E092A16FBA69F38C /* libjpeg-changes.diff */; };
 		4EE729B731614779E4901E1D /* tr_font.c in Sources */ = {isa = PBXBuildFile; fileRef = 672DF626CB5043B88376746D /* tr_font.c */; };
 		50106291D97AE20ED2D713EC /* smallft.c in Sources */ = {isa = PBXBuildFile; fileRef = B2454C81559CA79417B040BA /* smallft.c */; };
+		50546D0F02F00229B15E45D7 /* Q3PerformancePreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F317E7B0D0C82637343ADAF /* Q3PerformancePreset.swift */; };
 		50E85D732C7C90FF4F713424 /* jcomapi.c in Sources */ = {isa = PBXBuildFile; fileRef = 810D7EE3AE68ACFD6E7A89C1 /* jcomapi.c */; };
 		565D76D20477C09C8ACDD6E0 /* jccoefct.c in Sources */ = {isa = PBXBuildFile; fileRef = 5D91D8B8EBE4238CC3AAC5D0 /* jccoefct.c */; };
 		5673BC7286728364D4F8AA8F /* be_ea.c in Sources */ = {isa = PBXBuildFile; fileRef = E043112D2ADA9CA1570751B1 /* be_ea.c */; };
@@ -91,7 +92,6 @@
 		5EFA7655160872E3CF768C93 /* huffman.c in Sources */ = {isa = PBXBuildFile; fileRef = 9A016534BC02287B5673659D /* huffman.c */; };
 		5FC21AA3F6919270E277DC4E /* sv_filter.c in Sources */ = {isa = PBXBuildFile; fileRef = B5D25120565B04C5A523521C /* sv_filter.c */; };
 		5FC4133FCC928C5EA7D6E8F8 /* Q3MetalStateMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16A2E95B180E4A27CB1D25B3 /* Q3MetalStateMap.swift */; };
-		5FC66B9DE019B28957ABA620 /* AudioManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 722A4FC384A627CBE3971E3F /* AudioManager.swift */; };
 		604502D6B26311220B48C22B /* be_ai_gen.c in Sources */ = {isa = PBXBuildFile; fileRef = 0C0E9584F687BF79EA00B217 /* be_ai_gen.c */; };
 		60DDD73890C5531CFBD6BA2F /* jcdctmgr.c in Sources */ = {isa = PBXBuildFile; fileRef = 2C87540B2341A77172F0D916 /* jcdctmgr.c */; };
 		65B72BC9CD0820A63AA24B09 /* q3_stage.c in Sources */ = {isa = PBXBuildFile; fileRef = 535182FB70512EBC40B08335 /* q3_stage.c */; };
@@ -125,6 +125,7 @@
 		9761831681510BF33575F63B /* cl_net_chan.c in Sources */ = {isa = PBXBuildFile; fileRef = 9B99345EF4788E8BF9150425 /* cl_net_chan.c */; };
 		97B6CA4ED5200D1DFE9F3E70 /* be_ai_chat.c in Sources */ = {isa = PBXBuildFile; fileRef = 2F076F59E6FC89718F884C1C /* be_ai_chat.c */; };
 		99F9976A1626D46EA7332C7E /* msg.c in Sources */ = {isa = PBXBuildFile; fileRef = 37B8C6309CD602856534D34D /* msg.c */; };
+		9B9702F0DFD411190B246EC5 /* vm.c in Sources */ = {isa = PBXBuildFile; fileRef = F942C5AA644BAC8236B268E4 /* vm.c */; };
 		9BCF8A5D3DCF224C740DC88C /* jddctmgr.c in Sources */ = {isa = PBXBuildFile; fileRef = D7895F1869223DE163F167B4 /* jddctmgr.c */; };
 		9F1362763E6B300B99D216F0 /* cg_info.c in Sources */ = {isa = PBXBuildFile; fileRef = A77BCE3204F01656AA787E39 /* cg_info.c */; settings = {COMPILER_FLAGS = "-DCGAME_NATIVE=1 -Wno-strict-prototypes -Wno-pointer-sign"; }; };
 		A004322B9AB842EDBD2C4ED7 /* sv_world.c in Sources */ = {isa = PBXBuildFile; fileRef = 4C316A550B7DF16BFE352AE5 /* sv_world.c */; };
@@ -134,7 +135,9 @@
 		A315C91912D0CCD4DC5F2BBD /* jcinit.c in Sources */ = {isa = PBXBuildFile; fileRef = 936B0CEB071371FD5162AE1F /* jcinit.c */; };
 		A34EDF08AC18390EE07301D9 /* be_interface.c in Sources */ = {isa = PBXBuildFile; fileRef = B92B2D48E0886A1AE2B863BF /* be_interface.c */; };
 		A38DF6D56A56A7EE85879CAC /* jaricom.c in Sources */ = {isa = PBXBuildFile; fileRef = 163E47040C329A658DE94003 /* jaricom.c */; };
+		A43DC4B8E82208F401A29920 /* MetalView.RT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54FFC88F3665C9543556FF32 /* MetalView.RT.swift */; };
 		A4BFB5077A671D7D3742FCC0 /* mapping0.c in Sources */ = {isa = PBXBuildFile; fileRef = DE9170B4482EE488DC5D8FE4 /* mapping0.c */; };
+		A6F0F1BCF8D4E6E5833E8EC6 /* Q3MetalShaders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E597A2D9338766FB64BA05F /* Q3MetalShaders.swift */; };
 		A6FA32A0768FD71C58A4C670 /* jdsample.c in Sources */ = {isa = PBXBuildFile; fileRef = 87E85D692CD0A9A78B642198 /* jdsample.c */; };
 		AA97D6832722DF5EDF1BAF72 /* snd_codec.c in Sources */ = {isa = PBXBuildFile; fileRef = A85534887C59289D9C4CBDDA /* snd_codec.c */; };
 		ACE59808E4E697372CE4F03C /* jdinput.c in Sources */ = {isa = PBXBuildFile; fileRef = 96C0059F86B6FA0891906203 /* jdinput.c */; };
@@ -166,9 +169,11 @@
 		D1E971C8AA0CC2BF18629422 /* tr_image_pcx.c in Sources */ = {isa = PBXBuildFile; fileRef = DBE75015F5F657BE225E9A12 /* tr_image_pcx.c */; };
 		D1F5B010A1A96058C8DAD196 /* net_chan.c in Sources */ = {isa = PBXBuildFile; fileRef = 1F377777F075DE73769C2D60 /* net_chan.c */; };
 		D1FC82EC7A815D638A2472AF /* snd_mix.c in Sources */ = {isa = PBXBuildFile; fileRef = FA65AE03DBABDAC2AAE9F47C /* snd_mix.c */; };
+		D384B1BE5CB425DF8F213DED /* Q3RayTracing.msl in Resources */ = {isa = PBXBuildFile; fileRef = 4A2380199F5D8A9BEF8B90D2 /* Q3RayTracing.msl */; };
 		D38C90BB2B1D4064FE9E7C4C /* analysis.c in Sources */ = {isa = PBXBuildFile; fileRef = CA62AA2CCF14D2D678A87D2B /* analysis.c */; };
 		D3A785F1952A316A85AD899F /* jdatasrc.c in Sources */ = {isa = PBXBuildFile; fileRef = 63EA1BB37C5C7A35A4655990 /* jdatasrc.c */; };
 		D51C9C81E6B4BC51B54600E1 /* cg_syscalls.c in Sources */ = {isa = PBXBuildFile; fileRef = 8E7D4E180899C6C53CA50A47 /* cg_syscalls.c */; settings = {COMPILER_FLAGS = "-DCGAME_NATIVE=1 -Wno-strict-prototypes -Wno-pointer-sign"; }; };
+		D5B0F40E9DE20BFFEB273C14 /* AudioManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D36F65C1059C6BF39540B9C3 /* AudioManager.swift */; };
 		D60F29198264B64483AC160E /* jdpostct.c in Sources */ = {isa = PBXBuildFile; fileRef = 0A871CE6777EFFF7B942BEC4 /* jdpostct.c */; };
 		D6E8DF8F9426DFC006088F8F /* jdtrans.c in Sources */ = {isa = PBXBuildFile; fileRef = CECE8CB7A9202830CC321C3F /* jdtrans.c */; };
 		DB5ABE80F6C6B78D12887BEC /* be_aas_main.c in Sources */ = {isa = PBXBuildFile; fileRef = 3FDA683D37C52CD981976290 /* be_aas_main.c */; };
@@ -192,6 +197,7 @@
 		EFAFB491964ACA677D203241 /* DebugTelemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A51EF49A651B0585D8BEA7 /* DebugTelemetry.swift */; };
 		F0C118778493B106DFD39624 /* files.c in Sources */ = {isa = PBXBuildFile; fileRef = BCCE8D4D566DC071EC8E58AE /* files.c */; };
 		F16E5D60E6B9F979CF442D0B /* bg_pmove.c in Sources */ = {isa = PBXBuildFile; fileRef = E06B8B2138ED5E2CB0D46677 /* bg_pmove.c */; };
+		F18E815FBEE1C860BD6AEAE7 /* vm 2.c in Sources */ = {isa = PBXBuildFile; fileRef = 062000E17DF44C9ADB7FB539 /* vm 2.c */; };
 		F1DE376D636964393529B937 /* snd_codec_ogg.c in Sources */ = {isa = PBXBuildFile; fileRef = 6601DC505412B41880855E46 /* snd_codec_ogg.c */; };
 		F2F50A677E112FA980CFD8A2 /* lsp.c in Sources */ = {isa = PBXBuildFile; fileRef = 1D528FC1123928E6129947F1 /* lsp.c */; };
 		F3610EC170F56FAF56DBB30D /* jcarith.c in Sources */ = {isa = PBXBuildFile; fileRef = B0EE10ABF2FA91B222143E2D /* jcarith.c */; };
@@ -214,6 +220,7 @@
 		01CEC62EEBCF3FEF74DA7C64 /* setup_44u.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = setup_44u.h; sourceTree = "<group>"; };
 		039F5105303E1B62D7A45944 /* jdatadst.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jdatadst.c; sourceTree = "<group>"; };
 		04C0AF4A2179C34C4CB66388 /* jdcolor.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jdcolor.c; sourceTree = "<group>"; };
+		062000E17DF44C9ADB7FB539 /* vm 2.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = "vm 2.c"; sourceTree = "<group>"; };
 		0654F703E7D43B8C67703C17 /* be_ai_char.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = be_ai_char.c; sourceTree = "<group>"; };
 		069D22C79B40627077EEB81E /* codec_internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = codec_internal.h; sourceTree = "<group>"; };
 		08E0E99F99725FD46C8F42CC /* jpegint.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = jpegint.h; sourceTree = "<group>"; };
@@ -283,12 +290,10 @@
 		2E7A147FE8F406120B24C0B1 /* cg_weapons.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cg_weapons.c; sourceTree = "<group>"; };
 		2E7F9C51AB47604C8E9582E3 /* jmemnobs.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jmemnobs.c; sourceTree = "<group>"; };
 		2F076F59E6FC89718F884C1C /* be_ai_chat.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = be_ai_chat.c; sourceTree = "<group>"; };
+		2F317E7B0D0C82637343ADAF /* Q3PerformancePreset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Q3PerformancePreset.swift; sourceTree = "<group>"; };
 		2FF077B854A1BFBBA4F03E0F /* jversion.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = jversion.h; sourceTree = "<group>"; };
 		302D1E63D77A078C03AAAB3A /* setup_11.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = setup_11.h; sourceTree = "<group>"; };
 		304A24F241F9EB6855915989 /* be_aas_entity.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = be_aas_entity.h; sourceTree = "<group>"; };
-		3115BC242FD9BF9E006F5DB4 /* vm.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = vm.c; sourceTree = "<group>"; };
-		3115BC262FD9BFA8006F5DB4 /* vm 2.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = "vm 2.c"; sourceTree = "<group>"; };
-		318A50712FD76A490007800E /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		31AD9DD57B94DF07DF23C8C4 /* cl_input.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cl_input.c; sourceTree = "<group>"; };
 		32E206EF24E8A7656C4C2E16 /* cg_predict.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cg_predict.c; sourceTree = "<group>"; };
 		350C5378EAFA9D46AFD61317 /* jcmainct.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jcmainct.c; sourceTree = "<group>"; };
@@ -305,7 +310,8 @@
 		3D5D5F8A80A1635E2325C250 /* jidctflt.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jidctflt.c; sourceTree = "<group>"; };
 		3DB75E541CF7DB102F0AA1D3 /* be_aas_optimize.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = be_aas_optimize.h; sourceTree = "<group>"; };
 		3DC106CD30021E44C0E27C82 /* setup_32.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = setup_32.h; sourceTree = "<group>"; };
-		3F175305E092A16FBA69F38C /* libjpeg-changes.diff */ = {isa = PBXFileReference; lastKnownFileType = text; path = "libjpeg-changes.diff"; sourceTree = "<group>"; };
+		3ED53744B04AA13BF2387CB9 /* Q3Core.msl */ = {isa = PBXFileReference; path = Q3Core.msl; sourceTree = "<group>"; };
+		3F175305E092A16FBA69F38C /* libjpeg-changes.diff */ = {isa = PBXFileReference; path = "libjpeg-changes.diff"; sourceTree = "<group>"; };
 		3F4C653F1C1259F5BD0CF61F /* residue_44.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = residue_44.h; sourceTree = "<group>"; };
 		3F95A45FAD7F0E551431BD11 /* residue_44p51.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = residue_44p51.h; sourceTree = "<group>"; };
 		3FDA683D37C52CD981976290 /* be_aas_main.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = be_aas_main.c; sourceTree = "<group>"; };
@@ -315,13 +321,14 @@
 		45311376687BBBC1B284279A /* cm_patch.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cm_patch.c; sourceTree = "<group>"; };
 		45A92960FE2D42C45BE88E48 /* bitrate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bitrate.h; sourceTree = "<group>"; };
 		45FCA2215445E4D69564A076 /* residue_44u.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = residue_44u.h; sourceTree = "<group>"; };
-		46730952512DD30A1113A24C /* Q3_RT.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Q3_RT.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		46730952512DD30A1113A24C /* Quake3-iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "Quake3-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		467F925E8F727F04638A9BF5 /* sv_game.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = sv_game.c; sourceTree = "<group>"; };
 		46F268AA29956562BCF97F9F /* psy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = psy.h; sourceTree = "<group>"; };
 		472606AFE6CF6222F4A814DF /* qcommon.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = qcommon.h; sourceTree = "<group>"; };
 		473BE56BBB32EB26D9FF4725 /* cl_cgame.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cl_cgame.c; sourceTree = "<group>"; };
 		487C2B0539A08F62C73C6D81 /* md5.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = md5.c; sourceTree = "<group>"; };
 		49E31DFAA3EFE2A1D76467F7 /* jmorecfg.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = jmorecfg.h; sourceTree = "<group>"; };
+		4A2380199F5D8A9BEF8B90D2 /* Q3RayTracing.msl */ = {isa = PBXFileReference; path = Q3RayTracing.msl; sourceTree = "<group>"; };
 		4AED0A8908EE64B3D1DCEFE3 /* bg_misc.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = bg_misc.c; sourceTree = "<group>"; };
 		4B95B600DB3D2D3D9761E17E /* be_aas_debug.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = be_aas_debug.h; sourceTree = "<group>"; };
 		4C316A550B7DF16BFE352AE5 /* sv_world.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = sv_world.c; sourceTree = "<group>"; };
@@ -331,7 +338,7 @@
 		4EC692968EE35E3D481A8C6B /* be_interface.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = be_interface.h; sourceTree = "<group>"; };
 		4ED53AE731C8D4BCE5B24F3E /* setup_44p51.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = setup_44p51.h; sourceTree = "<group>"; };
 		4F41838780E47305CCC4A9DB /* jcmarker.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jcmarker.c; sourceTree = "<group>"; };
-		4F796B9C3C41114C938D6D65 /* dirty-files */ = {isa = PBXFileReference; lastKnownFileType = text; path = "dirty-files"; sourceTree = "<group>"; };
+		4F796B9C3C41114C938D6D65 /* dirty-files */ = {isa = PBXFileReference; path = "dirty-files"; sourceTree = "<group>"; };
 		508BCC2DCDC63D5891993661 /* codebook.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = codebook.h; sourceTree = "<group>"; };
 		519231DDABC6A8773BCB59E4 /* jcparam.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jcparam.c; sourceTree = "<group>"; };
 		51FD1A0BBB75688B492F7777 /* tr_image_tga.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = tr_image_tga.c; sourceTree = "<group>"; };
@@ -340,11 +347,12 @@
 		531ABDEBF57A0211505D91D7 /* be_ai_goal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = be_ai_goal.h; sourceTree = "<group>"; };
 		535182FB70512EBC40B08335 /* q3_stage.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = q3_stage.c; sourceTree = "<group>"; };
 		540611D90D5BB04F8E8D3930 /* lookup_data.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = lookup_data.h; sourceTree = "<group>"; };
+		54FFC88F3665C9543556FF32 /* MetalView.RT.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalView.RT.swift; sourceTree = "<group>"; };
 		5570CEAC7C7D52506C5BB976 /* bitrate.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = bitrate.c; sourceTree = "<group>"; };
 		55B41D3AF9FFB9BC33DABACA /* cg_consolecmds.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cg_consolecmds.c; sourceTree = "<group>"; };
 		567EA27AA20FAE24FCAD6003 /* keycodes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = keycodes.h; sourceTree = "<group>"; };
 		5759A510807AE6F11B8B5427 /* jconfig.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = jconfig.h; sourceTree = "<group>"; };
-		5764191E004EAED87E2353B4 /* COPYING */ = {isa = PBXFileReference; lastKnownFileType = text; path = COPYING; sourceTree = "<group>"; };
+		5764191E004EAED87E2353B4 /* COPYING */ = {isa = PBXFileReference; path = COPYING; sourceTree = "<group>"; };
 		583104C3F23778E23A10E33F /* l_crc.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = l_crc.c; sourceTree = "<group>"; };
 		5933FC512FBBC3D8602420B0 /* l_utils.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = l_utils.h; sourceTree = "<group>"; };
 		5AAAE72E2018098E33B62D54 /* crctable.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = crctable.h; sourceTree = "<group>"; };
@@ -366,7 +374,7 @@
 		672DF626CB5043B88376746D /* tr_font.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = tr_font.c; sourceTree = "<group>"; };
 		67AC44F4FD2D1552572680D8 /* tr_public.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = tr_public.h; sourceTree = "<group>"; };
 		67D1504E8B8AC35CAB46279A /* jdarith.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jdarith.c; sourceTree = "<group>"; };
-		682486FAB747BF17B6326DAA /* README */ = {isa = PBXFileReference; lastKnownFileType = text; path = README; sourceTree = "<group>"; };
+		682486FAB747BF17B6326DAA /* README */ = {isa = PBXFileReference; path = README; sourceTree = "<group>"; };
 		6AA613B519FB57F9F6FB4790 /* setup_44.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = setup_44.h; sourceTree = "<group>"; };
 		6AE676A154892EE9812BB555 /* qfiles.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = qfiles.h; sourceTree = "<group>"; };
 		6AF21139679F9E7FC929A172 /* Quake3-iOS-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Quake3-iOS-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -376,7 +384,6 @@
 		6DE38FBDC36099A16D637C67 /* lpc.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = lpc.h; sourceTree = "<group>"; };
 		6F0AEDDA7055B95274BCB26F /* cl_cin.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cl_cin.c; sourceTree = "<group>"; };
 		70407C0C5340A38517463643 /* be_aas_routealt.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = be_aas_routealt.c; sourceTree = "<group>"; };
-		722A4FC384A627CBE3971E3F /* AudioManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioManager.swift; sourceTree = "<group>"; };
 		72343B57350A66F6AF507157 /* jfdctflt.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jfdctflt.c; sourceTree = "<group>"; };
 		727BAEC4E86210E736CB7B5F /* be_aas_entity.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = be_aas_entity.c; sourceTree = "<group>"; };
 		742414A1B9C68D25A096AD51 /* puff.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = puff.h; sourceTree = "<group>"; };
@@ -393,6 +400,7 @@
 		7FDEC2A92591501D8BCAF027 /* snd_public.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = snd_public.h; sourceTree = "<group>"; };
 		8031135609F0627086D7DEEA /* jcprepct.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jcprepct.c; sourceTree = "<group>"; };
 		810D7EE3AE68ACFD6E7A89C1 /* jcomapi.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jcomapi.c; sourceTree = "<group>"; };
+		812111AE997394883257DECE /* Q3PostProcess.msl */ = {isa = PBXFileReference; path = Q3PostProcess.msl; sourceTree = "<group>"; };
 		821B19B90747068CAC27A35B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		831C81C745E0FD31796B8F68 /* jcapistd.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jcapistd.c; sourceTree = "<group>"; };
 		8377D1CE786A2D058EA357C9 /* bitwise.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = bitwise.c; sourceTree = "<group>"; };
@@ -407,6 +415,7 @@
 		8A42EDF50209BDE27F31A736 /* registry.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = registry.c; sourceTree = "<group>"; };
 		8AF556483EDA80F58ECABA3F /* codebook.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = codebook.c; sourceTree = "<group>"; };
 		8C6BD9FF39B00D775F18805C /* jidctint.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jidctint.c; sourceTree = "<group>"; };
+		8E597A2D9338766FB64BA05F /* Q3MetalShaders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Q3MetalShaders.swift; sourceTree = "<group>"; };
 		8E7D4E180899C6C53CA50A47 /* cg_syscalls.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cg_syscalls.c; sourceTree = "<group>"; };
 		8F5FCE7B31794AEC07A5C5EE /* l_log.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = l_log.h; sourceTree = "<group>"; };
 		901D9D4213368D710EEA902E /* l_precomp.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = l_precomp.c; sourceTree = "<group>"; };
@@ -443,6 +452,7 @@
 		AC08886BD27814B9C99A8144 /* envelope.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = envelope.c; sourceTree = "<group>"; };
 		AC492D4D3825F0DD822426FF /* be_ea.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = be_ea.h; sourceTree = "<group>"; };
 		AF775E5C5F55A774C1587C74 /* surfaceflags.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = surfaceflags.h; sourceTree = "<group>"; };
+		B08BBACA2CAA495FBE91BF97 /* Quake3-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Quake3-iOS.entitlements"; sourceTree = "<group>"; };
 		B0D9D3CCBADA5BC2AF65B9A7 /* bg_lib.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = bg_lib.c; sourceTree = "<group>"; };
 		B0EE10ABF2FA91B222143E2D /* jcarith.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jcarith.c; sourceTree = "<group>"; };
 		B18F64379C113B5D64D9A9DD /* keys.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = keys.c; sourceTree = "<group>"; };
@@ -478,7 +488,7 @@
 		CACF78AE5823B426C1ECD6C7 /* window.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = window.h; sourceTree = "<group>"; };
 		CC07108D423757144E8083FB /* psych_11.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = psych_11.h; sourceTree = "<group>"; };
 		CC4AF53CEFF71643A97E075B /* residue_16.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = residue_16.h; sourceTree = "<group>"; };
-		CC809E1C2087FC3FE3F9C08D /* COPYING */ = {isa = PBXFileReference; lastKnownFileType = text; path = COPYING; sourceTree = "<group>"; };
+		CC809E1C2087FC3FE3F9C08D /* COPYING */ = {isa = PBXFileReference; path = COPYING; sourceTree = "<group>"; };
 		CCEFC4BC8348FE11DBAB37D7 /* be_aas_routealt.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = be_aas_routealt.h; sourceTree = "<group>"; };
 		CD62104F1A937699925D197D /* cm_local.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = cm_local.h; sourceTree = "<group>"; };
 		CD8443065242DDCE907219F4 /* be_aas_optimize.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = be_aas_optimize.c; sourceTree = "<group>"; };
@@ -489,6 +499,7 @@
 		D221A50CC4679D4846251C2E /* jdmarker.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jdmarker.c; sourceTree = "<group>"; };
 		D295607333B71E380E282BC1 /* cg_drawtools.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cg_drawtools.c; sourceTree = "<group>"; };
 		D2D09CDD0176D9444E0D6EA1 /* cl_curl.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = cl_curl.h; sourceTree = "<group>"; };
+		D36F65C1059C6BF39540B9C3 /* AudioManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioManager.swift; sourceTree = "<group>"; };
 		D4547E4B5282E6F33968990C /* jcapimin.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jcapimin.c; sourceTree = "<group>"; };
 		D5835A09CA08385C18E1C38F /* jdmerge.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jdmerge.c; sourceTree = "<group>"; };
 		D6AF5E22AAFC4447C871CC1B /* sv_client.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = sv_client.c; sourceTree = "<group>"; };
@@ -531,6 +542,7 @@
 		F8264CD727C3CE56B9E51AD6 /* ogg.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ogg.h; sourceTree = "<group>"; };
 		F8EEB51E724022AF0CF786BC /* be_ai_move.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = be_ai_move.c; sourceTree = "<group>"; };
 		F90126FF109CECE315F221F6 /* psy.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = psy.c; sourceTree = "<group>"; };
+		F942C5AA644BAC8236B268E4 /* vm.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = vm.c; sourceTree = "<group>"; };
 		FA65AE03DBABDAC2AAE9F47C /* snd_mix.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = snd_mix.c; sourceTree = "<group>"; };
 		FA68CE331D7394E76B180E13 /* cmd.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cmd.c; sourceTree = "<group>"; };
 		FD80ECBE43648BFF67BA5108 /* jutils.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jutils.c; sourceTree = "<group>"; };
@@ -699,6 +711,16 @@
 			path = include;
 			sourceTree = "<group>";
 		};
+		5B2BB470D4026E88D130A38A /* Shaders */ = {
+			isa = PBXGroup;
+			children = (
+				3ED53744B04AA13BF2387CB9 /* Q3Core.msl */,
+				812111AE997394883257DECE /* Q3PostProcess.msl */,
+				4A2380199F5D8A9BEF8B90D2 /* Q3RayTracing.msl */,
+			);
+			path = Shaders;
+			sourceTree = "<group>";
+		};
 		5F041731CCE81C4F50F128B4 /* qcommon */ = {
 			isa = PBXGroup;
 			children = (
@@ -787,7 +809,6 @@
 		6D382336A64936A4947A0E61 = {
 			isa = PBXGroup;
 			children = (
-				318A50712FD76A490007800E /* Config.xcconfig */,
 				96D36E75F56390A5C90D2B0A /* code */,
 				FDC1DED2D65B4193CB6E9993 /* Quake3-iOS */,
 				A87EE0DFC65CBF1A115E2523 /* Products */,
@@ -966,7 +987,7 @@
 		A87EE0DFC65CBF1A115E2523 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				46730952512DD30A1113A24C /* Q3_RT.app */,
+				46730952512DD30A1113A24C /* Quake3-iOS.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -991,8 +1012,8 @@
 				F3C27F0FC179BF1BB5B7083D /* tr_noise.c */,
 				67AC44F4FD2D1552572680D8 /* tr_public.h */,
 				C747CED663E26489ED4A2ADC /* tr_types.h */,
-				3115BC242FD9BF9E006F5DB4 /* vm.c */,
-				3115BC262FD9BFA8006F5DB4 /* vm 2.c */,
+				062000E17DF44C9ADB7FB539 /* vm 2.c */,
+				F942C5AA644BAC8236B268E4 /* vm.c */,
 			);
 			path = renderercommon;
 			sourceTree = "<group>";
@@ -1098,13 +1119,18 @@
 			isa = PBXGroup;
 			children = (
 				821B19B90747068CAC27A35B /* Assets.xcassets */,
+				D36F65C1059C6BF39540B9C3 /* AudioManager.swift */,
 				65A51EF49A651B0585D8BEA7 /* DebugTelemetry.swift */,
 				2C8B120A0EBCD9CEE983C412 /* LaunchMenuView.swift */,
+				54FFC88F3665C9543556FF32 /* MetalView.RT.swift */,
 				88E516AF1355E11FE7A7FD28 /* MetalView.swift */,
+				8E597A2D9338766FB64BA05F /* Q3MetalShaders.swift */,
 				16A2E95B180E4A27CB1D25B3 /* Q3MetalStateMap.swift */,
-				722A4FC384A627CBE3971E3F /* AudioManager.swift */,
+				2F317E7B0D0C82637343ADAF /* Q3PerformancePreset.swift */,
 				12703A83024DC702F9413C41 /* Quake3_iOSApp.swift */,
 				6AF21139679F9E7FC929A172 /* Quake3-iOS-Bridging-Header.h */,
+				B08BBACA2CAA495FBE91BF97 /* Quake3-iOS.entitlements */,
+				5B2BB470D4026E88D130A38A /* Shaders */,
 			);
 			path = "Quake3-iOS";
 			sourceTree = "<group>";
@@ -1128,7 +1154,7 @@
 			packageProductDependencies = (
 			);
 			productName = "Quake3-iOS";
-			productReference = 46730952512DD30A1113A24C /* Q3_RT.app */;
+			productReference = 46730952512DD30A1113A24C /* Quake3-iOS.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -1138,9 +1164,10 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 2700;
+				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					2EBB30EEA47617C34D42A543 = {
+						DevelopmentTeam = 72MB2RMPTC;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -1170,6 +1197,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				E23FEAA66683DB07F14EC67F /* Assets.xcassets in Resources */,
+				42A6A844868D15D2242863B0 /* Q3Core.msl in Resources */,
+				19AC27C2F87034C812D5AAB6 /* Q3PostProcess.msl in Resources */,
+				D384B1BE5CB425DF8F213DED /* Q3RayTracing.msl in Resources */,
 				4DF2C23178D78E857E30EF88 /* libjpeg-changes.diff in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1194,7 +1224,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "#!/bin/sh\nset -eu\nexec \"${SRCROOT}/scripts/stage_baseq3.sh\"\n";
+			shellScript = "#!/bin/sh\nset -eu\n\nAPP_RESOURCES=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nDEST=\"${APP_RESOURCES}/baseq3\"\nmkdir -p \"$DEST\"\n\n# Opt-in skip for the heavy PBR asset tree (pbr/assets, ~13 GB of .dds).\n#\n#   Q3_STAGE_SKIP_PBR_ASSETS=1 -> pbr/assets/ is NOT staged into the bundle, and\n#                                 any previously-staged copy is pruned. Everything\n#                                 else under pbr/ (materials.json, lights/) and all\n#                                 pk3s/demos stage exactly as before.\n#   unset / 0                  -> behave exactly as before.\n#\n# Intended with a device Documents seed: the renderer resolves the PBR root from\n# Sys_DefaultHomePath()/baseq3/pbr FIRST and only then falls back to the bundle\n# (see GetRefAPI in code/ios/metal_renderer_stub.c). Seed Documents once, build\n# with this flag, and the multi-GB tree stops riding along on every install.\n#\n# NOTE: the prune below is an explicit rm, NOT rsync's --delete-excluded.\n# /usr/bin/rsync on macOS is openrsync, which does NOT infer --delete from\n# --delete-excluded, so the exclusion alone leaves a stale tree behind. Adding a\n# bare --delete here is not an option: these three merges intentionally accumulate\n# into one $DEST, and --delete would make each source wipe the previous one's files.\nSKIP_PBR_ASSETS=\"${Q3_STAGE_SKIP_PBR_ASSETS:-0}\"\nif [ \"$SKIP_PBR_ASSETS\" = \"1\" ]; then\n  # Unquoted at the call site on purpose: expands to one arg, or to nothing.\n  PBR_ASSETS_EXCLUDE=\"--exclude=pbr/assets/\"\n  echo \"[stage_baseq3] Q3_STAGE_SKIP_PBR_ASSETS=1 - pbr/assets will NOT be staged\"\nelse\n  PBR_ASSETS_EXCLUDE=\"\"\nfi\n\ncopy_baseq3() {\n  SRC=\"$1\"\n  LABEL=\"$2\"\n  if [ -d \"$SRC\" ]; then\n    echo \"[stage_baseq3] merging $LABEL: $SRC -> $DEST\"\n    /usr/bin/rsync -a --delete-excluded \\\n      --exclude='.DS_Store' \\\n      --exclude='*.bak' \\\n      $PBR_ASSETS_EXCLUDE \\\n      \"$SRC/\" \"$DEST/\"\n  else\n    echo \"[stage_baseq3] skip missing $LABEL: $SRC\"\n  fi\n}\n\n# Order matters: stock data first, app-local data second, custom Resources last.\n# Later sources can override/add demos and pk3s without deleting earlier files.\ncopy_baseq3 \"${SRCROOT}/baseq3\" \"top-level baseq3\"\ncopy_baseq3 \"${SRCROOT}/Quake3-iOS/baseq3\" \"app baseq3\"\ncopy_baseq3 \"${SRCROOT}/Resources/baseq3\" \"Resources baseq3\"\n\n# Prune a previously-staged pbr/assets when the skip flag is on. Guarded so an\n# empty/short $DEST can never turn this into a wild rm.\nif [ \"$SKIP_PBR_ASSETS\" = \"1\" ]; then\n  case \"$DEST\" in\n    \"\" | \"/\" | \"/*\") echo \"[stage_baseq3] refusing to prune: unsafe DEST='$DEST'\" ; exit 1 ;;\n  esac\n  if [ -d \"$DEST/pbr/assets\" ]; then\n    echo \"[stage_baseq3] pruning staged pbr/assets from bundle: $DEST/pbr/assets\"\n    /bin/rm -rf \"$DEST/pbr/assets\"\n  fi\nfi\n\n# Prune known-disabled mods/paks from the staged bundle. rsync without\n# --delete (which we can't safely use here because we merge multiple\n# sources) leaves stale files in $DEST when their source counterparts\n# get moved out. This list catches mods that shouldn't ship in the\n# vanilla bundle even if a stale copy was previously staged. The pk3\n# paths in _disabled-mods/ are the authoritative source archive.\nfor pat in 'zzz-Q3A-REMASTERED-*.pk3' 'ts_q3dm13.pk3' 'ztn3dm1.pk3' 'pak8a.pk3'; do\n  for stale in \"$DEST\"/$pat; do\n    if [ -f \"$stale\" ]; then\n      echo \"[stage_baseq3] pruning disabled pak: $stale\"\n      /bin/rm -f \"$stale\"\n    fi\n  done\ndone\n\nPK3_COUNT=$(/usr/bin/find \"$DEST\" -maxdepth 1 -type f -name '*.pk3' | /usr/bin/wc -l | /usr/bin/tr -d ' ')\nDEMO_COUNT=0\nif [ -d \"$DEST/demos\" ]; then\n  DEMO_COUNT=$(/usr/bin/find \"$DEST/demos\" -maxdepth 1 -type f -name '*.dm_*' | /usr/bin/wc -l | /usr/bin/tr -d ' ')\nfi\nDDS_COUNT=0\nif [ -d \"$DEST/pbr/assets/ingested\" ]; then\n  DDS_COUNT=$(/usr/bin/find \"$DEST/pbr/assets/ingested\" -type f -name '*.dds' | /usr/bin/wc -l | /usr/bin/tr -d ' ')\nfi\necho \"[stage_baseq3] done: pk3=$PK3_COUNT demos=$DEMO_COUNT dds=$DDS_COUNT dest=$DEST\"\n\n# Sentinel stamp for Xcode dependency tracking — its mtime drives whether\n# this script reruns next build. Inputs above are the 3 baseq3 source\n# directories; if none of those directories' mtimes change (no files added\n# or removed), Xcode skips this phase entirely on incremental rebuilds.\nmkdir -p \"$(dirname \"${DERIVED_FILE_DIR}/.stage_baseq3.stamp\")\"\ntouch \"${DERIVED_FILE_DIR}/.stage_baseq3.stamp\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -1203,11 +1233,14 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D5B0F40E9DE20BFFEB273C14 /* AudioManager.swift in Sources */,
 				EFAFB491964ACA677D203241 /* DebugTelemetry.swift in Sources */,
 				13E1EBA63D1082D3878C8049 /* LaunchMenuView.swift in Sources */,
+				A43DC4B8E82208F401A29920 /* MetalView.RT.swift in Sources */,
 				4665DA1B2C281DE4C038DB06 /* MetalView.swift in Sources */,
+				A6F0F1BCF8D4E6E5833E8EC6 /* Q3MetalShaders.swift in Sources */,
 				5FC4133FCC928C5EA7D6E8F8 /* Q3MetalStateMap.swift in Sources */,
-				5FC66B9DE019B28957ABA620 /* AudioManager.swift in Sources */,
+				50546D0F02F00229B15E45D7 /* Q3PerformancePreset.swift in Sources */,
 				FAE1E11980EB55CB99AC1EFC /* Quake3_iOSApp.swift in Sources */,
 				D38C90BB2B1D4064FE9E7C4C /* analysis.c in Sources */,
 				36E64738B68D9C670599B04A /* be_aas_bspq3.c in Sources */,
@@ -1270,8 +1303,6 @@
 				AFE8511BCA4C97B67071CC27 /* cl_parse.c in Sources */,
 				20ADAAAE15967D33E00AB0EB /* cl_scrn.c in Sources */,
 				37686A17B777FC941F37F2DE /* cl_ui.c in Sources */,
-				3115BC252FD9BF9F006F5DB4 /* vm.c in Sources */,
-				3115BC272FD9BFA8006F5DB4 /* vm 2.c in Sources */,
 				72762218C3AB541EB1156288 /* cm_load.c in Sources */,
 				0B5C57C9DDF875FE1465588A /* cm_patch.c in Sources */,
 				1A7375D1E2D69026ED17256F /* cm_polylib.c in Sources */,
@@ -1394,7 +1425,9 @@
 				2789C1E6A14A20825C492CEC /* tr_image_tga.c in Sources */,
 				ECAB85264CFD87590DCE9A1C /* tr_noise.c in Sources */,
 				E3301C8FF826F31AAE728780 /* unzip.c in Sources */,
+				F18E815FBEE1C860BD6AEAE7 /* vm 2.c in Sources */,
 				0CDC7B087D5442D85473E69F /* vm.c in Sources */,
+				9B9702F0DFD411190B246EC5 /* vm.c in Sources */,
 				BB20442D31784630F212D30E /* vm_aarch64.c in Sources */,
 				189F78E68999E48A5EB95A61 /* vm_interpreted.c in Sources */,
 				367C19DBAEA0329FECFB6E35 /* vorbisfile.c in Sources */,
@@ -1409,7 +1442,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -1441,7 +1473,6 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = 72MB2RMPTC;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -1458,14 +1489,12 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				INFOPLIST_KEY_MetalCaptureEnabled = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
@@ -1476,15 +1505,12 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_ENTITLEMENTS = "Quake3-iOS/Quake3-iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 72MB2RMPTC;
-				ENABLE_APP_SANDBOX = YES;
-				ENABLE_HARDENED_RUNTIME = YES;
-				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = c11;
 				GCC_OPTIMIZATION_LEVEL = 0;
@@ -1502,7 +1528,7 @@
 					"ARCH_STRING=\\\"arm64\\\"",
 					"DLL_EXT=\\\".dylib\\\"",
 				);
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/code",
 					"$(SRCROOT)/code/renderercommon",
@@ -1517,24 +1543,6 @@
 					"$(SRCROOT)/code/libvorbis/lib",
 				);
 				INFOPLIST_FILE = "Quake3-iOS/Info.plist";
-				INFOPLIST_GENERATION_MODE = GeneratedByXcode;
-				INFOPLIST_KEY_GCSupportsGameMode = YES;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
-				"INFOPLIST_KEY_LSRequiresIPhoneOS[sdk=iphoneos*]" = YES;
-				"INFOPLIST_KEY_LSRequiresIPhoneOS[sdk=iphonesimulator*]" = YES;
-				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_MetalCaptureEnabled = YES;
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Streams debug telemetry to your Mac during development.";
-				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				"INFOPLIST_KEY_UIRequiresFullScreen[sdk=iphoneos*]" = YES;
-				"INFOPLIST_KEY_UIRequiresFullScreen[sdk=iphonesimulator*]" = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				"INFOPLIST_KEY_UISupportedInterfaceOrientations[sdk=iphoneos*]" = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				"INFOPLIST_KEY_UISupportedInterfaceOrientations[sdk=iphonesimulator*]" = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphoneos*]" = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphonesimulator*]" = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1550,26 +1558,20 @@
 					"-Wno-deprecated-declarations",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.quake3ios.rt;
-				PRODUCT_NAME = Q3_RT;
-				REGISTER_APP_GROUPS = YES;
 				SDKROOT = iphoneos;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
 				SUPPORTS_MACCATALYST = YES;
-				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_OBJC_BRIDGING_HEADER = "Quake3-iOS/Quake3-iOS-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				TARGETED_DEVICE_FAMILY = "1,2,7";
-				XROS_DEPLOYMENT_TARGET = 26.0;
+				XROS_DEPLOYMENT_TARGET = 26.4;
 			};
 			name = Debug;
 		};
 		A76C1EA66F5E9D7626448EA9 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 318A50712FD76A490007800E /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -1601,10 +1603,8 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 72MB2RMPTC;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -1613,13 +1613,11 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				INFOPLIST_KEY_MetalCaptureEnabled = NO;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
@@ -1628,18 +1626,14 @@
 		};
 		AA37BD870DC8020571E388FF /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 318A50712FD76A490007800E /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_ENTITLEMENTS = "Quake3-iOS/Quake3-iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 72MB2RMPTC;
-				ENABLE_APP_SANDBOX = YES;
-				ENABLE_HARDENED_RUNTIME = YES;
-				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = c11;
 				GCC_OPTIMIZATION_LEVEL = s;
@@ -1657,7 +1651,7 @@
 					"ARCH_STRING=\\\"arm64\\\"",
 					"DLL_EXT=\\\".dylib\\\"",
 				);
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
 				HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/code",
 					"$(SRCROOT)/code/renderercommon",
@@ -1672,24 +1666,6 @@
 					"$(SRCROOT)/code/libvorbis/lib",
 				);
 				INFOPLIST_FILE = "Quake3-iOS/Info.plist";
-				INFOPLIST_GENERATION_MODE = GeneratedByXcode;
-				INFOPLIST_KEY_GCSupportsGameMode = YES;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
-				"INFOPLIST_KEY_LSRequiresIPhoneOS[sdk=iphoneos*]" = YES;
-				"INFOPLIST_KEY_LSRequiresIPhoneOS[sdk=iphonesimulator*]" = YES;
-				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_MetalCaptureEnabled = NO;
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Streams debug telemetry to your Mac during development.";
-				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				"INFOPLIST_KEY_UIRequiresFullScreen[sdk=iphoneos*]" = YES;
-				"INFOPLIST_KEY_UIRequiresFullScreen[sdk=iphonesimulator*]" = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				"INFOPLIST_KEY_UISupportedInterfaceOrientations[sdk=iphoneos*]" = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				"INFOPLIST_KEY_UISupportedInterfaceOrientations[sdk=iphonesimulator*]" = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphoneos*]" = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphonesimulator*]" = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1705,17 +1681,13 @@
 					"-Wno-deprecated-declarations",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.quake3ios.rt;
-				PRODUCT_NAME = Q3_RT;
-				REGISTER_APP_GROUPS = YES;
 				SDKROOT = iphoneos;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
 				SUPPORTS_MACCATALYST = YES;
-				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_OBJC_BRIDGING_HEADER = "Quake3-iOS/Quake3-iOS-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				TARGETED_DEVICE_FAMILY = "1,2,7";
-				XROS_DEPLOYMENT_TARGET = 26.0;
+				XROS_DEPLOYMENT_TARGET = 26.4;
 			};
 			name = Release;
 		};
@@ -1729,7 +1701,7 @@
 				A76C1EA66F5E9D7626448EA9 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
 		CC595BAFCAD52A49555FE261 /* Build configuration list for PBXNativeTarget "Quake3-iOS" */ = {
 			isa = XCConfigurationList;
@@ -1738,7 +1710,7 @@
 				AA37BD870DC8020571E388FF /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 	};

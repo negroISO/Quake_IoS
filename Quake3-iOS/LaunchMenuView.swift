@@ -25,6 +25,14 @@ struct LaunchMenuView: View {
     @State private var selectedQuality: Q3UpscaleQuality = Q3UpscaleQuality.current
     @State private var selectedFrameInterp: Q3FrameInterpolation = Q3FrameInterpolation.current
     @State private var selectedTemporalAA: Q3TemporalAA = Q3TemporalAA.current
+    // Performance Lab v2 gaming profile (q3rt://profile). nil = off, the
+    // engine defaults + the per-picker rows above win. The chosen profile
+    // is persisted via Q3PerformancePreset and queued by Quake3_iOSApp
+    // after Quake3_Init on each Play (startup-only renderer state); the
+    // RT pickers above win for that Play when the user changed them.
+    @State private var selectedLabPreset: Q3GamingPreset? = Q3PerformancePreset.current?.preset
+    @State private var labMemoryHeadroomGB: Double = -1
+    @State private var labMemoryLimitEntitled: Bool?
 
     /// Maps with PBR/RTX lighting metadata in this checkout, including the
     /// three remastered v0.7.5 maps staged from the local RTX Remix release.
@@ -266,6 +274,64 @@ struct LaunchMenuView: View {
                     .foregroundColor(.white.opacity(0.45))
                     .padding(.top, -10)
 
+                // Performance Lab profile row. Four choices (off + the v2
+                // presets), same style as the rows above. The profile is
+                // startup-only: it is applied at the next Play, and a
+                // profile received while a session runs is saved for the
+                // next launch (Quake3_iOSApp alert). The caption reports
+                // the process's real memory headroom — iOS decides the
+                // actual limit, this line only reports it.
+                HStack(spacing: 8) {
+                    let labChoices: [(Q3GamingPreset?, String, String)] = [
+                        (nil, "Off", "engine defaults"),
+                        (.balanced, "Balanced", "blend · 0.75× · 60 Hz"),
+                        (.performance, "Performance", "blend · 0.5× · 120 Hz"),
+                        (.quality, "Quality", "pure · 1.0× · 60 Hz")
+                    ]
+                    ForEach(labChoices, id: \.0) { choice in
+                        let isSelected = (selectedLabPreset == choice.0)
+                        Button(action: {
+                            selectedLabPreset = choice.0
+                            if let preset = choice.0 {
+                                Q3PerformancePreset(preset: preset,
+                                                     keepAwake: Q3PerformancePreset.current?.keepAwake ?? true).save()
+                            } else {
+                                Q3PerformancePreset.clear()
+                            }
+                            NSLog("[Q3-MENU] performance lab = %@", choice.1)
+                        }) {
+                            VStack(spacing: 2) {
+                                Text(choice.1)
+                                    .font(.system(size: 13, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(.white)
+                                Text(choice.2)
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundColor(.white.opacity(0.6))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(isSelected ? Color(red: 0.7, green: 0.15, blue: 0.1).opacity(0.85)
+                                                     : Color.black.opacity(0.55))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(Color(red: 0.7, green: 0.15, blue: 0.1).opacity(isSelected ? 1.0 : 0.5),
+                                            lineWidth: isSelected ? 2 : 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .frame(maxWidth: 560)
+                .padding(.horizontal, 24)
+
+                Text("Performance Lab Profile · \(labMemoryLine)")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.45))
+                    .padding(.top, -10)
+
                 // Scrollable demo + map + mod list. .frame(maxHeight:
                 // .infinity) anchors this to consume all remaining
                 // vertical space, so however many pickers we add above
@@ -381,11 +447,38 @@ struct LaunchMenuView: View {
         .task {
             let demos = Self.discoverDemos()
             demoFiles = demos
+            // Re-read persisted state on (re)appearance so a profile
+            // received while a session was running is reflected here, and
+            // refresh the memory report for this launcher instance.
+            selectedLabPreset = Q3PerformancePreset.current?.preset
+            labMemoryHeadroomGB = Q3MemoryReport.headroomGB()
+            labMemoryLimitEntitled = Q3MemoryReport.increasedMemoryLimit()
+            NSLog("[Q3-LAB] headroom %@, increased-memory-limit entitlement: %@",
+                  Q3MemoryReport.headroomDescription(),
+                  Q3MemoryReport.increasedMemoryLimit().map { $0 ? "granted" : "not-granted" } ?? "undetermined")
             DebugTelemetry.shared.log(source: Self.telemetrySource, type: "menu_ready", fields: [
                 "demoCount": demos.count,
                 "demos": demos.map(\.name)
             ])
         }
+    }
+
+    /// Memory caption for the Performance Lab row: this process's real
+    /// address-space headroom plus the code signature's Increased Memory
+    /// Limit entitlement state (nil = undetermined, e.g. unsigned build).
+    private var labMemoryLine: String {
+        var line = "headroom "
+        if labMemoryHeadroomGB >= 0 {
+            line += String(format: "%.1f GB", labMemoryHeadroomGB)
+        } else {
+            line += "n/a"
+        }
+        switch labMemoryLimitEntitled {
+        case .some(true): line += " · increased-limit on"
+        case .some(false): line += " · increased-limit off"
+        case nil: line += " · increased-limit n/a"
+        }
+        return line
     }
 
     private func choose(command: String, label: String) {
