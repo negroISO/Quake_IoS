@@ -1881,6 +1881,7 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
                     }
                     if (totalWeight > 0.0) {
                         uint neeSamples = min((uint)max(uniforms.rtNEESampleParams.x, 1.0), 4u);
+                        float3 neeAccum = float3(0.0);
                         for (uint s = 0; s < neeSamples; ++s) {
                             float2 seedOffset = float2(s * 17.0, s * 29.0);
                             float pick = (rtHash12(float2(tid) + seedOffset) *
@@ -1977,12 +1978,13 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
                                             float3 nee = shadowTrace.transmission * emissionRadiance *
                                                          brdf *
                                                          (geometry * area / pdfSelect);
-                                            color += min(nee * uniforms.rtPBRGlobal.w, float3(4.0));
+                                            neeAccum += min(nee * uniforms.rtPBRGlobal.w, float3(4.0));
                                         }
                                     }
                                 }
                             }
                         }
+                        color += neeAccum * (1.0 / (float)neeSamples);
                     }
                 }
                 if (mat.materialFlags.y == 0) {
