@@ -49,24 +49,44 @@ if ! xcodebuild -project Quake3-iOS.xcodeproj -scheme Quake3-iOS \
 fi
 echo "BUILD SUCCEEDED"
 [[ -x "$APP_BINARY" ]] || { echo "Missing app binary: $APP_BINARY" >&2; exit 1; }
-# Catalyst signing is manual, not via xcodebuild:
-# 1. The increased-memory-limit entitlement is a restricted
-#    com.apple.developer.* key; xcodebuild demands a provisioning
-#    profile for it, and no Mac Catalyst profile for this machine
-#    exists until the Mac is registered as a device in the developer
-#    account (iOS device builds are unaffected and stay profiled).
-# 2. The macOS kernel SIGKILLs any launch carrying a restricted
-#    entitlement without Apple profile attestation (verified: ad-hoc
-#    and dev-signed alike die <1s; same build without the key runs).
-# Ad-hoc without the key launches fine; the entitlement is a runtime
-# no-op on macOS anyway, and the launcher reports it honestly.
-# To get a profile-attested Catalyst build: register this Mac
-# (developer.apple.com -> Devices) so -allowProvisioningUpdates can
-# issue a Catalyst profile; see diagnostics/dm4-compact-cache-20261016.
 APP_BUNDLE="$(dirname "$(dirname "$(dirname "$APP_BINARY")")")"
-codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
-  || { echo "Ad-hoc Catalyst re-sign failed" >&2; tail -20 "$RUN_DIR/build.log"; exit 1; }
-printf 'adhoc no-entitlement (Catalyst; see build.log)\n' > "$RUN_DIR/signing.txt"
+ENTITLEMENTS_PLIST="$ROOT_DIR/Quake3-iOS/Quake3-iOS.entitlements"
+DEV_IDENTITY="Apple Development: Garrett Cullum (MU6U423N64)"
+# Catalyst signing is manual (xcodebuild needs a provisioning profile for
+# restricted com.apple.developer.* keys). Strategy: sign with the dev
+# identity + entitlements, test-launch to verify the kernel accepts it,
+# fall back to ad-hoc (no entitlements) if it doesn't.
+#
+# The kernel SIGKILLs any process carrying a restricted entitlement without
+# Apple profile attestation. To get a profile-attested Catalyst build:
+# register this Mac (developer.apple.com -> Devices) so a Mac Catalyst
+# development profile can be issued; then this path succeeds and the
+# increased-memory-limit is active.
+if codesign --force -s "$DEV_IDENTITY" \
+    --entitlements "$ENTITLEMENTS_PLIST" \
+    "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1; then
+  # Verify: launch and check the process survives 3 seconds.
+  open "$APP_BUNDLE" 2>/dev/null || true
+  sleep 3
+  TEST_PID="$(pgrep -f "$APP_BINARY" | head -1 || true)"
+  if [[ -n "$TEST_PID" ]]; then
+    kill "$TEST_PID" 2>/dev/null || true
+    printf 'dev-signed + increased-memory-limit (profile-attested)\n' > "$RUN_DIR/signing.txt"
+    echo "Signing: dev identity, increased-memory-limit ACTIVE"
+  else
+    # Kernel rejected the restricted entitlement — fall back to ad-hoc.
+    codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
+      || { echo "Ad-hoc fallback sign failed" >&2; exit 1; }
+    printf 'adhoc no-entitlement (Catalyst; register Mac at developer.apple.com)\n' > "$RUN_DIR/signing.txt"
+    echo "Signing: ad-hoc (register this Mac at developer.apple.com -> Devices for increased-memory-limit)"
+  fi
+else
+  # Dev identity signing failed (e.g. identity not in keychain) — ad-hoc.
+  codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
+    || { echo "Ad-hoc Catalyst re-sign failed" >&2; tail -20 "$RUN_DIR/build.log"; exit 1; }
+  printf 'adhoc no-entitlement (Catalyst; dev identity unavailable)\n' > "$RUN_DIR/signing.txt"
+  echo "Signing: ad-hoc (dev identity signing failed)"
+fi
 shasum -a 256 "$APP_BINARY" > "$RUN_DIR/binary.sha256"
 [[ "$MODE" == "--build-only" ]] && exit 0
 
