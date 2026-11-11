@@ -52,22 +52,13 @@ echo "BUILD SUCCEEDED"
 APP_BUNDLE="$(dirname "$(dirname "$(dirname "$APP_BINARY")")")"
 ENTITLEMENTS_PLIST="$ROOT_DIR/Quake3-iOS/Quake3-iOS.entitlements"
 DEV_IDENTITY="Apple Development: Garrett Cullum (MU6U423N64)"
-# Catalyst signing is manual (xcodebuild needs a provisioning profile for
-# restricted com.apple.developer.* keys). Strategy: sign with the dev
-# identity + entitlements, test-launch to verify the kernel accepts it,
-# fall back to ad-hoc (no entitlements) if it doesn't.
-#
-# The kernel SIGKILLs any process carrying a restricted entitlement without
-# Apple profile attestation. To get a profile-attested Catalyst build:
-# register this Mac (developer.apple.com -> Devices) so a Mac Catalyst
-# development profile can be issued; then this path succeeds and the
-# increased-memory-limit is active.
-if codesign --force -s "$DEV_IDENTITY" \
-    --entitlements "$ENTITLEMENTS_PLIST" \
-    "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1; then
-  # Verify: launch the binary directly and check it survives 5 seconds.
-  # The kernel SIGKILLs processes with restricted entitlements lacking
-  # profile attestation; a direct exec lets us observe the exit code.
+# xcodebuild -allowProvisioningUpdates embeds a dev provisioning profile
+# and signs with the development identity (requires Apple ID in Xcode
+# Settings > Accounts). Test-launch to verify the kernel accepts the
+# profile-attested restricted entitlement (increased-memory-limit).
+# Fall back to ad-hoc if no profile was embedded.
+if [[ -f "$APP_BUNDLE/embedded.provisionprofile" ]]; then
+  # Profile embedded by xcodebuild — verify the kernel accepts it.
   "$APP_BINARY" -ApplePersistenceIgnoreState YES &
   TEST_PID=$!
   sleep 5
@@ -75,23 +66,41 @@ if codesign --force -s "$DEV_IDENTITY" \
     kill "$TEST_PID" 2>/dev/null
     wait "$TEST_PID" 2>/dev/null
     printf 'dev-signed + increased-memory-limit (profile-attested)\n' > "$RUN_DIR/signing.txt"
-    echo "Signing: dev identity, increased-memory-limit ACTIVE"
+    echo "Signing: profile-attested, increased-memory-limit ACTIVE"
   else
     TEST_EXIT=0
     wait "$TEST_PID" 2>/dev/null || TEST_EXIT=$?
-    # 137 = SIGKILL (kernel rejected restricted entitlement)
-    # 143 = SIGTERM (app exited cleanly on our signal — would mean it was alive)
     codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
       || { echo "Ad-hoc fallback sign failed" >&2; exit 1; }
-    printf 'adhoc no-entitlement (Catalyst; kernel exit %s; register Mac at developer.apple.com)\n' "$TEST_EXIT" > "$RUN_DIR/signing.txt"
-    echo "Signing: ad-hoc (kernel exit $TEST_EXIT; register this Mac at developer.apple.com -> Devices for increased-memory-limit)"
+    printf 'adhoc no-entitlement (profile present but kernel exit %s)\n' "$TEST_EXIT" > "$RUN_DIR/signing.txt"
+    echo "Signing: ad-hoc fallback (kernel exit $TEST_EXIT)"
   fi
 else
-  # Dev identity signing failed (e.g. identity not in keychain) — ad-hoc.
-  codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
-    || { echo "Ad-hoc Catalyst re-sign failed" >&2; tail -20 "$RUN_DIR/build.log"; exit 1; }
-  printf 'adhoc no-entitlement (Catalyst; dev identity unavailable)\n' > "$RUN_DIR/signing.txt"
-  echo "Signing: ad-hoc (dev identity signing failed)"
+  # No profile embedded — try manual dev-identity signing with entitlements.
+  codesign --force -s "$DEV_IDENTITY" \
+      --entitlements "$ENTITLEMENTS_PLIST" \
+      "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 && {
+    "$APP_BINARY" -ApplePersistenceIgnoreState YES &
+    TEST_PID=$!
+    sleep 5
+    if kill -0 "$TEST_PID" 2>/dev/null; then
+      kill "$TEST_PID" 2>/dev/null
+      wait "$TEST_PID" 2>/dev/null
+      printf 'dev-signed + increased-memory-limit (no profile; kernel accepted)\n' > "$RUN_DIR/signing.txt"
+      echo "Signing: dev identity, increased-memory-limit ACTIVE"
+    else
+      TEST_EXIT=0
+      wait "$TEST_PID" 2>/dev/null || TEST_EXIT=$?
+      codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1
+      printf 'adhoc no-entitlement (kernel exit %s; add Apple ID to Xcode Settings>Accounts)\n' "$TEST_EXIT" > "$RUN_DIR/signing.txt"
+      echo "Signing: ad-hoc (add Apple ID to Xcode Settings > Accounts for increased-memory-limit)"
+    fi
+  } || {
+    codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
+      || { echo "Ad-hoc sign failed" >&2; exit 1; }
+    printf 'adhoc no-entitlement (dev identity unavailable)\n' > "$RUN_DIR/signing.txt"
+    echo "Signing: ad-hoc (dev identity signing failed)"
+  }
 fi
 shasum -a 256 "$APP_BINARY" > "$RUN_DIR/binary.sha256"
 [[ "$MODE" == "--build-only" ]] && exit 0
