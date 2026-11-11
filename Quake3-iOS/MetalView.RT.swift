@@ -2462,6 +2462,8 @@ extension MetalView.Coordinator {
         let rtBounceCount = Q3_RTBounces()
         let rtTAAEnabled = Q3_RTTAA() > 0.5
         let rtTAAAlpha = Q3_RTTAAAlpha()
+        let rtEMAAlpha = Q3_RTEMAAlpha()
+        let rtEMAActive = !rtTAAEnabled && rtEMAAlpha > 0.0
         let rtDebugView = Q3_RTDebugView()
         let rtDebugGBuffer = Q3_RTDebugGBuffer()
         let traceW = max(1, Int((Float(renderW) * rtResolutionScale).rounded(.toNearestOrAwayFromZero)))
@@ -3001,8 +3003,8 @@ extension MetalView.Coordinator {
             rtDenoiseMode = "metalfx"
             rtHistoryValid = true
         } else if !rtDenoiseMTL4Encoded {
-            var accumAlpha: Float = offlineActive ? 1.0 / Float(offlineSample + 1) : ((!rtTAAEnabled || !rtHistoryValid) ? 1.0 : rtTAAAlpha)
-            var reactiveEnabled: UInt32 = offlineActive ? 2 : (rtReactiveFXEnabled ? 1 : 0)
+            var accumAlpha: Float = offlineActive ? 1.0 / Float(offlineSample + 1) : ((!rtTAAEnabled && !rtEMAActive || !rtHistoryValid) ? 1.0 : (rtEMAActive ? rtEMAAlpha : rtTAAAlpha))
+            var reactiveEnabled: UInt32 = offlineActive ? 2 : (rtEMAActive ? 2 : (rtReactiveFXEnabled ? 1 : 0))
             if let enc = commandBuffer.makeComputeCommandEncoder() {
                 enc.label = "Q3.RT.accumulate"
                 enc.setComputePipelineState(accumPSO)
@@ -3016,7 +3018,7 @@ extension MetalView.Coordinator {
                 enc.dispatchThreadgroups(traceGroups, threadsPerThreadgroup: tg)
                 enc.endEncoding()
             }
-            if rtTAAEnabled, let blit = commandBuffer.makeBlitCommandEncoder() {
+            if rtTAAEnabled || rtEMAActive, let blit = commandBuffer.makeBlitCommandEncoder() {
                 blit.label = "Q3.RT.copyAccumToHistory"
                 blit.copy(from: accumTex, sourceSlice: 0, sourceLevel: 0,
                           sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
@@ -3028,8 +3030,8 @@ extension MetalView.Coordinator {
             }
         }
         #else
-        var accumAlpha: Float = offlineActive ? 1.0 / Float(offlineSample + 1) : ((!rtTAAEnabled || !rtHistoryValid) ? 1.0 : rtTAAAlpha)
-        var reactiveEnabled: UInt32 = offlineActive ? 2 : (rtReactiveFXEnabled ? 1 : 0)
+        var accumAlpha: Float = offlineActive ? 1.0 / Float(offlineSample + 1) : ((!rtTAAEnabled && !rtEMAActive || !rtHistoryValid) ? 1.0 : (rtEMAActive ? rtEMAAlpha : rtTAAAlpha))
+        var reactiveEnabled: UInt32 = offlineActive ? 2 : (rtEMAActive ? 2 : (rtReactiveFXEnabled ? 1 : 0))
         if let enc = commandBuffer.makeComputeCommandEncoder() {
             enc.label = "Q3.RT.accumulate"
             enc.setComputePipelineState(accumPSO)
@@ -3043,7 +3045,7 @@ extension MetalView.Coordinator {
             enc.dispatchThreadgroups(traceGroups, threadsPerThreadgroup: tg)
             enc.endEncoding()
         }
-        if rtTAAEnabled, let blit = commandBuffer.makeBlitCommandEncoder() {
+        if rtTAAEnabled || rtEMAActive, let blit = commandBuffer.makeBlitCommandEncoder() {
             blit.label = "Q3.RT.copyAccumToHistory"
             blit.copy(from: accumTex, sourceSlice: 0, sourceLevel: 0,
                       sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),

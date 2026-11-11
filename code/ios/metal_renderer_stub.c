@@ -13449,6 +13449,15 @@ float Q3_RTTAAAlpha(void) {
     return v;
 }
 
+float Q3_RTEMAAlpha(void) {
+    if (ri.Cvar_Get == NULL) return 0.0f;
+    cvar_t *cv = ri.Cvar_Get("r_rt_ema_alpha", "0", CVAR_ARCHIVE);
+    float v = cv ? cv->value : 0.0f;
+    if (v < 0.0f) v = 0.0f;
+    if (v > 0.9f) v = 0.9f;
+    return v;
+}
+
 static void Q3_RTStage82SharpenMigration(void) {
     static qboolean migrationChecked = qfalse;
     if (migrationChecked || ri.Cvar_Get == NULL) {

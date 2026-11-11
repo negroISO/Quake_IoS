@@ -284,6 +284,10 @@ float Q3_RTDarkDesatLuma(void);
 float Q3_RTTAA(void);
 int   Q3_SetRTTAA(int enabled);
 float Q3_RTTAAAlpha(void);
+/* Lightweight point-aligned EMA for TAA-off presets (Performance). 0 = off;
+ * 0.0–0.9 = history blend weight for the current frame. No motion vectors,
+ * no G-buffer needed; pixel-aligned only. */
+float Q3_RTEMAAlpha(void);
 /* Stage82: output-resolution post-upscale sharpness compensation for RT+TAA;
  * measured default 0.60. Native/upscale-off, raster-only, and r_rt_taa 0
  * paths bind zero in Swift. */
