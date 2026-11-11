@@ -121,15 +121,15 @@ if PROFILE_PATH="$(find_provisioning_profile 2>/dev/null)"; then
     echo "Signing: ad-hoc (dev identity codesign failed)"
   fi
 else
-  # No profile found. Sign with entitlements for the record, but the kernel
-  # will not honor the restricted entitlement without a profile.
+  # No profile found. Sign WITHOUT the restricted entitlement: on Catalyst
+  # the kernel kills the process (exit 137) if a restricted entitlement is
+  # present in the signature without a provisioning profile backing it, and
+  # the entitlement has no effect on Catalyst anyway (no iOS-style per-process
+  # memory limit exists on macOS). Omitting it lets the app run.
   if codesign --force -s "$DEV_IDENTITY" \
-      --entitlements "$ENTITLEMENTS_PLIST" \
       "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1; then
-    printf 'dev-signed entitlements-only (no profile; increased-memory-limit INACTIVE)\n' > "$RUN_DIR/signing.txt"
-    echo "Signing: dev identity + entitlements (no profile — increased-memory-limit INACTIVE)"
-    echo "  To activate: add Apple ID to Xcode (Settings > Accounts) and rebuild,"
-    echo "  or place a .provisionprofile in build/profiles/ and rebuild."
+    printf 'dev-signed (no entitlements; no profile on Catalyst)\n' > "$RUN_DIR/signing.txt"
+    echo "Signing: dev identity (no entitlements — Catalyst has no per-process limit to raise)"
   else
     codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
       || { echo "Ad-hoc sign failed" >&2; exit 1; }
