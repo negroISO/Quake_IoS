@@ -65,20 +65,26 @@ DEV_IDENTITY="Apple Development: Garrett Cullum (MU6U423N64)"
 if codesign --force -s "$DEV_IDENTITY" \
     --entitlements "$ENTITLEMENTS_PLIST" \
     "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1; then
-  # Verify: launch and check the process survives 3 seconds.
-  open "$APP_BUNDLE" 2>/dev/null || true
-  sleep 3
-  TEST_PID="$(pgrep -f "$APP_BINARY" | head -1 || true)"
-  if [[ -n "$TEST_PID" ]]; then
-    kill "$TEST_PID" 2>/dev/null || true
+  # Verify: launch the binary directly and check it survives 5 seconds.
+  # The kernel SIGKILLs processes with restricted entitlements lacking
+  # profile attestation; a direct exec lets us observe the exit code.
+  "$APP_BINARY" -ApplePersistenceIgnoreState YES &
+  TEST_PID=$!
+  sleep 5
+  if kill -0 "$TEST_PID" 2>/dev/null; then
+    kill "$TEST_PID" 2>/dev/null
+    wait "$TEST_PID" 2>/dev/null
     printf 'dev-signed + increased-memory-limit (profile-attested)\n' > "$RUN_DIR/signing.txt"
     echo "Signing: dev identity, increased-memory-limit ACTIVE"
   else
-    # Kernel rejected the restricted entitlement — fall back to ad-hoc.
+    TEST_EXIT=0
+    wait "$TEST_PID" 2>/dev/null || TEST_EXIT=$?
+    # 137 = SIGKILL (kernel rejected restricted entitlement)
+    # 143 = SIGTERM (app exited cleanly on our signal — would mean it was alive)
     codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
       || { echo "Ad-hoc fallback sign failed" >&2; exit 1; }
-    printf 'adhoc no-entitlement (Catalyst; register Mac at developer.apple.com)\n' > "$RUN_DIR/signing.txt"
-    echo "Signing: ad-hoc (register this Mac at developer.apple.com -> Devices for increased-memory-limit)"
+    printf 'adhoc no-entitlement (Catalyst; kernel exit %s; register Mac at developer.apple.com)\n' "$TEST_EXIT" > "$RUN_DIR/signing.txt"
+    echo "Signing: ad-hoc (kernel exit $TEST_EXIT; register this Mac at developer.apple.com -> Devices for increased-memory-limit)"
   fi
 else
   # Dev identity signing failed (e.g. identity not in keychain) — ad-hoc.

@@ -2839,6 +2839,16 @@ struct MetalView: UIViewRepresentable {
         var rtEntityPrimitiveMaterialBuffer: MTLBuffer?
         var rtEntityReflectionMaterialLogCounter: UInt64 = 0
         var rtPrimitiveMaterialBufferCache: [UInt64: MTLBuffer] = [:]
+        // Strategy B: rotating double-buffer for animated-map 30 Hz refresh.
+        // Eliminates per-refresh MTLBuffer allocation (3.9 MB malloc + page
+        // faults at 30 Hz = ~117 MB/s). Pre-allocated once per map; the
+        // back buffer is filled in-place, then indices swap. Safe because
+        // the 66 ms gap between overwrites of the same slot far exceeds
+        // the 24 ms worst-case 3-inflight command buffer window at 120 Hz.
+        var rtMaterialRotatingA: MTLBuffer?
+        var rtMaterialRotatingB: MTLBuffer?
+        var rtMaterialRotatingIndex: Int = 0
+        var rtMaterialRotatingLength: Int = 0
         // Animated frames change slot assignments as well as material records.
         // Cache the complete immutable world state, before entity slots are added.
         struct RTAnimatedMaterialState {

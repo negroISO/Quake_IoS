@@ -390,22 +390,16 @@ extension MetalView.Coordinator {
         rtAlbedoHandles = [UInt32](repeating: 0, count: rtMaxAlbedoSlots)
         rtLightmapHandles = [UInt32](repeating: 0, count: rtMaxLightmapSlots)
 
-        // 2026-06-10: prealloc strategy A — eliminate the 3.9 MB Swift
-        // `[RTPrimitiveMaterial]` intermediate that the old code allocated
-        // every 30 Hz refresh, plus the matching makeBuffer(bytes:)
-        // memcpy from it. Now we allocate the MTLBuffer directly and
-        // write RTPrimitiveMaterial structs into its `.contents()` via
-        // typed pointer. Old code path was: heap-alloc 3.9 MB Swift
-        // array → fill it → makeBuffer(bytes:) copies the 3.9 MB into
-        // Metal-owned memory → release Swift array. Per refresh that's
-        // 2 allocs + 2 memcpys totaling ~7.8 MB; at 30 Hz that's
-        // ~234 MB/s of CPU bandwidth burned on what should be a single
-        // in-place buffer fill. Strategy A still allocates a fresh
-        // MTLBuffer per refresh (safe — Metal refcounts the old buffer
-        // until any in-flight GPU read finishes), but eliminates the
-        // Swift-array intermediate. If perf data later shows the per-
-        // refresh MTLBuffer alloc itself is the cost, escalate to
-        // strategy B: triple-buffer rotation + frame-fence sync.
+        // 2026-06-10: strategy A eliminated the 3.9 MB Swift array
+        // intermediate (2 allocs + 2 memcpys per refresh at 30 Hz =
+        // ~234 MB/s wasted). 2026-11-11: strategy B (rotating
+        // double-buffer) eliminates the per-refresh MTLBuffer alloc
+        // itself. Two pre-allocated slots alternate; the back buffer
+        // is filled in-place and swapped to front. The 66 ms gap
+        // between overwrites of the same slot exceeds the 24 ms
+        // worst-case 3-inflight window at 120 Hz, so no fence is
+        // needed. Saves ~117 MB/s of malloc/page-fault bandwidth on
+        // animated maps (q3dm1, tourney5/6).
         // Overlay records share this immutable buffer and its cache lifetime.
         // At most one extra record per draw; base records remain primitive-indexed.
         let allDrawCount = Int(Q3MetalRenderer_GetWorldAllDrawCommandCount())
@@ -418,18 +412,32 @@ extension MetalView.Coordinator {
         } ?? 0
         let materialCapacity = primitiveCount + layerDrawCount
         let bufferLength = materialCapacity * MemoryLayout<RTPrimitiveMaterial>.stride
-        guard let buffer = device.makeBuffer(length: max(1, bufferLength),
-                                              options: .storageModeShared) else {
+        // Strategy B: rotating double-buffer. Reuse pre-allocated slots
+        // when the size matches; allocate a fresh pair when it doesn't.
+        let allocLen = max(1, bufferLength)
+        if rtMaterialRotatingLength != allocLen {
+            rtMaterialRotatingA = nil
+            rtMaterialRotatingB = nil
+            rtMaterialRotatingA = device.makeBuffer(length: allocLen, options: .storageModeShared)
+            rtMaterialRotatingB = device.makeBuffer(length: allocLen, options: .storageModeShared)
+            rtMaterialRotatingA?.label = "Q3.RT.primitiveMaterials.A"
+            rtMaterialRotatingB?.label = "Q3.RT.primitiveMaterials.B"
+            rtMaterialRotatingLength = allocLen
+            rtMaterialRotatingIndex = 0
+        }
+        // Write into the back buffer; the front buffer is still readable by the GPU.
+        let backIndex = 1 - rtMaterialRotatingIndex
+        guard let buffer = (backIndex == 0 ? rtMaterialRotatingA : rtMaterialRotatingB) else {
             rtPrimitiveMaterialBuffer = nil
             return
         }
-        buffer.label = "Q3.RT.primitiveMaterials"
         let materials = buffer.contents().bindMemory(to: RTPrimitiveMaterial.self,
                                                       capacity: materialCapacity)
-        // Include unused overlay capacity so cached bytes are deterministic.
         for i in 0..<materialCapacity {
             materials[i] = invalidMaterial
         }
+        // Swap: the buffer we just filled becomes the active (front) buffer.
+        rtMaterialRotatingIndex = backIndex
         rtPrimitiveMaterialBuffer = buffer
 
         guard let drawsPtr = Q3MetalRenderer_GetWorldAllDrawCommands() else {
@@ -1705,6 +1713,9 @@ extension MetalView.Coordinator {
         rtASIndexBuffer = rayIndexBuffer
         rtLastMaterialSignature = rtWorldMaterialSignature(worldGeneration: snapshot.worldGeneration)
         rtPrimitiveMaterialBufferCache.removeAll(keepingCapacity: true)
+        rtMaterialRotatingA = nil
+        rtMaterialRotatingB = nil
+        rtMaterialRotatingLength = 0
         rtEmissiveLightCache.removeAll(keepingCapacity: true)
         clearRTAnimatedMaterialCache()
         cacheRTAnimatedMaterialState(signature: rtLastMaterialSignature)
