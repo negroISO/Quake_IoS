@@ -1884,8 +1884,14 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
                         float3 neeAccum = float3(0.0);
                         for (uint s = 0; s < neeSamples; ++s) {
                             float2 seedOffset = float2(s * 17.0, s * 29.0);
+                            // Use the single .z component, not the .zz swizzle: the
+                            // Catalyst MSL 2.4 compiler service (MTLCompilerService)
+                            // mis-types a duplicated vector swizzle used as a scalar
+                            // multiply operand as float2, so `float * fovParams.zz`
+                            // fails to compile (see diagnostics/catalyst-verify-20261111).
+                            // .zz-as-scalar == .z, so this is value-identical.
                             float pick = (rtHash12(float2(tid) + seedOffset) *
-                                          uniforms.fovParams.zz) * totalWeight;
+                                          uniforms.fovParams.z) * totalWeight;
                             RTEmissiveLight chosen = rtEmissiveLights[0];
                             float chosenWeight = 0.0;
                             float accumWeight = 0.0;
