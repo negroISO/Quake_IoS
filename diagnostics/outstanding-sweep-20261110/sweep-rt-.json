@@ -1,0 +1,39 @@
+{
+  "mode": "rt",
+  "suffix": "_sweep1110",
+  "app": "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/local-catalyst/DerivedData/Build/Products/Release-maccatalyst/Q3_RT.app",
+  "results": [
+    {
+      "view": "nv15",
+      "ok": true
+    },
+    {
+      "view": "q3dm17",
+      "ok": true
+    },
+    {
+      "view": "q3dm2",
+      "ok": true
+    },
+    {
+      "view": "q3dm4",
+      "ok": true
+    },
+    {
+      "view": "q3dm6",
+      "ok": true
+    },
+    {
+      "view": "q3dm7",
+      "ok": true
+    },
+    {
+      "view": "q3tourney1",
+      "ok": true
+    },
+    {
+      "view": "q3tourney3",
+      "ok": true
+    }
+  ]
+}
