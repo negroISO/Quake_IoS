@@ -1883,13 +1883,18 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
                         uint neeSamples = min((uint)max(uniforms.rtNEESampleParams.x, 1.0), 4u);
                         float3 neeAccum = float3(0.0);
                         for (uint s = 0; s < neeSamples; ++s) {
-                            float2 seedOffset = float2(s * 17.0, s * 29.0);
-                            // Use the single .z component, not the .zz swizzle: the
-                            // Catalyst MSL 2.4 compiler service (MTLCompilerService)
-                            // mis-types a duplicated vector swizzle used as a scalar
-                            // multiply operand as float2, so `float * fovParams.zz`
-                            // fails to compile (see diagnostics/catalyst-verify-20261111).
-                            // .zz-as-scalar == .z, so this is value-identical.
+                            // Per-frame temporal jitter (matches the GI bounces/reflection,
+                            // which seed with tid + fovParams.zz*const). The seed was previously
+                            // static (tid + s*const), so accumulateRT's EMA re-copied the same
+                            // NEE value every frame and could not reduce its per-pixel variance.
+                            // The per-frame term re-jitters BOTH the importance-sampled light
+                            // selection and the triangle point sample each frame, making this a
+                            // proper temporal Monte Carlo estimate that accumulateRT integrates
+                            // at rest. Vector form (float2 * float2); the Catalyst MSL 2.4
+                            // mis-typing only affects the scalar form (`float * fovParams.zz`),
+                            // which is why the pick threshold below still uses the single .z.
+                            float2 seedOffset = float2(s * 17.0, s * 29.0) +
+                                                uniforms.fovParams.zz * float2(113.0, 197.0);
                             float pick = (rtHash12(float2(tid) + seedOffset) *
                                           uniforms.fovParams.z) * totalWeight;
                             RTEmissiveLight chosen = rtEmissiveLights[0];
