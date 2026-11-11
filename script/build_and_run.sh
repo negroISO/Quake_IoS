@@ -52,55 +52,90 @@ echo "BUILD SUCCEEDED"
 APP_BUNDLE="$(dirname "$(dirname "$(dirname "$APP_BINARY")")")"
 ENTITLEMENTS_PLIST="$ROOT_DIR/Quake3-iOS/Quake3-iOS.entitlements"
 DEV_IDENTITY="Apple Development: Garrett Cullum (MU6U423N64)"
-# xcodebuild -allowProvisioningUpdates embeds a dev provisioning profile
-# and signs with the development identity (requires Apple ID in Xcode
-# Settings > Accounts). Test-launch to verify the kernel accepts the
-# profile-attested restricted entitlement (increased-memory-limit).
-# Fall back to ad-hoc if no profile was embedded.
-if [[ -f "$APP_BUNDLE/embedded.provisionprofile" ]]; then
-  # Profile embedded by xcodebuild — verify the kernel accepts it.
+
+# Locate a provisioning profile for the increased-memory-limit entitlement.
+# Search order: Q3_PROVISIONING_PROFILE env var, project build/profiles/,
+# system MobileDevice directory. Restricted entitlements require a profile;
+# without one the kernel ignores the entitlement.
+find_provisioning_profile() {
+  # 1. Explicit user-specified path
+  if [[ -n "${Q3_PROVISIONING_PROFILE:-}" && -f "$Q3_PROVISIONING_PROFILE" ]]; then
+    echo "$Q3_PROVISIONING_PROFILE"; return 0
+  fi
+  # 2. Project-local profile directory
+  local proj_profile="$ROOT_DIR/build/profiles"
+  if [[ -d "$proj_profile" ]]; then
+    local f
+    for f in "$proj_profile"/*.provisionprofile; do
+      [[ -f "$f" ]] && { echo "$f"; return 0; }
+    done
+  fi
+  # 3. System location (profiles Xcode downloaded)
+  local sysdir="$HOME/Library/MobileDevice/Provisioning Profiles"
+  if [[ -d "$sysdir" ]]; then
+    local f
+    for f in "$sysdir"/*; do
+      [[ -f "$f" ]] && { echo "$f"; return 0; }
+    done
+  fi
+  return 1
+}
+
+# Test-launch: does the kernel accept the signed binary?
+test_launch_kernel() {
   "$APP_BINARY" -ApplePersistenceIgnoreState YES &
-  TEST_PID=$!
+  local pid=$!
   sleep 5
-  if kill -0 "$TEST_PID" 2>/dev/null; then
-    kill "$TEST_PID" 2>/dev/null
-    wait "$TEST_PID" 2>/dev/null
-    printf 'dev-signed + increased-memory-limit (profile-attested)\n' > "$RUN_DIR/signing.txt"
-    echo "Signing: profile-attested, increased-memory-limit ACTIVE"
-  else
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null
+    wait "$pid" 2>/dev/null
     TEST_EXIT=0
-    wait "$TEST_PID" 2>/dev/null || TEST_EXIT=$?
+    return 0
+  fi
+  wait "$pid" 2>/dev/null || TEST_EXIT=$?
+  return 1
+}
+
+# Signing with increased-memory-limit.
+# The entitlement is restricted: the kernel only honors it when the binary
+# is signed with a provisioning profile that includes it.
+PROFILE_PATH=""
+if PROFILE_PATH="$(find_provisioning_profile 2>/dev/null)"; then
+  # Embed profile into the bundle, then sign with dev identity + entitlements.
+  cp "$PROFILE_PATH" "$APP_BUNDLE/embedded.provisionprofile"
+  if codesign --force -s "$DEV_IDENTITY" \
+      --entitlements "$ENTITLEMENTS_PLIST" \
+      "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1; then
+    if test_launch_kernel; then
+      printf 'dev-signed + increased-memory-limit ACTIVE (profile: %s)\n' "$PROFILE_PATH" > "$RUN_DIR/signing.txt"
+      echo "Signing: increased-memory-limit ACTIVE (profile: $(basename "$PROFILE_PATH"))"
+    else
+      codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1
+      printf 'adhoc no-entitlement (profile embedded but kernel exit %s)\n' "$TEST_EXIT" > "$RUN_DIR/signing.txt"
+      echo "Signing: ad-hoc fallback (kernel rejected profile-attested binary, exit $TEST_EXIT)"
+    fi
+  else
     codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
-      || { echo "Ad-hoc fallback sign failed" >&2; exit 1; }
-    printf 'adhoc no-entitlement (profile present but kernel exit %s)\n' "$TEST_EXIT" > "$RUN_DIR/signing.txt"
-    echo "Signing: ad-hoc fallback (kernel exit $TEST_EXIT)"
+      || { echo "Ad-hoc sign failed" >&2; exit 1; }
+    printf 'adhoc no-entitlement (dev identity codesign failed)\n' > "$RUN_DIR/signing.txt"
+    echo "Signing: ad-hoc (dev identity codesign failed)"
   fi
 else
-  # No profile embedded — try manual dev-identity signing with entitlements.
-  codesign --force -s "$DEV_IDENTITY" \
+  # No profile found. Sign with entitlements for the record, but the kernel
+  # will not honor the restricted entitlement without a profile.
+  if codesign --force -s "$DEV_IDENTITY" \
       --entitlements "$ENTITLEMENTS_PLIST" \
-      "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 && {
-    "$APP_BINARY" -ApplePersistenceIgnoreState YES &
-    TEST_PID=$!
-    sleep 5
-    if kill -0 "$TEST_PID" 2>/dev/null; then
-      kill "$TEST_PID" 2>/dev/null
-      wait "$TEST_PID" 2>/dev/null
-      printf 'dev-signed + increased-memory-limit (no profile; kernel accepted)\n' > "$RUN_DIR/signing.txt"
-      echo "Signing: dev identity, increased-memory-limit ACTIVE"
-    else
-      TEST_EXIT=0
-      wait "$TEST_PID" 2>/dev/null || TEST_EXIT=$?
-      codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1
-      printf 'adhoc no-entitlement (kernel exit %s; add Apple ID to Xcode Settings>Accounts)\n' "$TEST_EXIT" > "$RUN_DIR/signing.txt"
-      echo "Signing: ad-hoc (add Apple ID to Xcode Settings > Accounts for increased-memory-limit)"
-    fi
-  } || {
+      "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1; then
+    printf 'dev-signed entitlements-only (no profile; increased-memory-limit INACTIVE)\n' > "$RUN_DIR/signing.txt"
+    echo "Signing: dev identity + entitlements (no profile — increased-memory-limit INACTIVE)"
+    echo "  To activate: add Apple ID to Xcode (Settings > Accounts) and rebuild,"
+    echo "  or place a .provisionprofile in build/profiles/ and rebuild."
+  else
     codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
       || { echo "Ad-hoc sign failed" >&2; exit 1; }
     printf 'adhoc no-entitlement (dev identity unavailable)\n' > "$RUN_DIR/signing.txt"
-    echo "Signing: ad-hoc (dev identity signing failed)"
-  }
+    echo "Signing: ad-hoc (dev identity unavailable)"
+  fi
 fi
 shasum -a 256 "$APP_BINARY" > "$RUN_DIR/binary.sha256"
 [[ "$MODE" == "--build-only" ]] && exit 0
