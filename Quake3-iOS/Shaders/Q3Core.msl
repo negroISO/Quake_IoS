@@ -2269,6 +2269,11 @@ fragment float4 q3_sky_fragment(SkyVertexOut in [[stage_in]],
         uvZ = applyTcMod(uvZ, in.worldPos, t, drawUniforms.tcModParams3, drawUniforms.timeSeconds);
     }
 
+    // Clamp sampler is used (see Swift sky draw). Wrap the scroll
+    // explicitly so tcMod scroll/rotation still tiles correctly.
+    uvX = fract(uvX);
+    uvY = fract(uvY);
+    uvZ = fract(uvZ);
     float4 sX = skyTexture.sample(textureSampler, uvX);
     float4 sY = skyTexture.sample(textureSampler, uvY);
     float4 sZ = skyTexture.sample(textureSampler, uvZ);

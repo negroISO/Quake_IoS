@@ -9548,7 +9548,13 @@ struct MetalView: UIViewRepresentable {
                                     alphaTestThreshold: 0,
                                     _pad0: 0
                                 )
-                                setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
+                                // Sky: always clamp. The cube-projection UVs
+                                // land exactly at 0/1 at face boundaries;
+                                // repeat-wrap there samples the opposite
+                                // texture edge and creates the Catalyst
+                                // "blue-blocky" artifact. Scroll wrap is
+                                // handled by fract() in the shader.
+                                setWorldSamplerStateCached(clamp: true, encoder: encoder,
                                                            lastWasClamp: &lastWorldSamplerWasClamp)
                                 encoder.setFragmentTexture(skyStageTexture, index: 0)
                                 encoder.setFragmentBytes(&skyDrawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
