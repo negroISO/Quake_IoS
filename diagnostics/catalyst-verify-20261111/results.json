@@ -1,0 +1,50 @@
+{
+  "sky17_quality": {
+    "ok": true,
+    "status": "CAPTURED",
+    "rt_scale": 1.0,
+    "rt_active": true,
+    "failed_gpu": [],
+    "pngs": [
+      "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/sky17_quality_quality_rt_cv1111/sky17_quality_quality_rt_cv1111_cv1111-default_frame_000100.png",
+      "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/sky17_quality_quality_rt_cv1111/sky17_quality_quality_rt_cv1111_cv1111-default_frame_000110.png"
+    ],
+    "window_cap": true
+  },
+  "sky17_performance": {
+    "ok": true,
+    "status": "CAPTURED",
+    "rt_scale": 0.25,
+    "rt_active": true,
+    "failed_gpu": [],
+    "pngs": [
+      "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/sky17_performance_performance_rt_cv1111/sky17_performance_performance_rt_cv1111_cv1111-default_frame_000100.png",
+      "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/sky17_performance_performance_rt_cv1111/sky17_performance_performance_rt_cv1111_cv1111-default_frame_000110.png"
+    ],
+    "window_cap": true
+  },
+  "em4_quality": {
+    "ok": true,
+    "status": "CAPTURED",
+    "rt_scale": 1.0,
+    "rt_active": true,
+    "failed_gpu": [],
+    "pngs": [
+      "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/em4_quality_quality_rt_cv1111/em4_quality_quality_rt_cv1111_cv1111-default_frame_000100.png",
+      "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/em4_quality_quality_rt_cv1111/em4_quality_quality_rt_cv1111_cv1111-default_frame_000110.png"
+    ],
+    "window_cap": true
+  },
+  "em4_performance": {
+    "ok": true,
+    "status": "CAPTURED",
+    "rt_scale": 0.25,
+    "rt_active": true,
+    "failed_gpu": [],
+    "pngs": [
+      "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/em4_performance_performance_rt_cv1111/em4_performance_performance_rt_cv1111_cv1111-default_frame_000100.png",
+      "/Users/targus/Projects/Quake_IoS_Phase9_Fork/build/saved-map-materials-20261014/frames/em4_performance_performance_rt_cv1111/em4_performance_performance_rt_cv1111_cv1111-default_frame_000110.png"
+    ],
+    "window_cap": true
+  }
+}
