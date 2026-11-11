@@ -1126,16 +1126,18 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
             float2 lm1 = vertices[i1].lightmapTexCoord;
             float2 lm2 = vertices[i2].lightmapTexCoord;
             float3 hitPos = uniforms.cameraPos.xyz + rayDir * hit.distance;
-            float3 previousHit = float3(previousWorldVertices[i0].position) * w +
-                                 float3(previousWorldVertices[i1].position) * bary.x +
-                                 float3(previousWorldVertices[i2].position) * bary.y;
-            float4 pc = uniforms.prevViewProjection * float4(previousHit, 1.0);
-            float2 pndc = pc.xy / max(pc.w, 1.0e-6);
-            float2 pUv = float2(pndc.x, -pndc.y) * 0.5 + 0.5;
-            // Stage 17 MV convention: UV-space, cur-prev,
-            // unjittered. Compare the ray's current projected hit with
-            // the previous hit, so sampling jitter does not become motion.
-            gMotionValue = curUv + uniforms.jitterNearFar.xy - pUv;
+            if (uniforms.rtGBufferSkip.x < 0.5) {
+                float3 previousHit = float3(previousWorldVertices[i0].position) * w +
+                                     float3(previousWorldVertices[i1].position) * bary.x +
+                                     float3(previousWorldVertices[i2].position) * bary.y;
+                float4 pc = uniforms.prevViewProjection * float4(previousHit, 1.0);
+                float2 pndc = pc.xy / max(pc.w, 1.0e-6);
+                float2 pUv = float2(pndc.x, -pndc.y) * 0.5 + 0.5;
+                // Stage 17 MV convention: UV-space, cur-prev,
+                // unjittered. Compare the ray's current projected hit with
+                // the previous hit, so sampling jitter does not become motion.
+                gMotionValue = curUv + uniforms.jitterNearFar.xy - pUv;
+            }
             gHasPrimaryHit = true;
             float2 uv = uv0 * w + uv1 * bary.x + uv2 * bary.y;
             float2 uvForLayers = uv;
@@ -2280,11 +2282,13 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
             // Export the moving interface, not its static submerged
             // background, for depth/normal/motion and history rejection.
             float2 b = primaryWaterHit.triangle_barycentric_coord;
-            float3 previousPosition = float3(previousWorldVertices[i0].position) * (1.0 - b.x - b.y) +
-                                      float3(previousWorldVertices[i1].position) * b.x + float3(previousWorldVertices[i2].position) * b.y;
-            float4 pc = uniforms.prevViewProjection * float4(previousPosition, 1.0);
-            float2 previousUV = float2(pc.x, -pc.y) / max(pc.w, 1.0e-6) * 0.5 + 0.5;
-            gMotionValue = curUv + uniforms.jitterNearFar.xy - previousUV;
+            if (uniforms.rtGBufferSkip.x < 0.5) {
+                float3 previousPosition = float3(previousWorldVertices[i0].position) * (1.0 - b.x - b.y) +
+                                          float3(previousWorldVertices[i1].position) * b.x + float3(previousWorldVertices[i2].position) * b.y;
+                float4 pc = uniforms.prevViewProjection * float4(previousPosition, 1.0);
+                float2 previousUV = float2(pc.x, -pc.y) / max(pc.w, 1.0e-6) * 0.5 + 0.5;
+                gMotionValue = curUv + uniforms.jitterNearFar.xy - previousUV;
+            }
             gNormalValue = N;
             mappedNormalDebugValue = N;
             gAlbedoValue = primaryTransmission;
