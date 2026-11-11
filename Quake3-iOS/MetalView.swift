@@ -565,6 +565,9 @@ struct MetalView: UIViewRepresentable {
             var rtEntityShadowParams: SIMD4<Float> = .zero
             // Append-only: x=1 skips G-buffer writes not needed when denoise+TAA off.
             var rtGBufferSkip: SIMD4<Float> = .zero
+            // Append-only: x = NEE evaluation count (1–4). Multi-sample NEE
+            // for improved emissive GI quality.
+            var rtNEESampleParams: SIMD4<Float> = SIMD4(1, 0, 0, 0)
         }
 
         struct RTPrimitiveMaterial {

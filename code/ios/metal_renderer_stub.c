@@ -13819,6 +13819,19 @@ int Q3_RTEmissiveNEE(void) {
     return (cv && cv->integer != 0) ? 1 : 0;
 }
 
+/* r_rt_emissive_nee_samples: number of NEE area-light evaluations per
+ * RT pixel. Default 1 preserves the original single-sample cost.
+ * Higher values reduce fireflies and improve colored-GI coverage at
+ * the cost of extra shadow rays. Capped at 4. */
+int Q3_RTEmissiveNEESamples(void) {
+    if (ri.Cvar_Get == NULL) return 1;
+    cvar_t *cv = ri.Cvar_Get("r_rt_emissive_nee_samples", "1", CVAR_ARCHIVE);
+    int v = cv ? cv->integer : 1;
+    if (v < 1) v = 1;
+    if (v > 4) v = 4;
+    return v;
+}
+
 float Q3_RTBloomRadius(void) {
     if (ri.Cvar_Get == NULL) return 3.0f;
     cvar_t *cv = ri.Cvar_Get("r_rt_bloom_radius", "3.0", CVAR_ARCHIVE);

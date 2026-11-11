@@ -51,11 +51,11 @@ enum Q3GamingPreset: String, CaseIterable {
     var cvarLine: String {
         switch self {
         case .balanced:
-            return "set r_rt_mix 0.5;set r_rt_trace_scale 0.5;set r_rt_hdr 0;set r_rt_taa 1;set r_rt_gi_bounces 1;set r_rt_denoise 0"
+            return "set r_rt_mix 0.5;set r_rt_trace_scale 0.5;set r_rt_hdr 0;set r_rt_taa 1;set r_rt_gi_bounces 1;set r_rt_denoise 0;set r_rt_emissive_nee 1;set r_rt_emissive_nee_samples 2"
         case .performance:
-            return "set r_rt_mix 0.5;set r_rt_trace_scale 0.25;set r_rt_hdr 0;set r_rt_taa 0;set r_rt_gi_bounces 1;set r_rt_denoise 0;set r_rt_shadow_budget 0;set r_rt_bloom 0"
+            return "set r_rt_mix 0.5;set r_rt_trace_scale 0.25;set r_rt_hdr 0;set r_rt_taa 0;set r_rt_gi_bounces 1;set r_rt_denoise 0;set r_rt_shadow_budget 0;set r_rt_bloom 0;set r_rt_emissive_nee 1"
         case .quality:
-            return "set r_rt_mix 1;set r_rt_trace_scale 1;set r_rt_hdr 1;set r_rt_taa 1;set r_rt_gi_bounces 2;set r_rt_denoise 1"
+            return "set r_rt_mix 1;set r_rt_trace_scale 1;set r_rt_hdr 1;set r_rt_taa 1;set r_rt_gi_bounces 2;set r_rt_denoise 1;set r_rt_emissive_nee 1;set r_rt_emissive_nee_samples 3"
         }
     }
 

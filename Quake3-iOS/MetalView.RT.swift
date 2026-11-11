@@ -2634,6 +2634,9 @@ extension MetalView.Coordinator {
         uniforms.rtEntityShadowParams.x = entityShadowActive ? 1 : 0
         // Skip 5 of 7 G-buffer writes when neither denoise nor TAA consumes them.
         uniforms.rtGBufferSkip.x = (rtDenoiseEnabled || rtTAAEnabled) ? 0 : 1
+        // Multi-sample NEE: r_rt_emissive_nee_samples controls evaluation
+        // count per pixel. 1 = original cost; higher values improve colored-GI.
+        uniforms.rtNEESampleParams.x = Float(Q3_RTEmissiveNEESamples())
         let frameSnapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee.shaderTime ?? 0
         uniforms.sceneAnimationTime.x = frameSnapshot
         // Reuse the exact live clock already sampled above. The diagnostic

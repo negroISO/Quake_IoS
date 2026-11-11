@@ -366,6 +366,10 @@ float Q3_RTEmissiveMaxEV(void);
  * samples one emissive triangle per primary opaque hit and casts one shadow
  * ray toward it. */
 int   Q3_RTEmissiveNEE(void);
+/* r_rt_emissive_nee_samples: NEE area-light evaluation count per pixel
+ * (1–4). Each sample uses an independent RNG seed for different light
+ * selections and point samples. Default 1 preserves original cost. */
+int   Q3_RTEmissiveNEESamples(void);
 /* RT atmosphere/miss-fill tuning. Defaults off: density=0 keeps the
  * historic raster-sky-preserve alpha path. When density > 0, the RT trace
  * applies neutral-grey distance fog and can alpha-fill AS misses via
