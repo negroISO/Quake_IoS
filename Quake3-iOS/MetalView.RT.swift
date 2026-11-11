@@ -2371,8 +2371,12 @@ extension MetalView.Coordinator {
         guard refitRTWorldGeometry(device: device, commandBuffer: commandBuffer, accelerationStructure: worldAS) else { return nil }
         let rtNow = sceneAnimationClock
         let animatedMaterialGeneration = Q3MetalRenderer_GetAnimatedMaterialGeneration()
-        let animatedFrameChanged = animatedMaterialGeneration != rtLastAnimatedMaterialGeneration
-        if animatedFrameChanged || rtNow - rtLastMaterialRefreshTime >= (1.0 / 30.0) {
+        /* Cap material refresh at 30 Hz regardless of animation state.
+         * Animated maps (animMap UVs) visually need only 30 Hz; refreshing
+         * at the full display rate (60–120 Hz) doubled the CPU cost for no
+         * perceptible gain on slow-scrolling textures. The 30 ms gate alone
+         * also keeps non-animated maps on the same cadence. */
+        if rtNow - rtLastMaterialRefreshTime >= (1.0 / 30.0) {
             let sig = rtWorldMaterialSignature(worldGeneration: worldGeneration)
             if sig != 0 && sig != rtLastMaterialSignature {
                 // Restore animated records together with their texture routing.
