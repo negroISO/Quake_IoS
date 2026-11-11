@@ -2564,11 +2564,15 @@ extension MetalView.Coordinator {
         let prevViewProjectionForMV = forcePrevCurrentForMV ? viewProj : (rtPrevViewProjection ?? viewProj)
 
         rtJitterFrame &+= 1
-        let temporalSamplingEnabled = rtDenoiseActive || rtTAAEnabled
-        let jitter = temporalSamplingEnabled
-            ? SIMD2<Float>((halton(rtJitterFrame, 2) - 0.5) / Float(max(traceW, 1)),
-                           (halton(rtJitterFrame, 3) - 0.5) / Float(max(traceH, 1)))
-            : SIMD2<Float>(0, 0)
+        /* Always jitter: on Catalyst the denoiser is off (MetalFX/ANE
+         * assertion) and the Performance preset disables TAA, leaving no
+         * temporal filter. Halton sub-pixel jitter provides temporal
+         * dithering — different pixels are noisy each frame — which the
+         * human eye integrates even without an explicit accumulator.
+         * Motion vectors already compensate (cur+jitter−prev), so the
+         * jitter never appears as geometric motion. */
+        let jitter = SIMD2<Float>((halton(rtJitterFrame, 2) - 0.5) / Float(max(traceW, 1)),
+                                  (halton(rtJitterFrame, 3) - 0.5) / Float(max(traceH, 1)))
         let entityPrimaryRequested = Q3_RTEntities() != 0
         let entityReflectionRequested = Q3_RTEntityReflections() != 0
         let entityShadowRequested = Q3_RTEntityShadows() != 0
@@ -2630,7 +2634,7 @@ extension MetalView.Coordinator {
                                           jitterNearFar: SIMD4<Float>(jitter.x, jitter.y, 4.0, 8192.0),
                                           fovParams: SIMD4<Float>(tan(sceneView.fovX * .pi / 360.0), tan(sceneView.fovY * .pi / 360.0), offlineActive ? Float(offlineFrame * offlineSamples + offlineSample + 1) / 60 : sceneAnimationClock, entityASMode),
                                           rtToneParams: SIMD4<Float>(Q3_RTExposure(), Q3_RTGamma(), Q3_RTAmbient(), Q3_RTNormalMix()),
-                                          rtControlParams: SIMD4<Float>(rtResolutionScale, rtBounceCount, rtTAAAlpha, temporalSamplingEnabled ? 1.0 : 0.0))
+                                          rtControlParams: SIMD4<Float>(rtResolutionScale, rtBounceCount, rtTAAAlpha, (rtDenoiseActive || rtTAAEnabled) ? 1.0 : 0.0))
         uniforms.rtEntityShadowParams.x = entityShadowActive ? 1 : 0
         // Skip 5 of 7 G-buffer writes when neither denoise nor TAA consumes them.
         uniforms.rtGBufferSkip.x = (rtDenoiseEnabled || rtTAAEnabled) ? 0 : 1
