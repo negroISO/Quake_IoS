@@ -52,31 +52,89 @@ echo "BUILD SUCCEEDED"
 APP_BUNDLE="$(dirname "$(dirname "$(dirname "$APP_BINARY")")")"
 ENTITLEMENTS_PLIST="$ROOT_DIR/Quake3-iOS/Quake3-iOS.entitlements"
 DEV_IDENTITY="Apple Development: Garrett Cullum (MU6U423N64)"
+BUNDLE_ID="com.quake3ios.rt"
+TEAM_ID="72MB2RMPTC"
+MEMORY_KEY="com.apple.developer.kernel.increased-memory-limit"
 
-# Locate a provisioning profile for the increased-memory-limit entitlement.
-# Search order: Q3_PROVISIONING_PROFILE env var, project build/profiles/,
-# system MobileDevice directory. Restricted entitlements require a profile;
-# without one the kernel ignores the entitlement.
+# Locate a provisioning profile that both matches this app and authorizes
+# the increased-memory-limit entitlement. The entitlement is restricted:
+# the kernel only honors it when the binary is signed with a profile whose
+# application-identifier matches the app AND whose Entitlements carry the
+# memory key. We therefore decode every candidate and select one that
+# satisfies both (preferring the freshest), rather than grabbing the first
+# file found. Search order: Q3_PROVISIONING_PROFILE (trusted as-is), then
+# build/profiles/, MobileDevice/Provisioning Profiles, and Xcode's
+# UserData/Provisioning Profiles. A missing/mismatched/expired profile falls
+# through to the no-entitlement path below.
 find_provisioning_profile() {
-  # 1. Explicit user-specified path
+  # 1. Explicit user-specified path (trusted; the user chose it).
   if [[ -n "${Q3_PROVISIONING_PROFILE:-}" && -f "$Q3_PROVISIONING_PROFILE" ]]; then
     echo "$Q3_PROVISIONING_PROFILE"; return 0
   fi
-  # 2. Project-local profile directory
-  local proj_profile="$ROOT_DIR/build/profiles"
-  if [[ -d "$proj_profile" ]]; then
-    local f
-    for f in "$proj_profile"/*.provisionprofile; do
-      [[ -f "$f" ]] && { echo "$f"; return 0; }
-    done
-  fi
-  # 3. System location (profiles Xcode downloaded)
-  local sysdir="$HOME/Library/MobileDevice/Provisioning Profiles"
-  if [[ -d "$sysdir" ]]; then
-    local f
-    for f in "$sysdir"/*; do
-      [[ -f "$f" ]] && { echo "$f"; return 0; }
-    done
+  # 2. Collect candidates from every known location.
+  local -a candidates=()
+  local f
+  for f in "$ROOT_DIR/build/profiles"/*.provisionprofile \
+           "$ROOT_DIR/build/profiles"/*.mobileprovision \
+           "$HOME/Library/MobileDevice/Provisioning Profiles"/* \
+           "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"/*; do
+    [[ -f "$f" ]] && candidates+=("$f")
+  done
+  ((${#candidates[@]})) || return 1
+  # 3. Select the freshest profile that matches the bundle id, authorizes
+  #    the memory key, and is not expired.
+  local best
+  best="$(printf '%s\n' "${candidates[@]}" | Q3_BUNDLE_ID="$BUNDLE_ID" Q3_MEMORY_KEY="$MEMORY_KEY" \
+    python3 -c '
+import sys, os, plistlib, fnmatch, subprocess
+from datetime import datetime, timezone
+bundle = os.environ["Q3_BUNDLE_ID"]
+key = os.environ["Q3_MEMORY_KEY"]
+def naive_utc(dt):
+    if dt is None:
+        return None
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+def decode(path):
+    raw = open(path, "rb").read()
+    try:
+        r = subprocess.run(["security", "cms", "-D", "-in", path], capture_output=True)
+        if r.returncode == 0 and r.stdout:
+            return plistlib.loads(r.stdout)
+    except Exception:
+        pass
+    i, j = raw.find(b"<?xml"), raw.rfind(b"</plist>")
+    if i != -1 and j > i:
+        return plistlib.loads(raw[i:j + 8])
+    return None
+now = naive_utc(datetime.now(timezone.utc))
+best, best_exp = None, None
+for line in sys.stdin:
+    path = line.strip()
+    if not path or not os.path.isfile(path):
+        continue
+    d = decode(path)
+    if not d:
+        continue
+    ent = d.get("Entitlements", {})
+    appid = ent.get("application-identifier")
+    if not appid or ent.get(key) is not True:
+        continue
+    prefix = (d.get("ApplicationIdentifierPrefix") or [""])[0]
+    if not fnmatch.fnmatchcase(prefix + "." + bundle, appid):
+        continue
+    exp = naive_utc(d.get("ExpirationDate"))
+    if exp is not None and exp <= now:
+        continue
+    cand = exp or datetime(2000, 1, 1)
+    if best is None or cand > best_exp:
+        best, best_exp = path, cand
+if best:
+    print(best)
+' 2>/dev/null)"
+  if [[ -n "$best" && -f "$best" ]]; then
+    echo "$best"; return 0
   fi
   return 1
 }
@@ -96,46 +154,35 @@ test_launch_kernel() {
   return 1
 }
 
-# Signing with increased-memory-limit.
-# The entitlement is restricted: the kernel only honors it when the binary
-# is signed with a provisioning profile that includes it.
-PROFILE_PATH=""
-if PROFILE_PATH="$(find_provisioning_profile 2>/dev/null)"; then
-  # Embed profile into the bundle, then sign with dev identity + entitlements.
-  cp "$PROFILE_PATH" "$APP_BUNDLE/embedded.provisionprofile"
-  if codesign --force -s "$DEV_IDENTITY" \
-      --entitlements "$ENTITLEMENTS_PLIST" \
-      "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1; then
-    if test_launch_kernel; then
-      printf 'dev-signed + increased-memory-limit ACTIVE (profile: %s)\n' "$PROFILE_PATH" > "$RUN_DIR/signing.txt"
-      echo "Signing: increased-memory-limit ACTIVE (profile: $(basename "$PROFILE_PATH"))"
-    else
-      codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1
-      printf 'adhoc no-entitlement (profile embedded but kernel exit %s)\n' "$TEST_EXIT" > "$RUN_DIR/signing.txt"
-      echo "Signing: ad-hoc fallback (kernel rejected profile-attested binary, exit $TEST_EXIT)"
-    fi
-  else
-    codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
-      || { echo "Ad-hoc sign failed" >&2; exit 1; }
-    printf 'adhoc no-entitlement (dev identity codesign failed)\n' > "$RUN_DIR/signing.txt"
-    echo "Signing: ad-hoc (dev identity codesign failed)"
-  fi
+# Increased Memory Limit signing.
+# The entitlement (com.apple.developer.kernel.increased-memory-limit) is an
+# iOS kernel capability. On Mac Catalyst (macOS), amfid SIGKILLs any process
+# whose code signature carries the restricted entitlement -- verified on this
+# host: exit 137, and it reproduces with the entitlement ALONE (no embedded
+# profile), so it is the entitlement, not the profile. It has no effect on
+# Catalyst regardless (no iOS-style per-process memory limit on macOS). So the
+# Catalyst build (this script's destination) signs with the dev identity and
+# WITHOUT the restricted entitlement so the app runs; the entitlement stays in
+# the .entitlements file so on-device iOS builds (Xcode,
+# CODE_SIGNING_ALLOWED=YES) carry it and get the increased limit. We still
+# locate + verify a matching, authorizing, unexpired profile to confirm the
+# capability will be granted on iOS and to report it.
+PROFILE_PATH="$(find_provisioning_profile 2>/dev/null || true)"
+PROFILE_NAME="none"
+[[ -n "$PROFILE_PATH" ]] && PROFILE_NAME="$(basename "$PROFILE_PATH")"
+
+# Mac Catalyst: omit the restricted entitlement so amfid does not SIGKILL.
+if codesign --force -s "$DEV_IDENTITY" \
+    "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1; then
+  printf 'dev-signed (Catalyst; restricted entitlement omitted so amfid does not SIGKILL)\n  increased-memory-limit: authorized-by-profile=%s (iOS-only; granted on iOS, not on Catalyst)\n' \
+    "$PROFILE_NAME" > "$RUN_DIR/signing.txt"
+  echo "Signing: dev identity (Catalyst). Increased-memory-limit authorized-by-profile: $PROFILE_NAME (iOS-only capability; not granted on Catalyst, so omitted here)."
 else
-  # No profile found. Sign WITHOUT the restricted entitlement: on Catalyst
-  # the kernel kills the process (exit 137) if a restricted entitlement is
-  # present in the signature without a provisioning profile backing it, and
-  # the entitlement has no effect on Catalyst anyway (no iOS-style per-process
-  # memory limit exists on macOS). Omitting it lets the app run.
-  if codesign --force -s "$DEV_IDENTITY" \
-      "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1; then
-    printf 'dev-signed (no entitlements; no profile on Catalyst)\n' > "$RUN_DIR/signing.txt"
-    echo "Signing: dev identity (no entitlements — Catalyst has no per-process limit to raise)"
-  else
-    codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
-      || { echo "Ad-hoc sign failed" >&2; exit 1; }
-    printf 'adhoc no-entitlement (dev identity unavailable)\n' > "$RUN_DIR/signing.txt"
-    echo "Signing: ad-hoc (dev identity unavailable)"
-  fi
+  codesign --force -s - "$APP_BUNDLE" >> "$RUN_DIR/build.log" 2>&1 \
+    || { echo "Ad-hoc sign failed" >&2; exit 1; }
+  printf 'adhoc (Catalyst; dev identity unavailable)\n  increased-memory-limit: authorized-by-profile=%s\n' \
+    "$PROFILE_NAME" > "$RUN_DIR/signing.txt"
+  echo "Signing: ad-hoc (dev identity unavailable). Increased-memory-limit authorized-by-profile: $PROFILE_NAME"
 fi
 shasum -a 256 "$APP_BINARY" > "$RUN_DIR/binary.sha256"
 [[ "$MODE" == "--build-only" ]] && exit 0
