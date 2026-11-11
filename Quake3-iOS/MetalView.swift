@@ -9,6 +9,11 @@ import GameController
 import QuartzCore
 import simd
 
+/// Deprecated in iOS/Catalyst 26; retained as a last-resort fallback for
+/// early-init paths where no window scene exists yet. Centralizes the
+/// deprecation to a single location.
+fileprivate var q3FallbackScreen: UIScreen { UIScreen.main }
+
 /// Runtime output pixel target for the active iOS/iPadOS screen.
 ///
 /// Keep boot-time Q3 `r_customwidth/height` and MTKView drawableSize in the
@@ -31,7 +36,7 @@ func Q3MetalOutputTargetSize(screen: UIScreen? = nil) -> CGSize {
     case "metal_1280_25": return CGSize(width: 1280, height: 960)
     case "metal_960_25": return CGSize(width: 960, height: 444)
     case "native_ipad_25":
-        let size = (screen ?? UIScreen.main).nativeBounds.size
+        let size = (screen ?? q3FallbackScreen).nativeBounds.size
         return CGSize(width: max(size.width, size.height), height: min(size.width, size.height))
     default: break
     }
@@ -54,7 +59,7 @@ func Q3MetalOutputTargetSize(screen: UIScreen? = nil) -> CGSize {
         return CGSize(width: w, height: h)
     }
     #endif
-    let screen = screen ?? UIScreen.main
+    let screen = screen ?? q3FallbackScreen
     let scale = screen.nativeScale > 0 ? screen.nativeScale : screen.scale
     let px = CGSize(width: screen.bounds.width * scale,
                     height: screen.bounds.height * scale)
@@ -312,7 +317,7 @@ struct MetalView: UIViewRepresentable {
          * runtimes report 60 even for Pro-class devices, but setting a
          * 120Hz range is harmless there and lets real iPhone Pro/Max
          * hardware run past 60 when the renderer has headroom. */
-        let mainScreen: UIScreen = view.window?.windowScene?.screen ?? UIScreen.main
+        let mainScreen: UIScreen = view.window?.windowScene?.screen ?? q3FallbackScreen
         let maxFPS = max(mainScreen.maximumFramesPerSecond, 120)
         #endif
         view.preferredFramesPerSecond = maxFPS
@@ -8354,7 +8359,7 @@ struct MetalView: UIViewRepresentable {
             // Acquiring the drawable can trigger a resize callback. Derive all
             // per-frame dimensions from the acquired attachment, not a size
             // cached before that callback (which can exceed the render target).
-            let targetSize = Q3MetalOutputTargetSize(screen: view.window?.screen ?? UIScreen.main)
+            let targetSize = Q3MetalOutputTargetSize(screen: view.window?.screen ?? q3FallbackScreen)
             if view.drawableSize != targetSize {
                 view.drawableSize = targetSize
             }
@@ -11149,9 +11154,9 @@ struct MetalView: UIViewRepresentable {
             view.autoResizeDrawable = false
             view.contentScaleFactor = 1.0
             if ProcessInfo.processInfo.environment["Q3_MATCH_PROFILE"] == "native_ipad_25" {
-                view.drawableSize = Q3MetalOutputTargetSize(screen: view.window?.screen ?? UIScreen.main)
+                view.drawableSize = Q3MetalOutputTargetSize(screen: view.window?.screen ?? q3FallbackScreen)
             } else {
-                view.drawableSize = Q3MetalOutputTargetSize(screen: view.window?.screen ?? UIScreen.main)
+                view.drawableSize = Q3MetalOutputTargetSize(screen: view.window?.screen ?? q3FallbackScreen)
             }
             // Allow CPU readback of the drawable texture for the `video`
             // command capture path (RE_TakeVideoFrame). MTKView defaults

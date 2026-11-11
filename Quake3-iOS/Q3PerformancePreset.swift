@@ -39,8 +39,8 @@ enum Q3GamingPreset: String, CaseIterable {
 
     var detail: String {
         switch self {
-        case .balanced: return "Blended RT at 3/4 trace resolution, 60 Hz presentation."
-        case .performance: return "Blended RT at 1/2 trace resolution, no TAA/denoise, up to 120 Hz presentation."
+        case .balanced: return "Blended RT at 1/2 trace resolution with TAA, 60 Hz presentation."
+        case .performance: return "Blended RT at 1/3 trace resolution, no TAA/denoise, up to 120 Hz presentation."
         case .quality: return "Pure RT at full trace resolution, HDR, TAA and two GI bounces, 60 Hz presentation."
         }
     }
@@ -51,9 +51,9 @@ enum Q3GamingPreset: String, CaseIterable {
     var cvarLine: String {
         switch self {
         case .balanced:
-            return "set r_rt_mix 0.5;set r_rt_trace_scale 0.75;set r_rt_hdr 0;set r_rt_taa 1;set r_rt_gi_bounces 1;set r_rt_denoise 0"
+            return "set r_rt_mix 0.5;set r_rt_trace_scale 0.5;set r_rt_hdr 0;set r_rt_taa 1;set r_rt_gi_bounces 1;set r_rt_denoise 0"
         case .performance:
-            return "set r_rt_mix 0.5;set r_rt_trace_scale 0.5;set r_rt_hdr 0;set r_rt_taa 0;set r_rt_gi_bounces 1;set r_rt_denoise 0"
+            return "set r_rt_mix 0.5;set r_rt_trace_scale 0.34;set r_rt_hdr 0;set r_rt_taa 0;set r_rt_gi_bounces 1;set r_rt_denoise 0"
         case .quality:
             return "set r_rt_mix 1;set r_rt_trace_scale 1;set r_rt_hdr 1;set r_rt_taa 1;set r_rt_gi_bounces 2;set r_rt_denoise 1"
         }

@@ -14,6 +14,11 @@ targets:
   Quake3-iOS:
     type: application
     platform: iOS
+    # The app and executable are named Q3_RT (bundle com.quake3ios.rt).
+    # The hand-written pbxproj carried PRODUCT_NAME=Q3_RT before the
+    # xcodegen migration; without this pin the product comes back as
+    # Quake3-iOS.app and every harness/picker path breaks.
+    productName: Q3_RT
     sources:
       - path: Quake3-iOS
         type: group
@@ -141,6 +146,10 @@ targets:
         # dev platform). Default is NO, which makes xcodebuild fail with
         # "Unable to find a destination matching Mac Catalyst".
         SUPPORTS_MACCATALYST: YES
+        # xcodegen 2.46 writes productName only as the product reference and
+        # leaves PRODUCT_NAME at $(TARGET_NAME); pin the build setting so the
+        # product and executable are really Q3_RT (harness/picker paths).
+        PRODUCT_NAME: Q3_RT
         TARGETED_DEVICE_FAMILY: "1,2,7"
         XROS_DEPLOYMENT_TARGET: "26.4"
         # Apple Development signing team. Pinned in project.yml so

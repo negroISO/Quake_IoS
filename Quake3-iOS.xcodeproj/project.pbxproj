@@ -321,7 +321,6 @@
 		45311376687BBBC1B284279A /* cm_patch.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cm_patch.c; sourceTree = "<group>"; };
 		45A92960FE2D42C45BE88E48 /* bitrate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bitrate.h; sourceTree = "<group>"; };
 		45FCA2215445E4D69564A076 /* residue_44u.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = residue_44u.h; sourceTree = "<group>"; };
-		46730952512DD30A1113A24C /* Quake3-iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "Quake3-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		467F925E8F727F04638A9BF5 /* sv_game.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = sv_game.c; sourceTree = "<group>"; };
 		46F268AA29956562BCF97F9F /* psy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = psy.h; sourceTree = "<group>"; };
 		472606AFE6CF6222F4A814DF /* qcommon.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = qcommon.h; sourceTree = "<group>"; };
@@ -407,6 +406,7 @@
 		845B9A6D492A3524D211E5AD /* cg_public.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = cg_public.h; sourceTree = "<group>"; };
 		85F0C240C19A770A77DFCA4F /* json.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = json.h; sourceTree = "<group>"; };
 		8678AFDA0BD9ED982FDE1EBC /* cg_view.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = cg_view.c; sourceTree = "<group>"; };
+		86C6FAEBA5485549A376C9EE /* Q3_RT.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Q3_RT.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8715A2FFB57E4C3E2CAD3A3A /* window.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = window.c; sourceTree = "<group>"; };
 		87E85D692CD0A9A78B642198 /* jdsample.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jdsample.c; sourceTree = "<group>"; };
 		884264104F774789AC3914EF /* jdct.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = jdct.h; sourceTree = "<group>"; };
@@ -987,7 +987,7 @@
 		A87EE0DFC65CBF1A115E2523 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				46730952512DD30A1113A24C /* Quake3-iOS.app */,
+				86C6FAEBA5485549A376C9EE /* Q3_RT.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -1154,7 +1154,7 @@
 			packageProductDependencies = (
 			);
 			productName = "Quake3-iOS";
-			productReference = 46730952512DD30A1113A24C /* Quake3-iOS.app */;
+			productReference = 86C6FAEBA5485549A376C9EE /* Q3_RT.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -1558,6 +1558,7 @@
 					"-Wno-deprecated-declarations",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.quake3ios.rt;
+				PRODUCT_NAME = Q3_RT;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
 				SUPPORTS_MACCATALYST = YES;
@@ -1681,6 +1682,7 @@
 					"-Wno-deprecated-declarations",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.quake3ios.rt;
+				PRODUCT_NAME = Q3_RT;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
 				SUPPORTS_MACCATALYST = YES;
