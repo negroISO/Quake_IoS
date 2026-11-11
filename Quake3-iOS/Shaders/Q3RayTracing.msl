@@ -61,6 +61,10 @@ struct RayTracingUniforms {
     // Do not insert fields above this; Swift and MSL are byte-bound.
     float4 sceneAnimationTime;
     float4 rtEntityShadowParams; // x=entity direct-light shadows
+    // Append-only G-buffer write skip: x=1 skips writes to gNormal/gAlbedo/
+    // gMotion/gRoughness/gDenoiseMask (only gDepth+gReactiveMask remain).
+    // Active when both denoise and TAA are off (Performance preset).
+    float4 rtGBufferSkip;
 };
 
 // P1: RTX Remix authored per-map light (baked from
@@ -2308,17 +2312,19 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
     // Stage 17 trace-res G-buffer export. Motion is stored as raw
     // UV-space cur-prev, unjittered; miss/sky pixels are MV=0 and
     // depth=far so downstream denoise/FI can reject them cheaply.
-    gNormal.write(float4(gNormalValue, 1.0), tid);
     gDepth.write(float4(primaryDistance, 0.0, 0.0, 1.0), tid);
-    gAlbedo.write(float4(gAlbedoValue, outputAlpha), tid);
-    gMotion.write(float4(gMotionValue, 0.0, 1.0), tid);
-    gRoughness.write(float4(gRoughnessValue, 0.0, 0.0, 1.0), tid);
+    if (uniforms.rtGBufferSkip.x < 0.5) {
+        gNormal.write(float4(gNormalValue, 1.0), tid);
+        gAlbedo.write(float4(gAlbedoValue, outputAlpha), tid);
+        gMotion.write(float4(gMotionValue, 0.0, 1.0), tid);
+        gRoughness.write(float4(gRoughnessValue, 0.0, 0.0, 1.0), tid);
+        gDenoiseMask.write(float4(gDenoiseMaskValue, 0.0, 0.0, 1.0), tid);
+    }
     if (!useEntityHit && hit.type == intersection_type::triangle && !primaryCullUnresolved &&
         primitiveMaterials[hit.primitive_id].postLightmapLayer.x != 0xffffffffu) {
         gReactiveValue = 1.0;
     }
     if (primaryCullUnresolved || outputAlpha < 0.5) gReactiveValue = 0.0;
-    gDenoiseMask.write(float4(gDenoiseMaskValue, 0.0, 0.0, 1.0), tid);
     gReactiveMask.write(float4(gReactiveValue, 0.0, 0.0, 1.0), tid);
 
     if (rtDebugViewMode > 0.5) {

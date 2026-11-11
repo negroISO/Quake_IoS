@@ -2632,6 +2632,8 @@ extension MetalView.Coordinator {
                                           rtToneParams: SIMD4<Float>(Q3_RTExposure(), Q3_RTGamma(), Q3_RTAmbient(), Q3_RTNormalMix()),
                                           rtControlParams: SIMD4<Float>(rtResolutionScale, rtBounceCount, rtTAAAlpha, temporalSamplingEnabled ? 1.0 : 0.0))
         uniforms.rtEntityShadowParams.x = entityShadowActive ? 1 : 0
+        // Skip 5 of 7 G-buffer writes when neither denoise nor TAA consumes them.
+        uniforms.rtGBufferSkip.x = (rtDenoiseEnabled || rtTAAEnabled) ? 0 : 1
         let frameSnapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee.shaderTime ?? 0
         uniforms.sceneAnimationTime.x = frameSnapshot
         // Reuse the exact live clock already sampled above. The diagnostic

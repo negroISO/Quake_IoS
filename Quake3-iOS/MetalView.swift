@@ -563,6 +563,8 @@ struct MetalView: UIViewRepresentable {
             var sceneAnimationTime: SIMD4<Float> = SIMD4(0, 0, 0, 0)
             // Append-only: x enables moving-mesh direct-light shadow traversal.
             var rtEntityShadowParams: SIMD4<Float> = .zero
+            // Append-only: x=1 skips G-buffer writes not needed when denoise+TAA off.
+            var rtGBufferSkip: SIMD4<Float> = .zero
         }
 
         struct RTPrimitiveMaterial {
