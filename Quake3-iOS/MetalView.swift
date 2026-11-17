@@ -568,6 +568,9 @@ struct MetalView: UIViewRepresentable {
             // Append-only: x = NEE evaluation count (1–4). Multi-sample NEE
             // for improved emissive GI quality.
             var rtNEESampleParams: SIMD4<Float> = SIMD4(1, 0, 0, 0)
+            // Append-only: x = r_rt_mix value for sky/miss alpha handling.
+            // Pure RT (mix>=0.999) must be opaque; hybrid preserves raster.
+            var rtModeParams: SIMD4<Float> = SIMD4(0, 0, 0, 0)
         }
 
         struct RTPrimitiveMaterial {

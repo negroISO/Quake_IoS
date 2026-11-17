@@ -1055,6 +1055,7 @@ extension MetalView.Coordinator {
             }
             print("[RT-FLAME] carrierTriangles=\(carrierCount) materialStride=\(MemoryLayout<RTPrimitiveMaterial>.stride)")
             var lightmapFallbacks = 0
+
             for i in 0..<primitiveCount {
                 let m = materials[i]
                 if m.albedoSlot != invalid && m.lightmapSlot == invalid && m.materialFlags.x == 0 {
@@ -2643,6 +2644,9 @@ extension MetalView.Coordinator {
         // Multi-sample NEE: r_rt_emissive_nee_samples controls evaluation
         // count per pixel. 1 = original cost; higher values improve colored-GI.
         uniforms.rtNEESampleParams.x = Float(Q3_RTEmissiveNEESamples())
+        // Pass r_rt_mix so the sky/miss branch knows whether to be opaque
+        // (pure RT) or transparent (hybrid, preserve raster sky).
+        uniforms.rtModeParams.x = mixValue
         let frameSnapshot = Q3MetalRenderer_GetFrameSnapshot()?.pointee.shaderTime ?? 0
         uniforms.sceneAnimationTime.x = frameSnapshot
         // Reuse the exact live clock already sampled above. The diagnostic

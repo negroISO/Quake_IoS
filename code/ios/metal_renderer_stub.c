@@ -1488,6 +1488,7 @@ static const metalShaderMap_t *ShaderMap_LookupEntry(const char *name);
 
 static qboolean IsSkyShaderName(const char *name) {
     const metalShaderMap_t *entry;
+    qboolean isSky;
 
     if (name == NULL || name[0] == '\0') {
         return qfalse;
@@ -1498,11 +1499,21 @@ static qboolean IsSkyShaderName(const char *name) {
      * routing it through the sky pass loses its depth and surface fog. */
     entry = ShaderMap_LookupEntry(name);
     if (entry != NULL) {
-        return entry->isSky;
+        isSky = entry->isSky;
+    } else {
+        isSky = (!Q_stricmpn(name, "textures/skies/", 15) ||
+                 !Q_stricmpn(name, "env/", 4)) ? qtrue : qfalse;
     }
 
-    return (!Q_stricmpn(name, "textures/skies/", 15) ||
-            !Q_stricmpn(name, "env/", 4)) ? qtrue : qfalse;
+    /* q3dm17 uses textures/skies/blacksky which is marked isSky=0 in the
+     * shader map (intentional opaque black surface for raster). In pure RT
+     * mode this produces a featureless black sky. Force sky treatment so RT
+     * renders a proper sky gradient instead of an opaque black surface. */
+    if (!Q_stricmp(name, "textures/skies/blacksky")) {
+        return qtrue;
+    }
+
+    return isSky;
 }
 
 static qboolean IsTimHellShaderName(const char *name) {

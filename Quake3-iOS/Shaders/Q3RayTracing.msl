@@ -68,6 +68,9 @@ struct RayTracingUniforms {
     // Multi-sample NEE: x = NEE evaluation count (1–4, default 1).
     // Each sample uses a different RNG seed for independent area sampling.
     float4 rtNEESampleParams;
+    // Append-only: x = r_rt_mix for sky/miss alpha handling.
+    // Pure RT (>=0.999) must be opaque; hybrid preserves raster sky.
+    float4 rtModeParams;
 };
 
 // P1: RTX Remix authored per-map light (baked from
@@ -1060,6 +1063,7 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
     float gReactiveValue = any(primaryAdditive > float3(0.0001)) ? 1.0 : 0.0;
     uint gMaterialSlotValue = 0xFFFFFFFFu;
     float rtDebugViewMode = round(uniforms.rtBudgetParams.w);
+    bool gIsSkyHit = false;
     bool gHasPrimaryHit = false;
     if (useEntityHit) {
         gDenoiseMaskValue = 1.0;
@@ -1103,11 +1107,16 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
         gMaterialSlotValue = mat.albedoSlot;
         constexpr sampler envSampler(filter::linear, address::clamp_to_edge);
         if (mat.materialFlags.x != 0) {
-            if (!is_null_texture(envCube)) {
-                color = envCube.sample(envSampler, rayDir).rgb;
-            } else {
-                color = float3(0.04, 0.07, 0.13) + float3(0.01, 0.03, 0.06) * (1.0 - ndc.y);
-            }
+            gIsSkyHit = true;
+            // Pure RT mode has no raster sky; we must render the sky here.
+            // The envCube contains scene geometry captured for IBL reflections,
+            // not a sky texture. Always use a sky gradient for sky-hit surfaces
+            // in pure RT mode. The envCube remains available for reflection rays
+            // via the separate reflection/miss paths.
+            float skyT = saturate(0.5 + 0.5 * rayDir.y);
+            float3 zenith  = float3(0.3, 0.5, 1.2);
+            float3 horizon = float3(0.6, 0.7, 1.0);
+            color = mix(horizon, zenith, skyT);
             // Hybrid RT mode must not replace the authored Q3 sky.
             // The raster sky pipeline already renders the correct
             // multi-stage shader/cloud dome. RT's envCube is only
@@ -1117,9 +1126,13 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
             // Q3.render.postRT. Preserve the raster sky for primary
             // camera rays while still letting reflective rays sample
             // envCube in the reflection/miss paths.
-            outputAlpha = (uniforms.rtAtmosphereParams.x > 0.0)
-                ? saturate(uniforms.rtAtmosphereParams.z)
-                : 0.0;
+            // Pure RT mode (mix>=0.999): no raster sky exists, so RT sky
+            // must be opaque. Hybrid mode: preserve raster sky with alpha=0.
+            outputAlpha = (uniforms.rtModeParams.x >= 0.999)
+                ? 1.0
+                : ((uniforms.rtAtmosphereParams.x > 0.0)
+                    ? saturate(uniforms.rtAtmosphereParams.z)
+                    : 0.0);
             primaryDistance = uniforms.jitterNearFar.w;
         } else if (mat.albedoSlot < 176) {
             float2 uv0 = vertices[i0].texCoord;
@@ -2243,12 +2256,13 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
             outputAlpha = 0.0;
         }
     } else {
-        constexpr sampler envSampler(filter::linear, address::clamp_to_edge);
-        if (!is_null_texture(envCube)) {
-            color = envCube.sample(envSampler, rayDir).rgb;
-        } else {
-            color = float3(0.04, 0.07, 0.13) + float3(0.01, 0.03, 0.06) * (1.0 - ndc.y);
-        }
+        // Miss: ray didn't hit any geometry. In pure RT mode this is the sky.
+        // Use a sky gradient instead of the envCube (which contains scene
+        // geometry for IBL reflections, not sky).
+        float skyT = saturate(0.5 + 0.5 * rayDir.y);
+        float3 zenith  = float3(0.3, 0.5, 1.2);
+        float3 horizon = float3(0.6, 0.7, 1.0);
+        color = mix(horizon, zenith, skyT);
         // Hybrid RT safety: if the world AS misses geometry that
         // raster drew (current symptom: "half the geometry"
         // disappears only when r_rt_mix > 0), do not let an RT
@@ -2256,9 +2270,13 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
         // sky BSP surfaces still hit sky materials above and keep
         // alpha=1, so this only preserves raster on true AS misses.
         // A bounded cull-walk failure is also a raster-preserve case.
-        outputAlpha = (!primaryCullUnresolved && uniforms.rtAtmosphereParams.x > 0.0)
-            ? saturate(uniforms.rtAtmosphereParams.z)
-            : 0.0;
+        // Pure RT mode (mix>=0.999): no raster sky exists, so RT sky
+        // must be opaque. Hybrid mode: preserve raster sky on true misses.
+        outputAlpha = (uniforms.rtModeParams.x >= 0.999)
+            ? 1.0
+            : ((!primaryCullUnresolved && uniforms.rtAtmosphereParams.x > 0.0)
+                ? saturate(uniforms.rtAtmosphereParams.z)
+                : 0.0);
     }
     if (!primaryCullUnresolved && outputAlpha > 0.0) {
         color *= primaryTransmission;
@@ -2349,8 +2367,24 @@ kernel void rtKernel(texture2d<float, access::write> output [[texture(0)]],
             debugColor = rtDebugSlotColor(gMaterialSlotValue);
         } else if (rtDebugViewMode < 4.5) {
             debugColor = gNormalValue * 0.5 + 0.5;
-        } else {
+        } else if (rtDebugViewMode < 5.5) {
             // Mode 5 is selectable only by the Debug C cvar reader.
+            debugColor = mappedNormalDebugValue * 0.5 + 0.5;
+        } else if (rtDebugViewMode < 6.5) {
+            // Mode 6: sky-hit diagnostic. Red=sky hit, blue=miss, green=other hit.
+            if (gIsSkyHit) { debugColor = float3(1.0, 0.0, 0.0); }
+            else if (!gHasPrimaryHit) { debugColor = float3(0.0, 0.0, 1.0); }
+            else { debugColor = float3(0.0, 1.0, 0.0); }
+        } else if (rtDebugViewMode < 7.5) {
+            // Mode 7: envCube direct sample at rayDir. Shows what the sky-hit
+            // branch would see. Magenta = null texture.
+            constexpr sampler envSampler(filter::linear, address::clamp_to_edge);
+            if (!is_null_texture(envCube)) {
+                debugColor = envCube.sample(envSampler, rayDir).rgb;
+            } else {
+                debugColor = float3(1.0, 0.0, 1.0);  // magenta = null
+            }
+        } else {
             debugColor = mappedNormalDebugValue * 0.5 + 0.5;
         }
         output.write(float4(saturate(debugColor), 1.0), tid);
