@@ -22,6 +22,14 @@ struct Quake3_iOSApp: App {
         // by USB line-buffering when the app crashes mid-init.
         setbuf(stdout, nil)
         NSLog("[Q3-BOOT] App init")
+        // Metal 4 capability self-test. Reports PASS/FAIL per primitive so a
+        // Catalyst build proves the Metal 4 path on this GPU at launch.
+        // Set Q3_METAL4_SELFTEST=0 to skip.
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["Q3_METAL4_SELFTEST"] != "0" {
+            Q3Metal4.runAndLogSelfTest()
+        }
+        #endif
 #if DEBUG
         let telemetryHost = ProcessInfo.processInfo.environment["Q3_TELEMETRY_HOST"] ?? "192.168.0.197"
         let telemetryPort = UInt16(ProcessInfo.processInfo.environment["Q3_TELEMETRY_PORT"] ?? "8765") ?? 8765

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		00F19AF572FD29822C04ABF5 /* l_crc.c in Sources */ = {isa = PBXBuildFile; fileRef = 583104C3F23778E23A10E33F /* l_crc.c */; };
 		01FEE98AD2079B9A0DE3E3E8 /* snd_codec_wav.c in Sources */ = {isa = PBXBuildFile; fileRef = D6B86E1EF01CD5B4E886A69B /* snd_codec_wav.c */; };
+		051B76DFD209E5B9AD975872 /* Q3Metal4Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C454A71C43B5AFF38A64641B /* Q3Metal4Renderer.swift */; };
 		098862AA7DFCEB76D0471820 /* sv_main.c in Sources */ = {isa = PBXBuildFile; fileRef = ED007870E549C42A50C3BE38 /* sv_main.c */; };
 		0AC907E6B1A89F01B905DBDA /* be_aas_file.c in Sources */ = {isa = PBXBuildFile; fileRef = 5E72A440880738A53C5CF6B5 /* be_aas_file.c */; };
 		0B5C57C9DDF875FE1465588A /* cm_patch.c in Sources */ = {isa = PBXBuildFile; fileRef = 45311376687BBBC1B284279A /* cm_patch.c */; };
@@ -474,6 +475,7 @@
 		BE647C28DF3309A4CB9408E2 /* psych_16.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = psych_16.h; sourceTree = "<group>"; };
 		C22517416004516660EE804E /* be_aas_debug.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = be_aas_debug.c; sourceTree = "<group>"; };
 		C337728EB0A756170CE14934 /* scales.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = scales.h; sourceTree = "<group>"; };
+		C454A71C43B5AFF38A64641B /* Q3Metal4Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Q3Metal4Renderer.swift; sourceTree = "<group>"; };
 		C45D8170A65B2C9F3E57AC56 /* jfdctint.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = jfdctint.c; sourceTree = "<group>"; };
 		C53B5153CB271745791A2702 /* be_aas_route.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = be_aas_route.h; sourceTree = "<group>"; };
 		C64714F2273F59BF0B9CA2E0 /* res_books_51.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = res_books_51.h; sourceTree = "<group>"; };
@@ -1124,6 +1126,7 @@
 				2C8B120A0EBCD9CEE983C412 /* LaunchMenuView.swift */,
 				54FFC88F3665C9543556FF32 /* MetalView.RT.swift */,
 				88E516AF1355E11FE7A7FD28 /* MetalView.swift */,
+				C454A71C43B5AFF38A64641B /* Q3Metal4Renderer.swift */,
 				8E597A2D9338766FB64BA05F /* Q3MetalShaders.swift */,
 				16A2E95B180E4A27CB1D25B3 /* Q3MetalStateMap.swift */,
 				2F317E7B0D0C82637343ADAF /* Q3PerformancePreset.swift */,
@@ -1238,6 +1241,7 @@
 				13E1EBA63D1082D3878C8049 /* LaunchMenuView.swift in Sources */,
 				A43DC4B8E82208F401A29920 /* MetalView.RT.swift in Sources */,
 				4665DA1B2C281DE4C038DB06 /* MetalView.swift in Sources */,
+				051B76DFD209E5B9AD975872 /* Q3Metal4Renderer.swift in Sources */,
 				A6F0F1BCF8D4E6E5833E8EC6 /* Q3MetalShaders.swift in Sources */,
 				5FC4133FCC928C5EA7D6E8F8 /* Q3MetalStateMap.swift in Sources */,
 				50546D0F02F00229B15E45D7 /* Q3PerformancePreset.swift in Sources */,
