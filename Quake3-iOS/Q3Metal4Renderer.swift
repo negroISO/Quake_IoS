@@ -385,6 +385,85 @@ enum Q3Metal4 {
         return results
     }
 
+
+    // MARK: Acceleration-structure test
+
+    /// Builds a triangle acceleration structure with the Metal 4 descriptors and
+    /// the MTL4 compute encoder, then reports its size. This is the Phase 3
+    /// primitive: the RT intersector path needs an MTL4-built AS before its
+    /// kernels can be ported.
+    static func runAccelerationStructureSelfTest(device: MTLDevice) -> [Q3Metal4FeatureResult] {
+        var results: [Q3Metal4FeatureResult] = []
+        func add(_ name: String, _ ok: Bool, _ detail: String = "") {
+            results.append(Q3Metal4FeatureResult(name: name, passed: ok, detail: detail))
+        }
+
+        guard let renderer = Q3Metal4FrameRenderer(device: device, inflightFrames: 2) else {
+            add("MTL4 AS frame renderer", false)
+            return results
+        }
+        add("MTL4 AS frame renderer", true)
+
+        // One triangle on the z=0 plane, CCW.
+        let verts: [SIMD3<Float>] = [SIMD3(-1, -1, 0), SIMD3(1, -1, 0), SIMD3(0, 1, 0)]
+        let indices: [UInt32] = [0, 1, 2]
+        guard let vbuf = device.makeBuffer(bytes: verts, length: MemoryLayout<SIMD3<Float>>.stride * 3),
+              let ibuf = device.makeBuffer(bytes: indices, length: MemoryLayout<UInt32>.stride * 3)
+        else { add("MTL4 AS buffers", false); return results }
+        add("MTL4 AS buffers", true)
+
+        let geom = MTL4AccelerationStructureTriangleGeometryDescriptor()
+        geom.vertexBuffer = MTL4BufferRange(bufferAddress: vbuf.gpuAddress,
+                                            length: UInt64(vbuf.length))
+        geom.vertexFormat = .float3
+        geom.vertexStride = MemoryLayout<SIMD3<Float>>.stride
+        geom.indexBuffer = MTL4BufferRange(bufferAddress: ibuf.gpuAddress,
+                                           length: UInt64(ibuf.length))
+        geom.indexType = .uint32
+        geom.triangleCount = 1
+        geom.opaque = true
+
+        let desc = MTL4PrimitiveAccelerationStructureDescriptor()
+        desc.geometryDescriptors = [geom]
+
+        let sizes = device.accelerationStructureSizes(descriptor: desc)
+        add("MTL4 AS size query", sizes.accelerationStructureSize > 0,
+            "as=\(sizes.accelerationStructureSize) buildScratch=\(sizes.buildScratchBufferSize)")
+
+        guard let scratch = device.makeBuffer(length: max(1, sizes.buildScratchBufferSize)),
+              let accelerationStructure = device.makeAccelerationStructure(descriptor: desc)
+        else { add("MTL4 AS allocation", false); return results }
+        add("MTL4 AS allocation", true)
+
+        guard let cb = renderer.makeCommandBuffer(), let allocator = renderer.nextAllocator() else {
+            add("MTL4 AS command buffer", false)
+            return results
+        }
+        var encoded = false
+        cb.beginCommandBuffer(allocator: allocator)
+        if let enc = cb.makeComputeCommandEncoder() {
+            enc.build(destinationAccelerationStructure: accelerationStructure,
+                                           descriptor: desc,
+                                           scratchBuffer: MTL4BufferRange(bufferAddress: scratch.gpuAddress,
+                                                                         length: UInt64(scratch.length)))
+            enc.endEncoding()
+            encoded = true
+        }
+        add("MTL4 AS build encode", encoded)
+        cb.endCommandBuffer()
+
+        let sem = DispatchSemaphore(value: 0)
+        var gpuError: NSError?
+        renderer.commit(cb) { fb in
+            gpuError = fb.error as NSError?
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 15)
+        add("MTL4 AS build commit", gpuError == nil, gpuError.map { "\($0.domain) \($0.code)" } ?? "")
+
+        return results
+    }
+
     /// Runs the self-test and prints a per-feature report. Returns true when
     /// every primitive passed.
     @discardableResult
@@ -396,6 +475,7 @@ enum Q3Metal4 {
         let started = CFAbsoluteTimeGetCurrent()
         var results = runSelfTest(device: device)
         results.append(contentsOf: runWorldDrawSelfTest(device: device))
+        results.append(contentsOf: runAccelerationStructureSelfTest(device: device))
         let elapsed = (CFAbsoluteTimeGetCurrent() - started) * 1000.0
         let failed = results.filter { !$0.passed }
         NSLog("[Q3-MTL4] self-test on %@ — %d passed, %d failed in %.1f ms",
