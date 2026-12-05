@@ -2367,6 +2367,24 @@ struct MetalView: UIViewRepresentable {
             }
         }
 
+        /// Lazily creates the Metal 4 renderer and produce/consume events shared
+        /// by the live-target and shadow passes. Sticky failure: once the path
+        /// cannot be built we stop retrying.
+        private func ensureMetal4LivePath(device: MTLDevice) -> Bool {
+            if metal4LiveRenderer != nil, metal4LiveProduce != nil, metal4LiveConsume != nil { return true }
+            guard let renderer = Q3Metal4FrameRenderer(device: device,
+                                                       inflightFrames: Coordinator.maxInflightFrames)
+            else { return false }
+            guard let produce = device.makeSharedEvent(), let consume = device.makeSharedEvent()
+            else { return false }
+            produce.label = "Q3.MTL4.live.produce"
+            consume.label = "Q3.MTL4.live.consume"
+            metal4LiveRenderer = renderer
+            metal4LiveProduce = produce
+            metal4LiveConsume = consume
+            return true
+        }
+
         /// Metal 4 live-target integration. When r_metal4 is on, the scene
         /// colour target is written from the MTL4 queue and ordered against
         /// the classic command buffer with the same produce/consume shared
@@ -2377,14 +2395,7 @@ struct MetalView: UIViewRepresentable {
         private func encodeMetal4LiveTargetPass(device: MTLDevice,
                                                 commandBuffer: MTLCommandBuffer,
                                                 colorTexture: MTLTexture) {
-            if metal4LiveRenderer == nil {
-                metal4LiveRenderer = Q3Metal4FrameRenderer(device: device,
-                                                           inflightFrames: Coordinator.maxInflightFrames)
-                metal4LiveProduce = device.makeSharedEvent()
-                metal4LiveConsume = device.makeSharedEvent()
-                metal4LiveProduce?.label = "Q3.MTL4.live.produce"
-                metal4LiveConsume?.label = "Q3.MTL4.live.consume"
-            }
+            guard ensureMetal4LivePath(device: device) else { return }
             guard let renderer = metal4LiveRenderer,
                   let produce = metal4LiveProduce,
                   let consume = metal4LiveConsume,
@@ -12108,6 +12119,164 @@ struct MetalView: UIViewRepresentable {
             let center = SIMD3<Float>(sceneView.viewOrigin.0, sceneView.viewOrigin.1, sceneView.viewOrigin.2)
             let sunDir = SIMD3<Float>(sun.dirType.x, sun.dirType.y, sun.dirType.z)
             let shadowMatrix = makeSunShadowViewProjection(center: center, sunDir: sunDir)
+
+            // Metal 4 shadow path (r_metal4): depth-only pass on the MTL4
+            // queue, ordered against the classic command buffer so the map is
+            // complete before the classic RT pass samples it.
+            // Metal 4 has no setBytes, so the frame uniforms and every draw's
+            // WorldDrawUniforms are copied into one GPU buffer and bound by
+            // address + offset. A CPU pointer is NOT a GPU address; the copy
+            // is what makes the data resident. Allocated up front so it can
+            // join the residency set.
+            let shadowDrawStride = MemoryLayout<WorldDrawUniforms>.stride
+            let shadowFrameStride = MemoryLayout<WorldUniforms>.stride
+            let shadowMaxDraws = max(1, Int(snapshot.worldCommandCount))
+            let shadowUniformBytes = shadowFrameStride + shadowDrawStride * shadowMaxDraws
+            let shadowUniformBuffer = device.makeBuffer(length: shadowUniformBytes)
+
+            if Q3_Metal4Enabled() != 0,
+               ensureMetal4LivePath(device: device),
+               let renderer = metal4LiveRenderer,
+               let produce = metal4LiveProduce,
+               let consume = metal4LiveConsume,
+               let shadowCB = renderer.makeCommandBuffer(),
+               let shadowAllocator = renderer.nextAllocator(),
+               let shadowArgs = renderer.makeArgumentTable(label: "Q3.MTL4.shadow.vertex",
+                                                           maxBuffers: 8, maxTextures: 2, maxSamplers: 1),
+               let shadowResidency = renderer.makeResidencySet(
+                    label: "Q3.MTL4.shadow.residency",
+                    resources: [shadowTexture, worldVertexBuffer, worldIndexBuffer, shadowUniformBuffer].compactMap { $0 }) {
+                // The uniform buffer is created below and added to residency
+                // before encoding, so the copies are visible to the GPU.
+
+                let shadowPass = MTL4RenderPassDescriptor()
+                shadowPass.depthAttachment.texture = shadowTexture
+                shadowPass.depthAttachment.loadAction = .clear
+                shadowPass.depthAttachment.storeAction = .store
+                shadowPass.depthAttachment.clearDepth = 1.0
+
+                metal4LiveEventValue &+= 1
+                let value = metal4LiveEventValue
+                commandBuffer.encodeSignalEvent(produce, value: value)
+                renderer.queue.waitForEvent(produce, value: value)
+
+                shadowArgs.setAddress(worldVertexBuffer.gpuAddress, index: 0)
+                var shadowUniforms = WorldUniforms(viewProjection: shadowMatrix,
+                                                    cameraPos: center,
+                                                    cameraRight: SIMD3<Float>(1, 0, 0),
+                                                    cameraUp: SIMD3<Float>(0, 0, 1))
+                shadowUniforms.sunDir = sunDir
+                shadowUniforms.sunIntensity = sun.colorIntensity.w
+                shadowUniforms.sunColor = SIMD4<Float>(sun.colorIntensity.x, sun.colorIntensity.y, sun.colorIntensity.z, 1)
+                guard let shadowUniformBuffer else { return nil }
+                let uniformBase = shadowUniformBuffer.contents()
+                memcpy(uniformBase, withUnsafePointer(to: shadowUniforms) { $0 }, shadowFrameStride)
+                shadowArgs.setAddress(shadowUniformBuffer.gpuAddress, index: 1)
+
+                var shadowCastDraws = 0
+                shadowCB.beginCommandBuffer(allocator: shadowAllocator)
+                shadowCB.useResidencySet(shadowResidency)
+                if let shadowEncoder = shadowCB.makeRenderCommandEncoder(descriptor: shadowPass) {
+                    shadowEncoder.setRenderPipelineState(pipeline)
+                    shadowEncoder.setDepthStencilState(depthState)
+                    shadowEncoder.setFrontFacing(.clockwise)
+                    shadowEncoder.setViewport(MTLViewport(originX: 0, originY: 0,
+                                                          width: Double(shadowTexture.width),
+                                                          height: Double(shadowTexture.height),
+                                                          znear: 0, zfar: 1))
+                    shadowEncoder.setArgumentTable(shadowArgs, stages: [.vertex])
+
+                    let shadowDraws = UnsafeBufferPointer(start: drawsPtr, count: Int(snapshot.worldCommandCount))
+                    let skyFlag = UInt32(Q3_METAL_WORLD_DRAWFLAG_SKY)
+                    let fogFlag = UInt32(Q3_METAL_WORLD_DRAWFLAG_FOG_ONLY)
+                    for draw in shadowDraws {
+                        if draw.indexCount == 0 || (draw.flags & skyFlag) != 0 || (draw.flags & fogFlag) != 0 { continue }
+                        let stageCount = min(Int(draw.stageCount), Int(Q3_METAL_MAX_STAGES))
+                        if stageCount <= 0 { continue }
+                        var castStage: Q3MetalWorldStage? = nil
+                        for i in 0..<stageCount {
+                            let st = Self.worldStage(draw, i)
+                            if st.useLightmap == 0 && Self.worldRenderPass(for: st) == 0 {
+                                castStage = st
+                                break
+                            }
+                        }
+                        guard let stage = castStage else { continue }
+                        shadowEncoder.setCullMode(Self.metalCullMode(for: stage.cullMode))
+                        let (tv0, tv1) = Self.tcGenVectors(stage)
+                        var drawUniforms = WorldDrawUniforms(
+                            tcGen: Float(stage.tcGen),
+                            tcModCount: 0,
+                            rgbGen: Float(stage.rgbGen),
+                            alphaGen: Float(stage.alphaGen),
+                            blendMode: 0,
+                            timeSeconds: snapshot.shaderTime,
+                            rgbWaveFunc: stage.rgbWaveFunc,
+                            alphaWaveFunc: stage.alphaWaveFunc,
+                            tcModType: SIMD4<Float>(0, 0, 0, 0),
+                            tcModParams0: SIMD4<Float>(0, 0, 0, 0),
+                            tcModParams1: SIMD4<Float>(0, 0, 0, 0),
+                            tcModParams2: SIMD4<Float>(0, 0, 0, 0),
+                            tcModParams3: SIMD4<Float>(0, 0, 0, 0),
+                            rgbWaveParams: SIMD4(stage.rgbWaveBase, stage.rgbWaveAmp, stage.rgbWavePhase, stage.rgbWaveFreq),
+                            alphaWaveParams: SIMD4(stage.alphaWaveBase, stage.alphaWaveAmp, stage.alphaWavePhase, stage.alphaWaveFreq),
+                            rgbConstColor: SIMD4(stage.rgbConstColor.0, stage.rgbConstColor.1, stage.rgbConstColor.2, stage.alphaConst),
+                            entityColor: SIMD4(1, 1, 1, 1),
+                            fogColorDistance: SIMD4<Float>(0, 0, 0, 0),
+                            tcGenVec0: tv0,
+                            tcGenVec1: tv1,
+                            deformWaveFunc: stage.deformWaveFunc,
+                            deformWaveDiv: stage.deformWaveDiv != 0 ? stage.deformWaveDiv : 1.0,
+                            deformWaveBase: stage.deformWaveBase,
+                            deformWaveAmp: stage.deformWaveAmp,
+                            deformWavePhase: stage.deformWavePhase,
+                            deformWaveFreq: stage.deformWaveFreq,
+                            deformMoveFunc: stage.deformMoveFunc,
+                            deformMoveVector: SIMD3(stage.deformMoveVector.0, stage.deformMoveVector.1, stage.deformMoveVector.2),
+                            deformMoveBase: stage.deformMoveBase,
+                            deformMoveAmp: stage.deformMoveAmp,
+                            deformMovePhase: stage.deformMovePhase,
+                            deformMoveFreq: stage.deformMoveFreq,
+                            deformBulgeWidth: stage.deformBulgeWidth,
+                            deformBulgeHeight: stage.deformBulgeHeight,
+                            deformBulgeSpeed: stage.deformBulgeSpeed,
+                            autospriteMode: 0,
+                            debugMode: 0,
+                            forceWhiteVertColor: 0,
+                            alphaTestThreshold: 0,
+                            fogOnly: 0,
+                            stageUsesLightmap: 0,
+                            drawHasLightmapStage: 0,
+                            pbrRoughness: stage.pbrRoughness,
+                            pbrMetallic: stage.pbrMetallic,
+                            _pad0: 0)
+                        let drawOffset = shadowFrameStride + shadowCastDraws * shadowDrawStride
+                        memcpy(uniformBase + drawOffset, withUnsafePointer(to: drawUniforms) { $0 }, shadowDrawStride)
+                        shadowArgs.setAddress(shadowUniformBuffer.gpuAddress + MTLGPUAddress(drawOffset), index: 2)
+
+                        let indexSize = MemoryLayout<UInt32>.stride
+                        shadowEncoder.drawIndexedPrimitives(
+                            primitiveType: .triangle,
+                            indexCount: Int(draw.indexCount),
+                            indexType: .uint32,
+                            indexBuffer: worldIndexBuffer.gpuAddress + MTLGPUAddress(Int(draw.firstIndex) * indexSize),
+                            indexBufferLength: Int(draw.indexCount) * indexSize)
+                        shadowCastDraws += 1
+                    }
+                    shadowEncoder.endEncoding()
+                }
+                shadowCB.endCommandBuffer()
+                renderer.commit(shadowCB)
+                renderer.queue.signalEvent(consume, value: value)
+                commandBuffer.encodeWaitForEvent(consume, value: value)
+
+                let shadowMapKey = rtLightMapName.isEmpty ? "<unknown>" : rtLightMapName
+                if sunShadowLoggedMaps.insert(shadowMapKey).inserted {
+                    pbrLog("[Q3-SUNSHADOW-MTL4] map='\(shadowMapKey)' size=\(shadowTexture.width)x\(shadowTexture.height) casters=\(shadowCastDraws)")
+                }
+                return (shadowTexture, shadowMatrix)
+            }
+
             let pass = MTLRenderPassDescriptor()
             pass.depthAttachment.texture = shadowTexture
             pass.depthAttachment.loadAction = .clear
