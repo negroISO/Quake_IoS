@@ -464,6 +464,138 @@ enum Q3Metal4 {
         return results
     }
 
+
+    // MARK: Post-process test
+
+    static let postProcessShader = """
+    #include <metal_stdlib>
+    using namespace metal;
+    struct VOut { float4 pos [[position]]; float2 uv; };
+    vertex VOut q3m4_pvs(uint vid [[vertex_id]], constant float2 *xy [[buffer(0)]]) {
+        VOut o; o.pos = float4(xy[vid], 0.0, 1.0); o.uv = xy[vid] * 0.5 + 0.5;
+        return o;
+    }
+    // Simple exposure + reinhard tonemap, the shape of the final composite.
+    fragment float4 q3m4_pfs(VOut in [[stage_in]],
+                             texture2d<float> source [[texture(0)]],
+                             constant float4 *params [[buffer(0)]]) {
+        constexpr sampler s(address::clamp_to_edge, filter::linear);
+        float3 c = source.sample(s, in.uv).rgb * params[0].x;
+        c = c / (1.0 + c);
+        return float4(c, 1.0);
+    }
+    """
+
+    /// Phase 4 primitive: a fullscreen post pass driven from an MTL4 command
+    /// buffer with argument tables (source texture + exposure uniform).
+    static func runPostProcessSelfTest(device: MTLDevice) -> [Q3Metal4FeatureResult] {
+        var results: [Q3Metal4FeatureResult] = []
+        func add(_ name: String, _ ok: Bool, _ detail: String = "") {
+            results.append(Q3Metal4FeatureResult(name: name, passed: ok, detail: detail))
+        }
+
+        guard let renderer = Q3Metal4FrameRenderer(device: device, inflightFrames: 2),
+              let encoder = Q3Metal4WorldDrawEncoder(device: device)
+        else { add("MTL4 post renderer", false); return results }
+        add("MTL4 post renderer", true)
+        encoder.beginFrame()
+
+        var lib: MTLLibrary?
+        do { lib = try device.makeLibrary(source: postProcessShader, options: nil) }
+        catch { add("MTL4 post library", false, error.localizedDescription) }
+        add("MTL4 post library", lib != nil)
+
+        var pso: MTLRenderPipelineState?
+        if let lib, let v = lib.makeFunction(name: "q3m4_pvs"), let f = lib.makeFunction(name: "q3m4_pfs") {
+            let pd = MTLRenderPipelineDescriptor()
+            pd.label = "Q3.MTL4.post.pso"
+            pd.vertexFunction = v
+            pd.fragmentFunction = f
+            pd.colorAttachments[0].pixelFormat = .rgba8Unorm
+            do { pso = try device.makeRenderPipelineState(descriptor: pd) }
+            catch { add("MTL4 post pipeline", false, error.localizedDescription) }
+        }
+        add("MTL4 post pipeline", pso != nil)
+        guard let pso, let lib else { return results }
+
+        // source: 4x4 mid-grey
+        let srcd = MTLTextureDescriptor()
+        srcd.width = 4; srcd.height = 4
+        srcd.pixelFormat = .rgba8Unorm
+        srcd.usage = [.shaderRead]
+        srcd.storageMode = .shared
+        guard let source = device.makeTexture(descriptor: srcd) else { add("MTL4 post source", false); return results }
+        var fill = [UInt8](repeating: 128, count: 4 * 16)
+        for i in 0..<16 { fill[i*4+3] = 255 }
+        source.replace(region: MTLRegionMake2D(0, 0, 4, 4), mipmapLevel: 0, withBytes: &fill, bytesPerRow: 16)
+        add("MTL4 post source", true)
+
+        // fullscreen triangle
+        let tri: [SIMD2<Float>] = [SIMD2(-1, -1), SIMD2(3, -1), SIMD2(-1, 3)]
+        guard let vbuf = device.makeBuffer(bytes: tri, length: MemoryLayout<SIMD2<Float>>.stride * 3)
+        else { add("MTL4 post vertex buffer", false); return results }
+        add("MTL4 post vertex buffer", true)
+
+        encoder.bindVertex(buffer: vbuf, index: 0)
+        encoder.bindFragmentTexture(source, index: 0)
+        let exposure = SIMD4<Float>(2.0, 0, 0, 0)
+        let addr = encoder.bindFragmentBytes(exposure, index: 0)
+        add("MTL4 post bindings", addr != 0)
+
+        let W = 8, H = 8
+        let td = MTLTextureDescriptor()
+        td.width = W; td.height = H
+        td.pixelFormat = .rgba8Unorm
+        td.usage = [.renderTarget, .shaderRead]
+        td.storageMode = .shared
+        guard let target = device.makeTexture(descriptor: td) else { add("MTL4 post target", false); return results }
+        add("MTL4 post target", true)
+
+        let passDesc = MTL4RenderPassDescriptor()
+        passDesc.colorAttachments[0].texture = target
+        passDesc.colorAttachments[0].loadAction = .clear
+        passDesc.colorAttachments[0].storeAction = .store
+        passDesc.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+
+        guard let cb = renderer.makeCommandBuffer(), let allocator = renderer.nextAllocator() else {
+            add("MTL4 post command buffer", false); return results
+        }
+        guard let residency = renderer.makeResidencySet(label: "Q3.MTL4.post.residency",
+                                                        resources: [source, target, vbuf, encoder.poolBuffer].compactMap { $0 })
+        else { add("MTL4 post residency", false); return results }
+        add("MTL4 post residency", true)
+
+        var drew = false
+        cb.beginCommandBuffer(allocator: allocator)
+        cb.useResidencySet(residency)
+        if let enc = cb.makeRenderCommandEncoder(descriptor: passDesc) {
+            enc.setRenderPipelineState(pso)
+            encoder.apply(to: enc)
+            enc.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: 3)
+            enc.endEncoding()
+            drew = true
+        }
+        add("MTL4 post draw", drew)
+        cb.endCommandBuffer()
+
+        let sem = DispatchSemaphore(value: 0)
+        var gpuError: NSError?
+        renderer.commit(cb) { fb in
+            gpuError = fb.error as NSError?
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 10)
+        add("MTL4 post commit", gpuError == nil, gpuError.map { "\($0.domain) \($0.code)" } ?? "")
+
+        var px = [UInt8](repeating: 0, count: 4)
+        target.getBytes(&px, bytesPerRow: 4, from: MTLRegionMake2D(4, 4, 1, 1), mipmapLevel: 0)
+        // 128/255 * 2.0 = 1.004 -> 1.004/2.004 = 0.501 -> 128
+        let ok = abs(Int(px[0]) - 128) <= 3
+        add("MTL4 post pixel readback", ok, "rgba=\(px) expected≈128")
+
+        return results
+    }
+
     /// Runs the self-test and prints a per-feature report. Returns true when
     /// every primitive passed.
     @discardableResult
@@ -476,6 +608,7 @@ enum Q3Metal4 {
         var results = runSelfTest(device: device)
         results.append(contentsOf: runWorldDrawSelfTest(device: device))
         results.append(contentsOf: runAccelerationStructureSelfTest(device: device))
+        results.append(contentsOf: runPostProcessSelfTest(device: device))
         let elapsed = (CFAbsoluteTimeGetCurrent() - started) * 1000.0
         let failed = results.filter { !$0.passed }
         NSLog("[Q3-MTL4] self-test on %@ — %d passed, %d failed in %.1f ms",
