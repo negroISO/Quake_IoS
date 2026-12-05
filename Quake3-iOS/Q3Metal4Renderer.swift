@@ -873,3 +873,76 @@ final class Q3Metal4WorldDrawEncoder {
     /// their vertex/index/texture resources.
     var poolBuffer: MTLBuffer? { pool }
 }
+
+// MARK: - Encoder abstraction
+//
+// The world/entity draw code was written against MTLRenderCommandEncoder.
+// Porting it to Metal 4 means the same call sites must drive either encoder.
+// This protocol is that seam: the classic conformance is a thin wrapper (no
+// behaviour change), and the Metal 4 conformance routes bindings through
+// argument tables.
+
+protocol Q3WorldEncoding: AnyObject {
+    func setRenderPipelineState(_ pipelineState: MTLRenderPipelineState)
+    func setDepthStencilState(_ depthStencilState: MTLDepthStencilState?)
+    func setCullMode(_ cullMode: MTLCullMode)
+    func setFrontFacing(_ frontFacingWinding: MTLWinding)
+    func setViewport(_ viewport: MTLViewport)
+    func setScissorRect(_ rect: MTLScissorRect)
+    func setVertexBuffer(_ buffer: MTLBuffer, offset: Int, index: Int)
+    func setFragmentTexture(_ texture: MTLTexture?, index: Int)
+    func setFragmentSamplerState(_ sampler: MTLSamplerState?, index: Int)
+    func setFragmentBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int)
+    func setVertexBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int)
+    func drawIndexedPrimitives(type: MTLPrimitiveType, indexCount: Int, indexType: MTLIndexType,
+                               indexBuffer: MTLBuffer, indexBufferOffset: Int)
+    func pushDebugGroup(_ string: String)
+    func popDebugGroup()
+    func endEncoding()
+}
+
+/// No-op wrapper over the classic encoder. Every method forwards verbatim, so
+/// converting call sites to the protocol changes nothing on the classic path.
+final class Q3ClassicWorldEncoder: Q3WorldEncoding {
+    let encoder: MTLRenderCommandEncoder
+    init(_ encoder: MTLRenderCommandEncoder) { self.encoder = encoder }
+
+    func setRenderPipelineState(_ pipelineState: MTLRenderPipelineState) {
+        encoder.setRenderPipelineState(pipelineState)
+    }
+    func setDepthStencilState(_ depthStencilState: MTLDepthStencilState?) {
+        encoder.setDepthStencilState(depthStencilState)
+    }
+    func setCullMode(_ cullMode: MTLCullMode) { encoder.setCullMode(cullMode) }
+    func setFrontFacing(_ frontFacingWinding: MTLWinding) {
+        encoder.setFrontFacing(frontFacingWinding)
+    }
+    func setViewport(_ viewport: MTLViewport) { encoder.setViewport(viewport) }
+    func setScissorRect(_ rect: MTLScissorRect) { encoder.setScissorRect(rect) }
+    func setVertexBuffer(_ buffer: MTLBuffer, offset: Int, index: Int) {
+        encoder.setVertexBuffer(buffer, offset: offset, index: index)
+    }
+    func setFragmentTexture(_ texture: MTLTexture?, index: Int) {
+        encoder.setFragmentTexture(texture, index: index)
+    }
+    func setFragmentSamplerState(_ sampler: MTLSamplerState?, index: Int) {
+        encoder.setFragmentSamplerState(sampler, index: index)
+    }
+    func setFragmentBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int) {
+        encoder.setFragmentBytes(bytes, length: length, index: index)
+    }
+    func setVertexBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int) {
+        encoder.setVertexBytes(bytes, length: length, index: index)
+    }
+    func drawIndexedPrimitives(type: MTLPrimitiveType, indexCount: Int, indexType: MTLIndexType,
+                               indexBuffer: MTLBuffer, indexBufferOffset: Int) {
+        encoder.drawIndexedPrimitives(type: type,
+                                      indexCount: indexCount,
+                                      indexType: indexType,
+                                      indexBuffer: indexBuffer,
+                                      indexBufferOffset: indexBufferOffset)
+    }
+    func pushDebugGroup(_ string: String) { encoder.pushDebugGroup(string) }
+    func popDebugGroup() { encoder.popDebugGroup() }
+    func endEncoding() { encoder.endEncoding() }
+}

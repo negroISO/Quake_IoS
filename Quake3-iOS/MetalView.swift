@@ -8942,11 +8942,12 @@ struct MetalView: UIViewRepresentable {
                 return
             }
             encoder.label = "Q3.render"
+            let enc: Q3WorldEncoding = Q3ClassicWorldEncoder(encoder)
             var rtCompositeForUpscale: MTLTexture? = nil
 
             // Viewport matches the actual render-target size (RT when
             // upscaling, drawable when native).
-            encoder.setViewport(MTLViewport(
+            enc.setViewport(MTLViewport(
                 originX: 0,
                 originY: 0,
                 width: Double(renderW),
@@ -9001,22 +9002,22 @@ struct MetalView: UIViewRepresentable {
                     worldUniforms.sunShadowMatrix = currentSunShadowMatrix
                     worldUniforms.sunShadowParams = SIMD4<Float>(0.0025, 0.32, 1.0 / Float(max(shadowTexture.width, 1)), 1.0)
                 }
-                encoder.setRenderPipelineState(worldPipelineState)
-                encoder.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: view.device))
-                encoder.setFrontFacing(.clockwise)
+                enc.setRenderPipelineState(worldPipelineState)
+                enc.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: view.device))
+                enc.setFrontFacing(.clockwise)
                 // Default: backface cull. Per-stage overrides below.
-                encoder.setCullMode(.back)
-                encoder.setVertexBuffer(worldVertexBuffer, offset: 0, index: 0)
-                encoder.setVertexBytes(&worldUniforms, length: MemoryLayout<WorldUniforms>.stride, index: 1)
+                enc.setCullMode(.back)
+                enc.setVertexBuffer(worldVertexBuffer, offset: 0, index: 0)
+                enc.setVertexBytes(&worldUniforms, length: MemoryLayout<WorldUniforms>.stride, index: 1)
                 // Also bind WorldUniforms at fragment index 1. The sky
                 // fragment shader reads `constant WorldUniforms &uniforms
                 // [[buffer(1)]]` for cameraPos; without this bind, the
                 // read hits undefined memory and produces vertical
                 // smear bands across the sky.
-                encoder.setFragmentBytes(&worldUniforms, length: MemoryLayout<WorldUniforms>.stride, index: 1)
-                encoder.setFragmentSamplerState(worldSamplerState, index: 0)
-                encoder.setFragmentTexture(currentSunShadowTexture, index: 8)
-                encoder.setFragmentTexture(activePortalTexture ?? pbrEmissiveDefault(), index: 9)
+                enc.setFragmentBytes(&worldUniforms, length: MemoryLayout<WorldUniforms>.stride, index: 1)
+                enc.setFragmentSamplerState(worldSamplerState, index: 0)
+                enc.setFragmentTexture(currentSunShadowTexture, index: 8)
+                enc.setFragmentTexture(activePortalTexture ?? pbrEmissiveDefault(), index: 9)
 
                 // Bind dlight block at fragment buffer(2). Shared across all
                 // world draws in this scene — scene-constant, not per-draw.
@@ -9146,21 +9147,21 @@ struct MetalView: UIViewRepresentable {
 
                     func setWorldPipelineStateCached(_ state: MTLRenderPipelineState) {
                         if lastWorldPipelineState !== state {
-                            encoder.setRenderPipelineState(state)
+                            enc.setRenderPipelineState(state)
                             lastWorldPipelineState = state
                         }
                     }
 
                     func setWorldDepthStencilStateCached(_ state: MTLDepthStencilState?) {
                         if lastWorldDepthStencilState !== state {
-                            encoder.setDepthStencilState(state)
+                            enc.setDepthStencilState(state)
                             lastWorldDepthStencilState = state
                         }
                     }
 
                     func setWorldCullModeCached(_ mode: MTLCullMode) {
                         if lastWorldCullMode != mode {
-                            encoder.setCullMode(mode)
+                            enc.setCullMode(mode)
                             lastWorldCullMode = mode
                         }
                     }
@@ -9168,16 +9169,16 @@ struct MetalView: UIViewRepresentable {
                     func setWorldFragmentTextureCached(_ texture: MTLTexture?, index: Int) {
                         if index == 0 {
                             if lastWorldFragmentTexture0 !== texture {
-                                encoder.setFragmentTexture(texture, index: index)
+                                enc.setFragmentTexture(texture, index: index)
                                 lastWorldFragmentTexture0 = texture
                             }
                         } else if index == 1 {
                             if lastWorldFragmentTexture1 !== texture {
-                                encoder.setFragmentTexture(texture, index: index)
+                                enc.setFragmentTexture(texture, index: index)
                                 lastWorldFragmentTexture1 = texture
                             }
                         } else {
-                            encoder.setFragmentTexture(texture, index: index)
+                            enc.setFragmentTexture(texture, index: index)
                         }
                     }
 
@@ -9228,22 +9229,22 @@ struct MetalView: UIViewRepresentable {
                             ? depthStencilState
                             : additiveDepthStencilState
                         if drawPass == 4, let worldAdditiveFullPipelineState {
-                            encoder.setRenderPipelineState(worldAdditiveFullPipelineState)
-                            encoder.setDepthStencilState(ensuredDepthStencilState(additiveDepthStencilState, device: view.device))
+                            enc.setRenderPipelineState(worldAdditiveFullPipelineState)
+                            enc.setDepthStencilState(ensuredDepthStencilState(additiveDepthStencilState, device: view.device))
                         } else if drawPass == 3, let worldAdditivePipelineState {
-                            encoder.setRenderPipelineState(worldAdditivePipelineState)
-                            encoder.setDepthStencilState(ensuredDepthStencilState(additiveDepthStencilState, device: view.device))
+                            enc.setRenderPipelineState(worldAdditivePipelineState)
+                            enc.setDepthStencilState(ensuredDepthStencilState(additiveDepthStencilState, device: view.device))
                         } else if drawPass == 2, let worldAlphaPipelineState {
-                            encoder.setRenderPipelineState(worldAlphaPipelineState)
-                            encoder.setDepthStencilState(ensuredDepthStencilState(blendedDepthState, device: view.device))
+                            enc.setRenderPipelineState(worldAlphaPipelineState)
+                            enc.setDepthStencilState(ensuredDepthStencilState(blendedDepthState, device: view.device))
                         } else if drawPass == 1, let worldFilterPipelineState {
-                            encoder.setRenderPipelineState(worldFilterPipelineState)
-                            encoder.setDepthStencilState(ensuredDepthStencilState(blendedDepthState, device: view.device))
+                            enc.setRenderPipelineState(worldFilterPipelineState)
+                            enc.setDepthStencilState(ensuredDepthStencilState(blendedDepthState, device: view.device))
                         } else {
-                            encoder.setRenderPipelineState(worldPipelineState)
-                            encoder.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: view.device))
+                            enc.setRenderPipelineState(worldPipelineState)
+                            enc.setDepthStencilState(ensuredDepthStencilState(depthStencilState, device: view.device))
                         }
-                        encoder.setCullMode(Self.metalCullMode(for: stage.cullMode))
+                        enc.setCullMode(Self.metalCullMode(for: stage.cullMode))
                         setWorldSamplerStateCached(clamp: stage.wrapClampMode != 0, encoder: encoder,
                                                    lastWasClamp: &lastWorldSamplerWasClamp)
                         let alphaTest = Self.alphaTestThreshold(for: stage.alphaFunc)
@@ -9337,8 +9338,8 @@ struct MetalView: UIViewRepresentable {
                         let worldSelection = (stage.useLightmap == 0 && (draw.flags & (UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS) | UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS))) == 0)
                             ? worldTextureSelectionForPBRDebug(handle: stage.textureHandle, fallback: baseTexture, stage: stage, materialHandle: materialHandle)
                             : WorldTextureSelection(texture: baseTexture, useWorldPBR: false, classicFX: false, atlasParams: nil, materialHandle: stage.textureHandle)
-                        encoder.setFragmentTexture(worldSelection.texture, index: 0)
-                        encoder.setFragmentTexture(lightmapTexture, index: 1)
+                        enc.setFragmentTexture(worldSelection.texture, index: 0)
+                        enc.setFragmentTexture(lightmapTexture, index: 1)
                         // FX/alpha/additive/tcMod stages must stay in the authored
                         // Q3 shader path. For real world PBR, bind the material's
                         // own normal/roughness/metallic maps instead of the old
@@ -9353,25 +9354,25 @@ struct MetalView: UIViewRepresentable {
                         let worldNormalTex = (worldSelection.useWorldPBR || classicRelief)
                             ? (pbrNormalTexture(for: worldSelection.materialHandle, allowGenericFallback: false) ?? pbrFlatNormalDefault())
                             : pbrFlatNormalDefault()
-                        encoder.setFragmentTexture(worldNormalTex, index: 2)
+                        enc.setFragmentTexture(worldNormalTex, index: 2)
                         drawUniforms.normalDecodeParams.x = normalDecodeMode(worldNormalTex)
                         if worldSelection.useWorldPBR && Q3_PBRIBLEnabled() != 0 && Q3_PBRWorldEnabled() != 0 {
-                            encoder.setFragmentTexture(ensurePBREnvCube(), index: 3)
-                            encoder.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
-                            encoder.setFragmentTexture(pbrRoughnessTexture(for: worldSelection.materialHandle) ?? pbrRoughnessDefault(), index: 4)
-                            encoder.setFragmentTexture(pbrMetallicTexture(for: worldSelection.materialHandle) ?? pbrMetallicDefault(), index: 5)
+                            enc.setFragmentTexture(ensurePBREnvCube(), index: 3)
+                            enc.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
+                            enc.setFragmentTexture(pbrRoughnessTexture(for: worldSelection.materialHandle) ?? pbrRoughnessDefault(), index: 4)
+                            enc.setFragmentTexture(pbrMetallicTexture(for: worldSelection.materialHandle) ?? pbrMetallicDefault(), index: 5)
                         } else {
-                            encoder.setFragmentTexture(ensurePBREnvCube(), index: 3)
-                            encoder.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
-                            encoder.setFragmentTexture(pbrRoughnessDefault(), index: 4)
-                            encoder.setFragmentTexture(pbrMetallicDefault(), index: 5)
+                            enc.setFragmentTexture(ensurePBREnvCube(), index: 3)
+                            enc.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
+                            enc.setFragmentTexture(pbrRoughnessDefault(), index: 4)
+                            enc.setFragmentTexture(pbrMetallicDefault(), index: 5)
                         }
                         // Emissive slot @ 6 — always bound (default 1×1 zero
                         // when material ships no emissive DDS). drawUniforms.
                         // emissiveParams carries (color, intensity); MSL
                         // gates the sample + add on intensity > 0.
                         let worldEmissiveTex = pbrEmissiveTexture(for: worldSelection.materialHandle) ?? pbrEmissiveDefault()
-                        encoder.setFragmentTexture(worldEmissiveTex, index: 6)
+                        enc.setFragmentTexture(worldEmissiveTex, index: 6)
                         drawUniforms.emissiveParams = (draw.flags & (UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS) | UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS))) == 0 ? emissiveParamsForPBRMaterial(handle: worldSelection.materialHandle) : SIMD4<Float>(repeating: 0)
                         // Height/parallax slot @ 7 — only active (scale > 0)
                         // when the material ships a real height DDS. Log both
@@ -9387,10 +9388,10 @@ struct MetalView: UIViewRepresentable {
                                         scale: parallaxScale,
                                         site: "primary")
                         if let heightTex {
-                            encoder.setFragmentTexture(heightTex, index: 7)
+                            enc.setFragmentTexture(heightTex, index: 7)
                             drawUniforms.parallaxParams = SIMD4<Float>(parallaxScale, 0, 0, parallaxTint)
                         } else {
-                            encoder.setFragmentTexture(pbrEmissiveDefault(), index: 7)
+                            enc.setFragmentTexture(pbrEmissiveDefault(), index: 7)
                             drawUniforms.parallaxParams = SIMD4<Float>(0, 0, 0, 0)
                         }
                         var pbrWorldParams = SIMD4<Float>(
@@ -9398,7 +9399,7 @@ struct MetalView: UIViewRepresentable {
                             Q3_PBRWorldAmbientBoost(),
                             Q3_PBRWorldSpecBoost(),
                             Q3_PBRWorldClassMatchEnabled() != 0 ? 1.0 : 0.0)
-                        encoder.setFragmentBytes(&pbrWorldParams, length: 16, index: 3)
+                        enc.setFragmentBytes(&pbrWorldParams, length: 16, index: 3)
                         // Phase 2 atlas wiring. When the bound world handle
                         // has RTX Remix sprite-sheet metadata (or a targeted
                         // compatibility fallback), surface cols/rows/fps to the
@@ -9408,19 +9409,19 @@ struct MetalView: UIViewRepresentable {
                             ?? (worldSelection.useWorldPBR ? pbrSpriteAtlasParams(for: worldSelection.materialHandle, atlasTime: atlasTimeSeconds) : SIMD4<Float>(0, 0, 0, 0))
                         bindClassicMaskedAdditive(draw, stage: stage, device: view.device,
                                                   encoder: encoder, uniforms: &drawUniforms)
-                        encoder.setFragmentBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
-                        encoder.setVertexBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 2)
+                        enc.setFragmentBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
+                        enc.setVertexBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 2)
                         if auditCaptureActive {
-                            encoder.pushDebugGroup("Q3.audit.world pass=\(worldPass) stage=\(stageIndex) tex=\(textureNameForLog(stage.textureHandle)) t=\(drawUniforms.timeSeconds)")
+                            enc.pushDebugGroup("Q3.audit.world pass=\(worldPass) stage=\(stageIndex) tex=\(textureNameForLog(stage.textureHandle)) t=\(drawUniforms.timeSeconds)")
                         }
-                        encoder.drawIndexedPrimitives(
+                        enc.drawIndexedPrimitives(
                             type: .triangle,
                             indexCount: activeIndexCount,
                             indexType: .uint32,
                             indexBuffer: activeIndexBuffer,
                             indexBufferOffset: activeIndexOffset
                         )
-                        if auditCaptureActive { encoder.popDebugGroup() }
+                        if auditCaptureActive { enc.popDebugGroup() }
                         return true
                     }
 
@@ -9614,12 +9615,12 @@ struct MetalView: UIViewRepresentable {
                                 } else {
                                     pipeline = skyPipelineState
                                 }
-                                encoder.setRenderPipelineState(pipeline)
-                                encoder.setDepthStencilState(skyDepthStencilState)
+                                enc.setRenderPipelineState(pipeline)
+                                enc.setDepthStencilState(skyDepthStencilState)
                                 // Sky shaders commonly specify 'cull disable'
                                 // to render the sky sphere inside-out; honour
                                 // per-stage cullMode just like world stages.
-                                encoder.setCullMode(Self.metalCullMode(for: stage.cullMode))
+                                enc.setCullMode(Self.metalCullMode(for: stage.cullMode))
                                 let skyChain = Self.fillTcMods(stage)
                                 let (skyTV0, skyTV1) = Self.tcGenVectors(stage)
                                 // Sky never receives fog — fogColorDistance=0.
@@ -9666,9 +9667,9 @@ struct MetalView: UIViewRepresentable {
                                 // handled by fract() in the shader.
                                 setWorldSamplerStateCached(clamp: true, encoder: encoder,
                                                            lastWasClamp: &lastWorldSamplerWasClamp)
-                                encoder.setFragmentTexture(skyStageTexture, index: 0)
-                                encoder.setFragmentBytes(&skyDrawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
-                                encoder.drawIndexedPrimitives(
+                                enc.setFragmentTexture(skyStageTexture, index: 0)
+                                enc.setFragmentBytes(&skyDrawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
+                                enc.drawIndexedPrimitives(
                                     type: .triangle,
                                     indexCount: Int(draw.indexCount),
                                     indexType: .uint32,
@@ -9802,56 +9803,56 @@ struct MetalView: UIViewRepresentable {
                                 drawHasLightmapStage: 0,
                                 _pad0: (draw.flags & fogOverlayBit) != 0 ? 1.0 : 0.0
                             )
-                            encoder.setRenderPipelineState(worldAlphaPipelineState)
+                            enc.setRenderPipelineState(worldAlphaPipelineState)
                             // Match stock FP_EQUAL on surfaces and FP_LE on boundaries.
-                            encoder.setDepthStencilState(ensuredDepthStencilState(
+                            enc.setDepthStencilState(ensuredDepthStencilState(
                                 fogOverlayDraw ? additiveDepthStencilState : fogEqualDepthStencilState,
                                 device: view.device))
                             if fogOverlayDraw {
-                                encoder.setCullMode(.none)
+                                enc.setCullMode(.none)
                             } else {
-                                encoder.setCullMode(Self.metalCullMode(for: stage.cullMode))
+                                enc.setCullMode(Self.metalCullMode(for: stage.cullMode))
                             }
                             // Fog uses its existing repeat sampler, independent of the prior stage.
                             setWorldSamplerStateCached(clamp: false, encoder: encoder,
                                                        lastWasClamp: &lastWorldSamplerWasClamp)
-                            encoder.setFragmentTexture(lightmapTexture, index: 0)
-                            encoder.setFragmentTexture(lightmapTexture, index: 1)
+                            enc.setFragmentTexture(lightmapTexture, index: 0)
+                            enc.setFragmentTexture(lightmapTexture, index: 1)
                             // Fog overlay path — bind PBR-slot defaults (not
                             // nil) so the world pipeline's required slots
                             // 2/3/4/5 stay satisfied. Pipeline shader uses
                             // pbrWorldParams.x to skip the PBR block; the
                             // bound defaults are no-ops for fog rendering.
-                            encoder.setFragmentTexture(pbrFlatNormalDefault(), index: 2)
-                            encoder.setFragmentTexture(ensurePBREnvCube(), index: 3)
-                            encoder.setFragmentTexture(pbrRoughnessDefault(), index: 4)
-                            encoder.setFragmentTexture(pbrMetallicDefault(), index: 5)
+                            enc.setFragmentTexture(pbrFlatNormalDefault(), index: 2)
+                            enc.setFragmentTexture(ensurePBREnvCube(), index: 3)
+                            enc.setFragmentTexture(pbrRoughnessDefault(), index: 4)
+                            enc.setFragmentTexture(pbrMetallicDefault(), index: 5)
                             // Fog overlay never emits emissive; bind the
                             // zero default and let drawUniforms.emissiveParams
                             // stay at (1,1,1,0) so the MSL gate skips.
-                            encoder.setFragmentTexture(pbrEmissiveDefault(), index: 6)
+                            enc.setFragmentTexture(pbrEmissiveDefault(), index: 6)
                             // Height slot @7: default; fogUniforms leaves
                             // parallaxParams at 0 so the MSL block skips.
-                            encoder.setFragmentTexture(pbrEmissiveDefault(), index: 7)
+                            enc.setFragmentTexture(pbrEmissiveDefault(), index: 7)
                             var pbrWorldFogParams = SIMD4<Float>(
                                 0.0,
                                 Q3_PBRWorldAmbientBoost(),
                                 Q3_PBRWorldSpecBoost(),
                                 0.0)
-                            encoder.setFragmentBytes(&pbrWorldFogParams, length: 16, index: 3)
-                            encoder.setFragmentBytes(&fogUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
-                            encoder.setVertexBytes(&fogUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 2)
+                            enc.setFragmentBytes(&pbrWorldFogParams, length: 16, index: 3)
+                            enc.setFragmentBytes(&fogUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
+                            enc.setVertexBytes(&fogUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 2)
                             if auditCaptureActive {
-                                encoder.pushDebugGroup("Q3.audit.fog raster firstIndex=\(draw.firstIndex) boundary=\(fogOverlayDraw) depth=\(fogOverlayDraw ? "lessEqual" : "equal")")
+                                enc.pushDebugGroup("Q3.audit.fog raster firstIndex=\(draw.firstIndex) boundary=\(fogOverlayDraw) depth=\(fogOverlayDraw ? "lessEqual" : "equal")")
                             }
-                            encoder.drawIndexedPrimitives(
+                            enc.drawIndexedPrimitives(
                                 type: .triangle,
                                 indexCount: Int(draw.indexCount),
                                 indexType: .uint32,
                                 indexBuffer: worldIndexBuffer,
                                 indexBufferOffset: Int(draw.firstIndex) * MemoryLayout<UInt32>.stride
                             )
-                            if auditCaptureActive { encoder.popDebugGroup() }
+                            if auditCaptureActive { enc.popDebugGroup() }
                             worldEncodedDrawCalls += 1
                             worldEncodedDrawCallsByPass[worldPass] += 1
                             invalidateWorldStateCache()
@@ -10033,7 +10034,7 @@ struct MetalView: UIViewRepresentable {
                             drawUniforms.normalDecodeParams.x = normalDecodeMode(worldNormalTex)
                             if worldSelection.useWorldPBR && Q3_PBRIBLEnabled() != 0 && Q3_PBRWorldEnabled() != 0 {
                                 setWorldFragmentTextureCached(ensurePBREnvCube(), index: 3)
-                                encoder.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
+                                enc.setFragmentSamplerState(ensurePBREnvSampler(), index: 1)
                                 setWorldFragmentTextureCached(pbrRoughnessTexture(for: worldSelection.materialHandle), index: 4)
                                 setWorldFragmentTextureCached(pbrMetallicTexture(for: worldSelection.materialHandle), index: 5)
                             } else {
@@ -10067,7 +10068,7 @@ struct MetalView: UIViewRepresentable {
                                 Q3_PBRWorldAmbientBoost(),
                                 Q3_PBRWorldSpecBoost(),
                                 Q3_PBRWorldClassMatchEnabled() != 0 ? 1.0 : 0.0)
-                            encoder.setFragmentBytes(&pbrWorldParams, length: 16, index: 3)
+                            enc.setFragmentBytes(&pbrWorldParams, length: 16, index: 3)
                             // Phase 2 atlas wiring (mirror of the primary
                             // draw site — see comment above the other copy).
                             drawUniforms.spriteAtlasParams = worldSelection.atlasParams
@@ -10075,12 +10076,12 @@ struct MetalView: UIViewRepresentable {
                             drawUniforms.emissiveParams = (draw.flags & (UInt32(Q3_METAL_WORLD_DRAWFLAG_RT_CLASSIC_LAYERS) | UInt32(Q3_METAL_WORLD_DRAWFLAG_CLASSIC_ANIMMAP_LAYERS))) == 0 ? emissiveParamsForPBRMaterial(handle: worldSelection.materialHandle) : SIMD4<Float>(repeating: 0)
                             bindClassicMaskedAdditive(draw, stage: stage, device: view.device,
                                                       encoder: encoder, uniforms: &drawUniforms)
-                            encoder.setFragmentBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
+                            enc.setFragmentBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 0)
                             // Vertex shader reads deformWave + timeSeconds
                             // from WorldDrawUniforms. Bound at vertex
                             // buffer index 2 (0 = vertex buffer,
                             // 1 = WorldUniforms).
-                            encoder.setVertexBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 2)
+                            enc.setVertexBytes(&drawUniforms, length: MemoryLayout<WorldDrawUniforms>.stride, index: 2)
 
                             var mergedIndexCount = Int(draw.indexCount)
                             var nextEntryCursor = entryCursor + 1
@@ -10102,7 +10103,7 @@ struct MetalView: UIViewRepresentable {
                                 nextEntryCursor += 1
                             }
 
-                            encoder.drawIndexedPrimitives(
+                            enc.drawIndexedPrimitives(
                                 type: .triangle,
                                 indexCount: mergedIndexCount,
                                 indexType: .uint32,
@@ -10240,7 +10241,7 @@ struct MetalView: UIViewRepresentable {
                         _ = uploadEntityBuffers(device: device, slot: frameSlot)
                         rtPerfFrame?.cpuEntityUploadMs = (CACurrentMediaTime() - entityUploadCPUStart) * 1000.0
                     }
-                    encoder.endEncoding()
+                    enc.endEncoding()
                     encodeRTPerfPoint(commandBuffer: commandBuffer, frame: rtPerfFrame, sample: .entityASBuildStart)
                     if entityASMaintenanceRequested && !entityASMaintenanceSuspended {
                         _ = encodeEntityAccelerationStructureBuild(device: device, commandBuffer: commandBuffer, slot: frameSlot, perfFrame: rtPerfFrame)
