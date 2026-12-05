@@ -356,6 +356,9 @@ float Q3_RTReflRoughnessMax(void);
 /* P2 RT HDR+bloom. r_rt_hdr keeps RT trace/accum in rgba16F; r_rt_bloom
  * spreads values above r_rt_bloom_threshold in blendRT before final LDR
  * composite. Radius is in RT-trace texels. */
+/* Metal 4 render-path gate (r_metal4). 0 = classic MTLCommandQueue path,
+ * 1 = Metal 4 (MTL4CommandQueue + argument tables) for ported passes. */
+int   Q3_Metal4Enabled(void);
 int   Q3_RTHDR(void);
 float Q3_RTBloom(void);
 float Q3_RTBloomThreshold(void);

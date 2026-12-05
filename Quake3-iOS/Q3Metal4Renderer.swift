@@ -223,6 +223,168 @@ enum Q3Metal4 {
         return results
     }
 
+
+    // MARK: World-draw layout test
+
+    static let worldDrawShader = """
+    #include <metal_stdlib>
+    using namespace metal;
+    struct VOut { float4 pos [[position]]; float2 uv; };
+    vertex VOut q3m4_wvs(uint vid [[vertex_id]],
+                         constant float4 *pos [[buffer(0)]],
+                         constant float2 *uv [[buffer(1)]]) {
+        VOut o; o.pos = pos[vid]; o.uv = uv[vid];
+        return o;
+    }
+    fragment float4 q3m4_wfs(VOut in [[stage_in]],
+                             texture2d<float> base [[texture(0)]],
+                             constant float4 *tint [[buffer(0)]]) {
+        constexpr sampler s(address::clamp_to_edge, filter::linear);
+        float4 c = base.sample(s, in.uv);
+        return float4(c.rgb * tint[0].rgb, 1.0);
+    }
+    """
+
+    /// Mirrors the real world-pass binding layout, including the slot
+    /// collision that forces per-stage tables: the vertex buffer sits at
+    /// buffer index 0 while the fragment uniforms also sit at buffer index 0.
+    static func runWorldDrawSelfTest(device: MTLDevice) -> [Q3Metal4FeatureResult] {
+        var results: [Q3Metal4FeatureResult] = []
+        func add(_ name: String, _ ok: Bool, _ detail: String = "") {
+            results.append(Q3Metal4FeatureResult(name: name, passed: ok, detail: detail))
+        }
+
+        guard let renderer = Q3Metal4FrameRenderer(device: device, inflightFrames: 2) else {
+            add("MTL4 frame renderer", false)
+            return results
+        }
+        add("MTL4 frame renderer", true)
+
+        guard let encoder = Q3Metal4WorldDrawEncoder(device: device) else {
+            add("MTL4 world draw encoder", false)
+            return results
+        }
+        add("MTL4 world draw encoder", true)
+        encoder.beginFrame()
+
+        var lib: MTLLibrary?
+        do { lib = try device.makeLibrary(source: worldDrawShader, options: nil) }
+        catch { add("MTL4 world library", false, error.localizedDescription) }
+        add("MTL4 world library", lib != nil)
+
+        var pso: MTLRenderPipelineState?
+        if let lib, let v = lib.makeFunction(name: "q3m4_wvs"), let f = lib.makeFunction(name: "q3m4_wfs") {
+            let pd = MTLRenderPipelineDescriptor()
+            pd.label = "Q3.MTL4.world.pso"
+            pd.vertexFunction = v
+            pd.fragmentFunction = f
+            pd.colorAttachments[0].pixelFormat = .rgba8Unorm
+            do { pso = try device.makeRenderPipelineState(descriptor: pd) }
+            catch { add("MTL4 world pipeline", false, error.localizedDescription) }
+        }
+        add("MTL4 world pipeline", pso != nil)
+        guard let pso, let lib else { return results }
+
+        // quad: 4 verts, 6 indices
+        let positions: [SIMD4<Float>] = [
+            SIMD4(-1, -1, 0, 1), SIMD4(1, -1, 0, 1),
+            SIMD4(1, 1, 0, 1), SIMD4(-1, 1, 0, 1)
+        ]
+        let uvs: [SIMD2<Float>] = [
+            SIMD2(0, 0), SIMD2(1, 0), SIMD2(1, 1), SIMD2(0, 1)
+        ]
+        let indices: [UInt32] = [0, 1, 2, 0, 2, 3]
+        guard let posBuf = device.makeBuffer(bytes: positions, length: MemoryLayout<SIMD4<Float>>.stride * 4),
+              let uvBuf = device.makeBuffer(bytes: uvs, length: MemoryLayout<SIMD2<Float>>.stride * 4),
+              let idxBuf = device.makeBuffer(bytes: indices, length: MemoryLayout<UInt32>.stride * 6)
+        else { add("MTL4 world buffers", false); return results }
+        add("MTL4 world buffers", true)
+
+        // 4x4 texture filled with a known colour
+        let td = MTLTextureDescriptor()
+        td.width = 4; td.height = 4
+        td.pixelFormat = .rgba8Unorm
+        td.usage = [.shaderRead]
+        td.storageMode = .shared
+        guard let baseTex = device.makeTexture(descriptor: td) else { add("MTL4 world texture", false); return results }
+        var fill = [UInt8](repeating: 0, count: 4 * 16)
+        for i in 0..<16 { fill[i*4] = 200; fill[i*4+1] = 40; fill[i*4+2] = 120; fill[i*4+3] = 255 }
+        baseTex.replace(region: MTLRegionMake2D(0, 0, 4, 4), mipmapLevel: 0, withBytes: &fill, bytesPerRow: 16)
+        var texCheck = [UInt8](repeating: 0, count: 4)
+        baseTex.getBytes(&texCheck, bytesPerRow: 16, from: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0)
+        add("MTL4 world texture", texCheck[0] == 200 && texCheck[1] == 40 && texCheck[2] == 120,
+            "cpu-readback=\(texCheck)")
+
+        // bindings — the collision case
+        encoder.bindVertex(buffer: posBuf, index: 0)
+        encoder.bindVertex(buffer: uvBuf, index: 1)
+        let vTint = SIMD4<Float>(1, 1, 1, 1)
+        encoder.bindVertexBytes(vTint, index: 2)
+        encoder.bindFragmentTexture(baseTex, index: 0)
+        let fTint = SIMD4<Float>(0.5, 1.0, 0.5, 1.0)
+        let addr = encoder.bindFragmentBytes(fTint, index: 0)
+        add("MTL4 per-stage binding (vertex buf0 vs fragment buf0)", addr != 0)
+
+        // render
+        let W = 16, H = 16
+        let rtd = MTLTextureDescriptor()
+        rtd.width = W; rtd.height = H
+        rtd.pixelFormat = .rgba8Unorm
+        rtd.usage = [.renderTarget, .shaderRead]
+        rtd.storageMode = .shared
+        guard let target = device.makeTexture(descriptor: rtd) else { add("MTL4 world target", false); return results }
+        add("MTL4 world target", true)
+
+        let passDesc = MTL4RenderPassDescriptor()
+        passDesc.colorAttachments[0].texture = target
+        passDesc.colorAttachments[0].loadAction = .clear
+        passDesc.colorAttachments[0].storeAction = .store
+        passDesc.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+
+        guard let cb = renderer.makeCommandBuffer(), let allocator = renderer.nextAllocator() else {
+            add("MTL4 world command buffer", false)
+            return results
+        }
+        // Metal 4 requires explicit residency for resources a command buffer
+        // touches; without it the texture samples as zero (the solid-colour
+        // control drew correctly, isolating the miss to the binding).
+        guard let residency = renderer.makeResidencySet(label: "Q3.MTL4.world.residency",
+                                                        resources: [baseTex, posBuf, uvBuf, idxBuf, target, encoder.poolBuffer].compactMap { $0 })
+        else { add("MTL4 world residency set", false); return results }
+        add("MTL4 world residency set", true)
+
+        var drew = false
+        cb.beginCommandBuffer(allocator: allocator)
+        cb.useResidencySet(residency)
+        if let enc = cb.makeRenderCommandEncoder(descriptor: passDesc) {
+            enc.setRenderPipelineState(pso)
+            encoder.apply(to: enc)
+            encoder.drawIndexed(enc, indexBuffer: idxBuf, indexCount: 6, indexBufferOffset: 0)
+            enc.endEncoding()
+            drew = true
+        }
+        add("MTL4 world draw", drew)
+        cb.endCommandBuffer()
+
+        let sem = DispatchSemaphore(value: 0)
+        var gpuError: NSError?
+        renderer.commit(cb) { fb in
+            gpuError = fb.error as NSError?
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 10)
+        add("MTL4 world commit", gpuError == nil, gpuError.map { "\($0.domain) \($0.code)" } ?? "")
+
+        var px = [UInt8](repeating: 0, count: 4)
+        target.getBytes(&px, bytesPerRow: 4, from: MTLRegionMake2D(8, 8, 1, 1), mipmapLevel: 0)
+        // base (200,40,120) * tint (0.5,1.0,0.5) = (100,40,60)
+        let ok = abs(Int(px[0]) - 100) <= 3 && abs(Int(px[1]) - 40) <= 3 && abs(Int(px[2]) - 60) <= 3
+        add("MTL4 world pixel readback", ok, "rgba=\(px) expected≈(100,40,60)")
+        add("MTL4 uniform pool", encoder.bindFailures == 0, "\(encoder.poolBytesUsed) bytes")
+
+        return results
+    }
+
     /// Runs the self-test and prints a per-feature report. Returns true when
     /// every primitive passed.
     @discardableResult
@@ -232,11 +394,14 @@ enum Q3Metal4 {
             return false
         }
         let started = CFAbsoluteTimeGetCurrent()
-        let results = runSelfTest(device: device)
+        var results = runSelfTest(device: device)
+        results.append(contentsOf: runWorldDrawSelfTest(device: device))
         let elapsed = (CFAbsoluteTimeGetCurrent() - started) * 1000.0
         let failed = results.filter { !$0.passed }
         NSLog("[Q3-MTL4] self-test on %@ — %d passed, %d failed in %.1f ms",
               device.name, results.count - failed.count, failed.count, elapsed)
+        NSLog("[Q3-MTL4] r_metal4 = %d (%@)", Q3_Metal4Enabled(),
+              Q3_Metal4Enabled() != 0 ? "Metal 4 path" : "classic path")
         for r in results {
             NSLog("[Q3-MTL4]   %@ %@%@", r.passed ? "PASS" : "FAIL", r.name,
                   r.detail.isEmpty ? "" : " — \(r.detail)")
@@ -342,4 +507,156 @@ final class Q3Metal4FrameRenderer {
             queue.commit([commandBuffer])
         }
     }
+}
+
+// MARK: - World draw encoder
+//
+// Classic Metal binds per stage: `setVertexBuffer(index: 0)` and
+// `setFragmentBuffer(index: 0)` coexist. An MTL4 argument table shares its
+// slots across every stage it is made visible to, so a single table cannot
+// express the world pass (vertex buffer at buffer 0, fragment uniforms also at
+// buffer 0). The vertex and fragment bindings therefore live in two tables.
+//
+// Slot layout mirrors the existing world fragment/vertex shaders exactly, so
+// the same pipeline states and the same MSL can be driven either way.
+
+final class Q3Metal4WorldDrawEncoder {
+
+    let device: MTLDevice
+
+    private(set) var vertexTable: MTL4ArgumentTable?
+    private(set) var fragmentTable: MTL4ArgumentTable?
+
+    /// Transient pool backing `setBytes`-style bindings. Classic Metal copies
+    /// small constants inline; Metal 4 has no inline path, so every small
+    /// binding becomes a sub-allocation whose GPU address is bound.
+    private var pool: MTLBuffer?
+    private var poolOffset = 0
+    private let poolCapacity: Int
+
+    private(set) var bindFailures = 0
+
+    init?(device: MTLDevice, poolCapacity: Int = 256 * 1024) {
+        self.device = device
+        self.poolCapacity = poolCapacity
+
+        let vDesc = MTL4ArgumentTableDescriptor()
+        vDesc.label = "Q3.MTL4.world.vertex"
+        vDesc.maxBufferBindCount = 8
+        vDesc.maxTextureBindCount = 4
+        vDesc.maxSamplerStateBindCount = 2
+        vDesc.initializeBindings = true
+        do { vertexTable = try device.makeArgumentTable(descriptor: vDesc) }
+        catch { NSLog("[Q3-MTL4] vertex argument table failed: %@", error.localizedDescription); return nil }
+
+        let fDesc = MTL4ArgumentTableDescriptor()
+        fDesc.label = "Q3.MTL4.world.fragment"
+        fDesc.maxBufferBindCount = 8
+        fDesc.maxTextureBindCount = 16
+        fDesc.maxSamplerStateBindCount = 4
+        fDesc.initializeBindings = true
+        do { fragmentTable = try device.makeArgumentTable(descriptor: fDesc) }
+        catch { NSLog("[Q3-MTL4] fragment argument table failed: %@", error.localizedDescription); return nil }
+
+        guard let pool = device.makeBuffer(length: poolCapacity) else {
+            NSLog("[Q3-MTL4] uniform pool allocation failed (%d bytes)", poolCapacity)
+            return nil
+        }
+        self.pool = pool
+    }
+
+    /// Resets the transient pool for a new frame.
+    func beginFrame() { poolOffset = 0 }
+
+    // MARK: vertex stage
+
+    func bindVertex(buffer: MTLBuffer, index: Int) {
+        vertexTable?.setAddress(buffer.gpuAddress, index: index)
+    }
+
+    func bindVertex(address: MTLGPUAddress, index: Int) {
+        vertexTable?.setAddress(address, index: index)
+    }
+
+    // MARK: fragment stage
+
+    func bindFragment(buffer: MTLBuffer, index: Int) {
+        fragmentTable?.setAddress(buffer.gpuAddress, index: index)
+    }
+
+    func bindFragmentTexture(_ texture: MTLTexture, index: Int) {
+        fragmentTable?.setTexture(texture.gpuResourceID, index: index)
+    }
+
+    func bindFragmentSampler(_ sampler: MTLSamplerState, index: Int) {
+        fragmentTable?.setSamplerState(sampler.gpuResourceID, index: index)
+    }
+
+    /// Copies `value` into the transient pool and binds its GPU address.
+    /// Returns the address used, or 0 when the pool is exhausted.
+    @discardableResult
+    func bindFragmentBytes<T>(_ value: T, index: Int) -> MTLGPUAddress {
+        guard let pool else { return 0 }
+        let length = MemoryLayout<T>.stride
+        let aligned = (poolOffset + 15) & ~15
+        guard aligned + length <= poolCapacity else {
+            bindFailures += 1
+            NSLog("[Q3-MTL4] uniform pool exhausted at %d/%d bytes", aligned, poolCapacity)
+            return 0
+        }
+        memcpy(pool.contents() + aligned, withUnsafePointer(to: value) { $0 }, length)
+        poolOffset = aligned + length
+        let address = pool.gpuAddress + MTLGPUAddress(aligned)
+        fragmentTable?.setAddress(address, index: index)
+        return address
+    }
+
+    /// Same copy, but into the vertex table (the world pass binds its
+    /// uniforms to both stages).
+    @discardableResult
+    func bindVertexBytes<T>(_ value: T, index: Int) -> MTLGPUAddress {
+        guard let pool else { return 0 }
+        let length = MemoryLayout<T>.stride
+        let aligned = (poolOffset + 15) & ~15
+        guard aligned + length <= poolCapacity else {
+            bindFailures += 1
+            NSLog("[Q3-MTL4] uniform pool exhausted at %d/%d bytes", aligned, poolCapacity)
+            return 0
+        }
+        memcpy(pool.contents() + aligned, withUnsafePointer(to: value) { $0 }, length)
+        poolOffset = aligned + length
+        let address = pool.gpuAddress + MTLGPUAddress(aligned)
+        vertexTable?.setAddress(address, index: index)
+        return address
+    }
+
+    // MARK: apply + draw
+
+    /// Makes the per-stage tables visible to the encoder. Call once per pass.
+    func apply(to encoder: MTL4RenderCommandEncoder) {
+        if let vertexTable { encoder.setArgumentTable(vertexTable, stages: [.vertex]) }
+        if let fragmentTable { encoder.setArgumentTable(fragmentTable, stages: [.fragment]) }
+    }
+
+    /// Metal 4 takes the index buffer as a GPU address plus a length rather
+    /// than an object plus an offset, so the classic `indexBuffer:offset:`
+    /// form becomes `gpuAddress + offset` with the draw's byte length.
+    func drawIndexed(_ encoder: MTL4RenderCommandEncoder,
+                     indexBuffer: MTLBuffer,
+                     indexCount: Int,
+                     indexBufferOffset: Int) {
+        let indexSize = MemoryLayout<UInt32>.stride
+        encoder.drawIndexedPrimitives(primitiveType: .triangle,
+                                      indexCount: indexCount,
+                                      indexType: .uint32,
+                                      indexBuffer: indexBuffer.gpuAddress + MTLGPUAddress(indexBufferOffset),
+                                      indexBufferLength: indexCount * indexSize)
+    }
+
+    var poolBytesUsed: Int { poolOffset }
+
+    /// The transient uniform pool. Metal 4 requires it in a residency set for
+    /// its contents to be visible to the GPU, so callers must add it alongside
+    /// their vertex/index/texture resources.
+    var poolBuffer: MTLBuffer? { pool }
 }

@@ -13767,6 +13767,16 @@ float Q3_RTReflRoughnessMax(void) {
     return v;
 }
 
+/* Metal 4 render-path gate. 0 (default) = classic MTLCommandQueue path,
+ * 1 = Metal 4 (MTL4CommandQueue + argument tables) for the ported passes.
+ * Not archived: developer toggle, so a crash-prone in-progress path cannot
+ * persist across launches and lock the user out. */
+int Q3_Metal4Enabled(void) {
+    if (ri.Cvar_Get == NULL) return 0;
+    cvar_t *cv = ri.Cvar_Get("r_metal4", "0", 0);
+    return (cv && cv->integer != 0) ? 1 : 0;
+}
+
 int Q3_RTHDR(void) {
     if (ri.Cvar_Get == NULL) return 1;
     /* P2: keep RT trace/accum in rgba16Float so authored lights/emissives
