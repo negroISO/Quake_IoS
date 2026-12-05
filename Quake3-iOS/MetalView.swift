@@ -12,7 +12,9 @@ import simd
 /// Deprecated in iOS/Catalyst 26; retained as a last-resort fallback for
 /// early-init paths where no window scene exists yet. Centralizes the
 /// deprecation to a single location.
+#if !os(visionOS)
 fileprivate var q3FallbackScreen: UIScreen { UIScreen.main }
+#endif
 
 /// Runtime output pixel target for the active iOS/iPadOS screen.
 ///
@@ -22,7 +24,10 @@ fileprivate var q3FallbackScreen: UIScreen { UIScreen.main }
 /// display), which crops the 2D menu/HUD. `bounds * nativeScale` tracks the
 /// actual UIKit screen and is normalized to landscape.
 @MainActor
-func Q3MetalOutputTargetSize(screen: UIScreen? = nil) -> CGSize {
+func Q3MetalOutputTargetSize(view: UIView? = nil) -> CGSize {
+    #if !os(visionOS)
+    let screen = view?.window?.screen ?? q3FallbackScreen
+    #endif
     // Offline exports have an explicit pixel target independent of the Mac window.
     if ProcessInfo.processInfo.environment["Q3_OFFLINE_DIR"] != nil,
        let w = Int(ProcessInfo.processInfo.environment["Q3_OFFLINE_WIDTH"] ?? ""),
@@ -35,9 +40,11 @@ func Q3MetalOutputTargetSize(screen: UIScreen? = nil) -> CGSize {
     switch ProcessInfo.processInfo.environment["Q3_MATCH_PROFILE"] {
     case "metal_1280_25": return CGSize(width: 1280, height: 960)
     case "metal_960_25": return CGSize(width: 960, height: 444)
+    #if !os(visionOS)
     case "native_ipad_25":
-        let size = (screen ?? q3FallbackScreen).nativeBounds.size
+        let size = screen.nativeBounds.size
         return CGSize(width: max(size.width, size.height), height: min(size.width, size.height))
+    #endif
     default: break
     }
     #if targetEnvironment(macCatalyst)
@@ -59,13 +66,28 @@ func Q3MetalOutputTargetSize(screen: UIScreen? = nil) -> CGSize {
         return CGSize(width: w, height: h)
     }
     #endif
-    let screen = screen ?? q3FallbackScreen
+    #if os(visionOS)
+    // visionOS has no UIScreen; size the drawable from its view or window.
+    let outputView = view.flatMap { $0.bounds.isEmpty ? nil : $0 }
+        ?? UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .compactMap(\.keyWindow)
+            .first
+    guard let outputView, !outputView.bounds.isEmpty else {
+        // A stable boot target until the window receives its initial layout.
+        return CGSize(width: 1280, height: 720)
+    }
+    let scale = max(1, outputView.traitCollection.displayScale)
+    return CGSize(width: max(1, floor(outputView.bounds.width * scale)),
+                  height: max(1, floor(outputView.bounds.height * scale)))
+    #else
     let scale = screen.nativeScale > 0 ? screen.nativeScale : screen.scale
     let px = CGSize(width: screen.bounds.width * scale,
                     height: screen.bounds.height * scale)
     let w = max(1, floor(max(px.width, px.height)))
     let h = max(1, floor(min(px.width, px.height)))
     return CGSize(width: w, height: h)
+    #endif
 }
 
 /// MetalFX upscale quality picker. Persists via UserDefaults; the launcher
@@ -321,7 +343,9 @@ struct MetalView: UIViewRepresentable {
         let maxFPS = max(mainScreen.maximumFramesPerSecond, 120)
         #endif
         view.preferredFramesPerSecond = maxFPS
+        #if !os(visionOS)
         print("[Metal] display config screenMaxFPS=\(mainScreen.maximumFramesPerSecond) preferredFPS=\(view.preferredFramesPerSecond) lowPower=\(ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 : 0) bounds=\(mainScreen.bounds) nativeBounds=\(mainScreen.nativeBounds) nativeScale=\(mainScreen.nativeScale) outputTarget=\(Q3MetalOutputTargetSize())")
+        #endif
         view.enableSetNeedsDisplay = false
         view.isPaused = true
         context.coordinator.configureFramePacer(for: view, preferredFPS: maxFPS)
@@ -2219,6 +2243,13 @@ struct MetalView: UIViewRepresentable {
         private var metal4ProduceEvent: MTLSharedEvent?
         private var metal4ConsumeEvent: MTLSharedEvent?
         private var metal4EventValue: UInt64 = 0
+        /// Metal 4 live-target path (r_metal4). Separate renderer and events
+        /// from the MetalFX path so the two can be enabled independently.
+        private var metal4LiveRenderer: Q3Metal4FrameRenderer?
+        private var metal4LiveProduce: MTLSharedEvent?
+        private var metal4LiveConsume: MTLSharedEvent?
+        private var metal4LiveEventValue: UInt64 = 0
+        private var metal4LiveFrameCount: Int = 0
         /// One allocator per in-flight frame. An allocator may be reused for
         /// encoding as soon as endCommandBuffer() returns, so a ring this size
         /// never hands the same allocator to two live command buffers.
@@ -2333,6 +2364,59 @@ struct MetalView: UIViewRepresentable {
                 metal4CommandPathFailed = true
                 metal4LogFallback(effect, "mtl4-command-allocator-threw(\(error.localizedDescription))")
                 return nil
+            }
+        }
+
+        /// Metal 4 live-target integration. When r_metal4 is on, the scene
+        /// colour target is written from the MTL4 queue and ordered against
+        /// the classic command buffer with the same produce/consume shared
+        /// events the MetalFX path already uses. This proves cross-queue
+        /// ordering against the real render target before any draw pass is
+        /// ported; the classic pass still clears, so the frame is unchanged.
+        @MainActor
+        private func encodeMetal4LiveTargetPass(device: MTLDevice,
+                                                commandBuffer: MTLCommandBuffer,
+                                                colorTexture: MTLTexture) {
+            if metal4LiveRenderer == nil {
+                metal4LiveRenderer = Q3Metal4FrameRenderer(device: device,
+                                                           inflightFrames: Coordinator.maxInflightFrames)
+                metal4LiveProduce = device.makeSharedEvent()
+                metal4LiveConsume = device.makeSharedEvent()
+                metal4LiveProduce?.label = "Q3.MTL4.live.produce"
+                metal4LiveConsume?.label = "Q3.MTL4.live.consume"
+            }
+            guard let renderer = metal4LiveRenderer,
+                  let produce = metal4LiveProduce,
+                  let consume = metal4LiveConsume,
+                  let cb = renderer.makeCommandBuffer(),
+                  let allocator = renderer.nextAllocator() else { return }
+
+            let passDesc = MTL4RenderPassDescriptor()
+            passDesc.colorAttachments[0].texture = colorTexture
+            passDesc.colorAttachments[0].loadAction = .clear
+            passDesc.colorAttachments[0].storeAction = .store
+            passDesc.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+
+            metal4LiveEventValue &+= 1
+            let value = metal4LiveEventValue
+            // Classic signals that the target is about to be consumed, MTL4
+            // waits, writes, then classic waits for MTL4 before its own pass.
+            commandBuffer.encodeSignalEvent(produce, value: value)
+            renderer.queue.waitForEvent(produce, value: value)
+
+            cb.beginCommandBuffer(allocator: allocator)
+            if let enc = cb.makeRenderCommandEncoder(descriptor: passDesc) {
+                enc.endEncoding()
+            }
+            cb.endCommandBuffer()
+            renderer.commit(cb)
+            renderer.queue.signalEvent(consume, value: value)
+            commandBuffer.encodeWaitForEvent(consume, value: value)
+
+            metal4LiveFrameCount += 1
+            if metal4LiveFrameCount % 120 == 1 {
+                NSLog("[Q3-MTL4] live target pass frame=%d event=%llu color=%dx%d",
+                      metal4LiveFrameCount, value, colorTexture.width, colorTexture.height)
             }
         }
 
@@ -8377,7 +8461,7 @@ struct MetalView: UIViewRepresentable {
             // Acquiring the drawable can trigger a resize callback. Derive all
             // per-frame dimensions from the acquired attachment, not a size
             // cached before that callback (which can exceed the render target).
-            let targetSize = Q3MetalOutputTargetSize(screen: view.window?.screen ?? q3FallbackScreen)
+            let targetSize = Q3MetalOutputTargetSize(view: view)
             if view.drawableSize != targetSize {
                 view.drawableSize = targetSize
             }
@@ -8831,6 +8915,15 @@ struct MetalView: UIViewRepresentable {
                                                             worldVertexBuffer: liveWorldVertexBuffer,
                                                             worldIndexBuffer: liveWorldIndexBuffer,
                                                             frameSlot: frameSlot)
+            }
+
+            // r_metal4: write the live scene colour target from the MTL4 queue,
+            // ordered against the classic command buffer.
+            if Q3_Metal4Enabled() != 0, let device = view.device,
+               let colorTexture = descriptor.colorAttachments[0].texture {
+                encodeMetal4LiveTargetPass(device: device,
+                                           commandBuffer: commandBuffer,
+                                           colorTexture: colorTexture)
             }
 
             attachRTPerfSamples(to: descriptor, frame: rtPerfFrame, start: .rasterStart, end: .rasterEnd)
@@ -11178,9 +11271,9 @@ struct MetalView: UIViewRepresentable {
             view.autoResizeDrawable = false
             view.contentScaleFactor = 1.0
             if ProcessInfo.processInfo.environment["Q3_MATCH_PROFILE"] == "native_ipad_25" {
-                view.drawableSize = Q3MetalOutputTargetSize(screen: view.window?.screen ?? q3FallbackScreen)
+                view.drawableSize = Q3MetalOutputTargetSize(view: view)
             } else {
-                view.drawableSize = Q3MetalOutputTargetSize(screen: view.window?.screen ?? q3FallbackScreen)
+                view.drawableSize = Q3MetalOutputTargetSize(view: view)
             }
             // Allow CPU readback of the drawable texture for the `video`
             // command capture path (RE_TakeVideoFrame). MTKView defaults

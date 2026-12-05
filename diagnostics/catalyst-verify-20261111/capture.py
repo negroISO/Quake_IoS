@@ -51,6 +51,8 @@ VIEWS = {
 def build_view(label):
     mapname, x, y, z, yaw, pitch, preset = VIEWS[label]
     prefix = PRESETS[preset] + ';' + PBR
+    if os.environ.get('Q3_CAPTURE_METAL4') == '1':
+        prefix = 'set r_metal4 1;' + prefix
     extra = look(pitch, yaw)
     v = dict(
         name=f'{label}_{preset}',
