@@ -797,6 +797,10 @@ final class Q3Metal4WorldDrawEncoder {
         fragmentTable?.setAddress(buffer.gpuAddress, index: index)
     }
 
+    func bindFragment(address: MTLGPUAddress, index: Int) {
+        fragmentTable?.setAddress(address, index: index)
+    }
+
     func bindFragmentTexture(_ texture: MTLTexture, index: Int) {
         fragmentTable?.setTexture(texture.gpuResourceID, index: index)
     }
@@ -805,42 +809,51 @@ final class Q3Metal4WorldDrawEncoder {
         fragmentTable?.setSamplerState(sampler.gpuResourceID, index: index)
     }
 
-    /// Copies `value` into the transient pool and binds its GPU address.
-    /// Returns the address used, or 0 when the pool is exhausted.
+    /// Copies raw bytes into the transient pool and binds the address in the
+    /// fragment table. Returns 0 when the pool is exhausted.
     @discardableResult
-    func bindFragmentBytes<T>(_ value: T, index: Int) -> MTLGPUAddress {
+    func bindFragmentRawBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int) -> MTLGPUAddress {
         guard let pool else { return 0 }
-        let length = MemoryLayout<T>.stride
         let aligned = (poolOffset + 15) & ~15
         guard aligned + length <= poolCapacity else {
             bindFailures += 1
             NSLog("[Q3-MTL4] uniform pool exhausted at %d/%d bytes", aligned, poolCapacity)
             return 0
         }
-        memcpy(pool.contents() + aligned, withUnsafePointer(to: value) { $0 }, length)
+        memcpy(pool.contents() + aligned, bytes, length)
         poolOffset = aligned + length
         let address = pool.gpuAddress + MTLGPUAddress(aligned)
         fragmentTable?.setAddress(address, index: index)
         return address
     }
 
-    /// Same copy, but into the vertex table (the world pass binds its
-    /// uniforms to both stages).
+    /// Same copy, into the vertex table (the world pass binds its uniforms to
+    /// both stages).
     @discardableResult
-    func bindVertexBytes<T>(_ value: T, index: Int) -> MTLGPUAddress {
+    func bindVertexRawBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int) -> MTLGPUAddress {
         guard let pool else { return 0 }
-        let length = MemoryLayout<T>.stride
         let aligned = (poolOffset + 15) & ~15
         guard aligned + length <= poolCapacity else {
             bindFailures += 1
             NSLog("[Q3-MTL4] uniform pool exhausted at %d/%d bytes", aligned, poolCapacity)
             return 0
         }
-        memcpy(pool.contents() + aligned, withUnsafePointer(to: value) { $0 }, length)
+        memcpy(pool.contents() + aligned, bytes, length)
         poolOffset = aligned + length
         let address = pool.gpuAddress + MTLGPUAddress(aligned)
         vertexTable?.setAddress(address, index: index)
         return address
+    }
+
+    /// Typed convenience over the raw path.
+    @discardableResult
+    func bindFragmentBytes<T>(_ value: T, index: Int) -> MTLGPUAddress {
+        withUnsafePointer(to: value) { bindFragmentRawBytes($0, length: MemoryLayout<T>.stride, index: index) }
+    }
+
+    @discardableResult
+    func bindVertexBytes<T>(_ value: T, index: Int) -> MTLGPUAddress {
+        withUnsafePointer(to: value) { bindVertexRawBytes($0, length: MemoryLayout<T>.stride, index: index) }
     }
 
     // MARK: apply + draw
@@ -890,6 +903,7 @@ protocol Q3WorldEncoding: AnyObject {
     func setViewport(_ viewport: MTLViewport)
     func setScissorRect(_ rect: MTLScissorRect)
     func setVertexBuffer(_ buffer: MTLBuffer, offset: Int, index: Int)
+    func setFragmentBuffer(_ buffer: MTLBuffer, offset: Int, index: Int)
     func setFragmentTexture(_ texture: MTLTexture?, index: Int)
     func setFragmentSamplerState(_ sampler: MTLSamplerState?, index: Int)
     func setFragmentBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int)
@@ -922,6 +936,9 @@ final class Q3ClassicWorldEncoder: Q3WorldEncoding {
     func setVertexBuffer(_ buffer: MTLBuffer, offset: Int, index: Int) {
         encoder.setVertexBuffer(buffer, offset: offset, index: index)
     }
+    func setFragmentBuffer(_ buffer: MTLBuffer, offset: Int, index: Int) {
+        encoder.setFragmentBuffer(buffer, offset: offset, index: index)
+    }
     func setFragmentTexture(_ texture: MTLTexture?, index: Int) {
         encoder.setFragmentTexture(texture, index: index)
     }
@@ -942,6 +959,73 @@ final class Q3ClassicWorldEncoder: Q3WorldEncoding {
                                       indexBuffer: indexBuffer,
                                       indexBufferOffset: indexBufferOffset)
     }
+    func pushDebugGroup(_ string: String) { encoder.pushDebugGroup(string) }
+    func popDebugGroup() { encoder.popDebugGroup() }
+    func endEncoding() { encoder.endEncoding() }
+}
+
+/// Metal 4 conformance of the render-scope seam. Bindings are routed through
+/// argument tables; pipeline, depth-stencil and fixed-function state go
+/// straight to the MTL4 encoder because those setters survived the API change.
+final class Q3Metal4WorldEncoder: Q3WorldEncoding {
+
+    let encoder: MTL4RenderCommandEncoder
+    let bindings: Q3Metal4WorldDrawEncoder
+
+    init(encoder: MTL4RenderCommandEncoder,
+         bindings: Q3Metal4WorldDrawEncoder) {
+        self.encoder = encoder
+        self.bindings = bindings
+        // One table per stage: a single table cannot express the world pass
+        // because the vertex buffer and the fragment uniforms both sit at
+        // buffer index 0.
+        bindings.apply(to: encoder)
+    }
+
+    func setRenderPipelineState(_ pipelineState: MTLRenderPipelineState) {
+        encoder.setRenderPipelineState(pipelineState)
+    }
+    func setDepthStencilState(_ depthStencilState: MTLDepthStencilState?) {
+        encoder.setDepthStencilState(depthStencilState)
+    }
+    func setCullMode(_ cullMode: MTLCullMode) { encoder.setCullMode(cullMode) }
+    func setFrontFacing(_ frontFacingWinding: MTLWinding) {
+        encoder.setFrontFacing(frontFacingWinding)
+    }
+    func setViewport(_ viewport: MTLViewport) { encoder.setViewport(viewport) }
+    func setScissorRect(_ rect: MTLScissorRect) { encoder.setScissorRect(rect) }
+
+    func setVertexBuffer(_ buffer: MTLBuffer, offset: Int, index: Int) {
+        bindings.bindVertex(address: buffer.gpuAddress + MTLGPUAddress(offset), index: index)
+    }
+    func setFragmentBuffer(_ buffer: MTLBuffer, offset: Int, index: Int) {
+        bindings.bindFragment(address: buffer.gpuAddress + MTLGPUAddress(offset), index: index)
+    }
+    func setFragmentTexture(_ texture: MTLTexture?, index: Int) {
+        guard let texture else { return }
+        bindings.bindFragmentTexture(texture, index: index)
+    }
+    func setFragmentSamplerState(_ sampler: MTLSamplerState?, index: Int) {
+        guard let sampler else { return }
+        bindings.bindFragmentSampler(sampler, index: index)
+    }
+    func setFragmentBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int) {
+        bindings.bindFragmentRawBytes(bytes, length: length, index: index)
+    }
+    func setVertexBytes(_ bytes: UnsafeRawPointer, length: Int, index: Int) {
+        bindings.bindVertexRawBytes(bytes, length: length, index: index)
+    }
+
+    func drawIndexedPrimitives(type: MTLPrimitiveType, indexCount: Int, indexType: MTLIndexType,
+                               indexBuffer: MTLBuffer, indexBufferOffset: Int) {
+        let indexSize = indexType == .uint32 ? MemoryLayout<UInt32>.stride : MemoryLayout<UInt16>.stride
+        encoder.drawIndexedPrimitives(primitiveType: type,
+                                      indexCount: indexCount,
+                                      indexType: indexType,
+                                      indexBuffer: indexBuffer.gpuAddress + MTLGPUAddress(indexBufferOffset),
+                                      indexBufferLength: indexCount * indexSize)
+    }
+
     func pushDebugGroup(_ string: String) { encoder.pushDebugGroup(string) }
     func popDebugGroup() { encoder.popDebugGroup() }
     func endEncoding() { encoder.endEncoding() }
