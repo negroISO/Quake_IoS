@@ -1,0 +1,4 @@
+618e62ca688a545332c6246fd9442ac8f511d65313328f70a47ef1f7f909f458  Resources/baseq3/pbr/assets/ingested/69062B8316DEBCB2_height.h.rtex.dds
+caa163c4233eab4f00203403de9bdb83f0144397f7bb5a64a6746d967d935377  Resources/baseq3/pbr/assets/ingested/86777DD78C4C08D5_height.h.rtex.dds
+d5df163005c54e84d410aec65ff0ea5dfb17c8719f2b1626f71ec55d1cc1869c  Resources/baseq3/pbr/assets/ingested/86777DD78C4C08D5_normal_OTH_Normal.n.rtex.dds
+6ee05c59b25027780630b867d67ff509c473790b5d4bf2eb8eea84a5cb108427  Resources/baseq3/pbr/assets/ingested/E47D2911047426F6_metallic.m.rtex.dds
